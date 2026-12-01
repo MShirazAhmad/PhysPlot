@@ -1,10 +1,12 @@
 """Check GitHub for PhysPlot updates and install them with the one-command installer.
 
-PhysPlot follows one of three branches, its *update channel*:
+PhysPlot follows one of two branches, its *update channel*:
 
 * ``main``: **Stable**, tested releases (recommended);
-* ``indevelopment``: **Development**, the next release, updated often;
-* ``bleedingedge``: **Bleeding edge**, the newest features first, may break.
+* ``indevelopment``: **Development**, the next release, updated often.
+
+An ``install.json`` that names a branch no longer offered (the retired ``bleedingedge``) is
+treated as ``main``.
 
 The installers (``scripts/install_macos.sh`` and ``scripts/install_windows.ps1``) write
 ``install.json`` next to PhysPlot's Python environment, naming the branch (``ref``) and
@@ -35,7 +37,6 @@ REPO = "MShirazAhmad/PhysPlot"
 CHANNELS = [
     ("main", "Stable", "Tested releases (recommended)."),
     ("indevelopment", "Development", "The next release; updated often."),
-    ("bleedingedge", "Bleeding edge", "Newest features first; may break."),
 ]
 CHANNEL_LABELS = {ref: label for ref, label, _ in CHANNELS}
 DEFAULT_CHANNEL = "main"

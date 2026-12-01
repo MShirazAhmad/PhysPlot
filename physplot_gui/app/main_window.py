@@ -790,7 +790,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return saved if saved in updates.CHANNEL_LABELS else updates.installed_channel()
 
     def set_update_channel(self, channel: str) -> None:
-        """Follow ``channel`` (main, indevelopment or bleedingedge) and check it now."""
+        """Follow ``channel`` (main or indevelopment) and check it now."""
         QtCore.QSettings("PhysLab", "PhysPlot").setValue("updates/channel", channel)
         self.status.set_message(f"Update channel: {updates.CHANNEL_LABELS[channel]} ({channel})")
         self.check_for_updates(manual=True)

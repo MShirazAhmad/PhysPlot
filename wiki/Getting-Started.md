@@ -33,7 +33,7 @@ Then open PhysPlot from Spotlight (⌘ Space, type *PhysPlot*), Launchpad or
   [Bulk Runs and Headless Use](Bulk-Runs-and-Headless)).
 - **A specific version:** the command installs `main` (Stable). For another branch
   or tag put `PHYSPLOT_REF=<branch or tag>` before `bash`, for example
-  `… | PHYSPLOT_REF=indevelopment bash` (Development) or `PHYSPLOT_REF=bleedingedge`.
+  `… | PHYSPLOT_REF=indevelopment bash` (Development).
 
 ### Windows: one command
 

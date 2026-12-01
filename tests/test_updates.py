@@ -13,20 +13,20 @@ def _fake_latest(sha):
 
 
 def test_channels_are_the_three_branches():
-    assert [ref for ref, _, _ in updates.CHANNELS] == ["main", "indevelopment", "bleedingedge"]
+    assert [ref for ref, _, _ in updates.CHANNELS] == ["main", "indevelopment"]
     assert updates.CHANNEL_LABELS["main"] == "Stable"
 
 
 def test_update_detection_from_install_record(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "install_dir", lambda: tmp_path)
-    (tmp_path / "install.json").write_text(json.dumps({"ref": "bleedingedge", "commit": "abc1234def"}))
-    assert updates.installed_channel() == "bleedingedge"
+    (tmp_path / "install.json").write_text(json.dumps({"ref": "indevelopment", "commit": "abc1234def"}))
+    assert updates.installed_channel() == "indevelopment"
 
     same = updates.check_for_update(fetch=_fake_latest("abc1234def"))
-    assert same.channel == "bleedingedge" and not same.available and same.installed_by_installer
+    assert same.channel == "indevelopment" and not same.available and same.installed_by_installer
 
     newer = updates.check_for_update(fetch=_fake_latest("fff9999aaa"))
-    assert newer.available and newer.latest_message.startswith("Newest on bleedingedge")
+    assert newer.available and newer.latest_message.startswith("Newest on indevelopment")
 
     # Switching channel always offers the other branch.
     other = updates.check_for_update("main", fetch=_fake_latest("abc1234def"))
@@ -47,9 +47,9 @@ def test_daily_check_and_installer_commands():
     mac = updates.installer_command("main", platform="darwin")
     assert "PHYSPLOT_REF=main" in mac[-1] and "PhysPlot/main/scripts/install_macos.sh" in mac[-1]
     assert "PHYSPLOT_RELAUNCH=1" in mac[-1]
-    win = updates.installer_command("bleedingedge", platform="win32")
-    assert win[0] == "powershell" and "PHYSPLOT_REF='bleedingedge'" in win[-1]
-    assert "bleedingedge/scripts/install_windows.ps1" in win[-1]
+    win = updates.installer_command("indevelopment", platform="win32")
+    assert win[0] == "powershell" and "PHYSPLOT_REF='indevelopment'" in win[-1]
+    assert "indevelopment/scripts/install_windows.ps1" in win[-1]
 
 
 def test_help_menu_update_flow(tmp_path, monkeypatch):
@@ -90,15 +90,23 @@ def test_help_menu_update_flow(tmp_path, monkeypatch):
 
     # Choosing a channel saves it.
     monkeypatch.setattr(window, "check_for_updates", lambda manual=True: None)
-    window.set_update_channel("bleedingedge")
-    assert window.update_channel() == "bleedingedge"
+    window.set_update_channel("indevelopment")
+    assert window.update_channel() == "indevelopment"
     window.close()
     app.processEvents()
 
 
 def test_install_from_local_checkout_is_treated_as_a_checkout(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "install_dir", lambda: tmp_path)
-    (tmp_path / "install.json").write_text(json.dumps({"ref": "bleedingedge", "commit": None, "local_source": True}))
+    (tmp_path / "install.json").write_text(json.dumps({"ref": "indevelopment", "commit": None, "local_source": True}))
     monkeypatch.setattr(updates, "source_checkout_commit", lambda: "7777777abc")
-    info = updates.check_for_update("bleedingedge", fetch=_fake_latest("7777777abc"))
+    info = updates.check_for_update("indevelopment", fetch=_fake_latest("7777777abc"))
     assert not info.available and not info.installed_by_installer
+
+
+def test_retired_bleedingedge_install_falls_back_to_stable(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "install_dir", lambda: tmp_path)
+    (tmp_path / "install.json").write_text(json.dumps({"ref": "bleedingedge", "commit": "abc1234def"}))
+
+    assert updates.installed_channel() == "main"
+    assert updates.check_for_update(fetch=_fake_latest("abc1234def")).available  # a different branch: offer it
