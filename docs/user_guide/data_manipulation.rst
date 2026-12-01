@@ -43,7 +43,7 @@ Built-in transforms:
 
 Plugins from ``config/transformations/``:
 
-- ``x``, ``x^2``, ``x^3``, ``1/x``, ``log10(x)``, ``log(x)``, ``e^x``
+- ``x``, ``x^2``, ``x^3``, ``1/x``, ``log10(x)``, ``ln(x)``, ``e^x``
 - ``cos(x)``, ``sin(x)``, ``tan(x)``, ``arccos(x)``, ``arcsin(x)``, ``arctan(x)``
 - ``XRD: Baseline Remove``: fits a smooth background under the peaks
   (asymmetric least squares) and subtracts it. It works on any spectrum.

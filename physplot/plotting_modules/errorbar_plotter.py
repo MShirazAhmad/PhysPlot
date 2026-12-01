@@ -43,7 +43,8 @@ class ErrorBarPlotter(BasePlotter):
             xerr=xerr,
             yerr=yerr,
             marker="o",
-            linestyle="-",
+            # Points only: a joining line would add a second line beside any fit line.
+            linestyle="none",
             capsize=3,
         )
         ax.set_xlabel(x_col)

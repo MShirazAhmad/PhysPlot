@@ -2570,7 +2570,8 @@ class Ui_MainWindow(object):
             "x^3": (lambda values: np.power(values, 3), "x^3"),
             "1/x": (lambda values: 1 / values, "1/x"),
             "log10(x)": (np.log10, "log10(x)"),
-            "log(x)": (np.log, "log(x)"),
+            "ln(x)": (np.log, "ln(x)"),
+            "log(x)": (np.log, "ln(x)"),  # old name, still read from saved settings
             "e^x": (np.exp, "e^x"),
             "cos(x)": (np.cos, "cos(x)"),
             "sin(x)": (np.sin, "sin(x)"),

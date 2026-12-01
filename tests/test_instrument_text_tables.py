@@ -63,8 +63,9 @@ def test_tab_separated_csv_with_row_labels(tmp_path):
 
     frame = load(path).dataframe
 
-    assert list(frame.columns)[1:] == ["Value", "Standard Error", "Value.1", "Standard Error.1"]
-    assert frame["Value.1"].tolist() == [35.911, 41.711]
+    # Both header rows are kept: the parameter name over "Value" / "Standard Error".
+    assert list(frame.columns)[1:] == ["y0 Value", "y0 Standard Error", "xc Value", "xc Standard Error"]
+    assert frame["xc Value"].tolist() == [35.911, 41.711]
 
 
 def test_origin_table_with_fit_statistics_on_first_row_only(tmp_path):
@@ -80,9 +81,11 @@ def test_origin_table_with_fit_statistics_on_first_row_only(tmp_path):
 
     frame = load(path).dataframe
 
-    assert list(frame.columns)[1:] == ["Value", "Value.1", "Value.2", "Reduced Chi-Sqr", "Adj. R-Square"]
-    assert frame["Value.1"].tolist() == [35.91, 41.71, 60.47]
-    assert frame["Reduced Chi-Sqr"].iloc[0] == 9.53 and frame["Reduced Chi-Sqr"].isna().sum() == 2
+    assert list(frame.columns)[1:] == [
+        "y0 Value", "xc Value", "A Value", "Statistics Reduced Chi-Sqr", "Statistics Adj. R-Square",
+    ]
+    assert frame["xc Value"].tolist() == [35.91, 41.71, 60.47]
+    assert frame["Statistics Reduced Chi-Sqr"].iloc[0] == 9.53 and frame["Statistics Reduced Chi-Sqr"].isna().sum() == 2
 
 
 def test_emsa_msa_spectrum_loads(tmp_path):

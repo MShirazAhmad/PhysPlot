@@ -88,6 +88,11 @@ def find_numeric_table(text: str) -> pd.DataFrame | None:
             _numeric_count(split[start - 1]) < min(_numeric_count(row) for row in body)
         ):
             header = split[start - 1]
+            above = split[start - 2] if start >= 2 else []
+            if len(above) == width and _numeric_count(above) == 0 and _numeric_count(header) == 0:
+                # Two header rows, as in Origin's peak-fit table: names, then "Value" / "Standard Error".
+                header = _merge_header_rows(above, header)
+                start -= 1
     frame = pd.DataFrame([row[:width] + [""] * (width - len(row)) for row in body])
     if transposed:
         frame = frame.T.reset_index(drop=True)
@@ -100,6 +105,15 @@ def find_numeric_table(text: str) -> pd.DataFrame | None:
     header_index = start - 1 if header is not None else start
     frame.attrs["header_lines"] = [line.strip() for line in lines[:header_index] if line.strip()][:MAX_HEADER_LINES]
     return frame
+
+
+def _merge_header_rows(upper: list[str], lower: list[str]) -> list[str]:
+    """Join two header rows cell by cell: "y0" over "Value" becomes "y0 Value"."""
+    merged = []
+    for top, bottom in zip(upper, lower):
+        top, bottom = top.strip().strip('"'), bottom.strip().strip('"')
+        merged.append(top if top == bottom or not bottom else f"{top} {bottom}".strip())
+    return merged
 
 
 def _numeric_blocks(split: list[list[str]]):

@@ -66,8 +66,8 @@ XRDML files
 **Auto Loader** reads ``.xrdml`` files directly (schema 1.5 and 1.7 tested).
 The table has the scanned axis (``2Theta``, or ``Omega`` for rocking curves)
 and ``Intensity``, which are suggested as X and Y. For repeated scans
-("reps"), ``Intensity`` is the sum of the scans' raw counts, the same values
-the instrument software writes to CSV. ``Intensity 1`` ... ``Intensity N`` hold
+("reps"), the summed column is named ``Intensity (sum of N scans)``; it holds the
+scans' raw counts added together, the same values the instrument software writes to CSV. ``Intensity 1`` ... ``Intensity N`` hold
 the individual scans. Attenuation factors are not applied, matching that
 export.
 

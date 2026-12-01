@@ -10,6 +10,7 @@ import pandas as pd
 
 from .core.formula import evaluate_formula
 from .execution import STATUS_OK, SnapshotStore, StepResult, execute_steps
+from .core.data_warnings import warn_new_nonfinite
 from .core.transformations import get_transform
 from .loaders import get_loader
 from .plotting_modules import PlotterRegistry
@@ -87,6 +88,7 @@ class PhysPlot:
         if not source_values.notna().any():
             raise ValueError(f"Column '{source_column}' does not contain numeric values for transformation.")
         values = transform(source_values, **params)
+        warn_new_nonfinite(source_values, values, function_name, output)
         metadata = {
             "title": output,
             "source_label": output,

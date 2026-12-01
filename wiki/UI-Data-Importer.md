@@ -34,7 +34,7 @@ The first Simple Mode panel brings data into the table and saves it out again.
 | **TXT Loader** | `.txt`, `.dat`, `.tsv`, `.msa` | Detects the separator. Handles the same instrument layouts as the CSV loader. |
 | **Excel Loader** | `.xls`, `.xlsx` | Reads the first sheet. |
 | **Nanoindentation Loader** | `.csv`, `.txt`, `.dat`, `.xls`, `.xlsx` | Marks the dataset as nanoindentation data, enabling the Nanoindentation and Oliver-Pharr plotters. |
-| **XRDML Loader (Panalytical XRD)** | `.xrdml` | `2Theta` and `Intensity` (scans summed), plus `Intensity 1…N` for repeated scans. The measurement details go into the dataset metadata. |
+| **XRDML Loader (Panalytical XRD)** | `.xrdml` | `2Theta` and `Intensity` (`Intensity (sum of N scans)` for repeated scans), plus `Intensity 1…N` for repeated scans. The measurement details go into the dataset metadata. |
 | **DataFrame Loader** | — | Greyed out; used by the Python API only. |
 | **Default Loader** *(plugin)* | Excel, CSV, TSV, TXT, delimited numbers | From `config/data_importers/default_loader.py`. |
 | **Rigaku RAS Loader (XRD)** *(plugin)* | Rigaku SmartLab `.ras` scans | `2Theta` (X) and `Intensity` (Y), corrected for the attenuator. Used automatically by Auto Loader. |

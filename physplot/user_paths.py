@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -114,8 +115,24 @@ def ensure_user_physplot_dirs() -> Path:
     config_root = root / CONFIG_FOLDER_NAME
     for folder_name in PLUGIN_CONFIG_FOLDERS.values():
         _mkdir_if_allowed(config_root / folder_name[0])
-    _mkdir_if_allowed(root / "test_data")
+    _seed_sample_data(root / "test_data")
     return root
+
+
+def _seed_sample_data(folder: Path) -> None:
+    """Create ``folder`` and, while it is empty, fill it with the bundled sample data.
+
+    The file dialogs start in ``Documents/PhysPlot/test_data``, so the samples must be there
+    rather than only inside the install folder. A folder that already holds anything is left alone.
+    """
+    _mkdir_if_allowed(folder)
+    bundled = project_root() / "test_data"
+    try:
+        if not bundled.is_dir() or not folder.is_dir() or any(folder.iterdir()):
+            return
+        shutil.copytree(bundled, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store", "._*"))
+    except OSError:
+        pass  # read-only or missing Documents: the bundled copy still works
 
 
 def _documents_dir() -> Path:

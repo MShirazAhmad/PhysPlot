@@ -125,9 +125,14 @@ def discover_plugin_transforms() -> list[dict]:
     return entries
 
 
+#: Display names that were renamed; saved sequences and settings may still use them.
+LEGACY_DISPLAY_NAMES = {"log(x)": "06_log"}
+
+
 def find_plugin_transform(name: str) -> dict | None:
     """Resolve a plugin transformation by file stem, then by ``DISPLAY_NAME``."""
     name = str(name)
+    name = LEGACY_DISPLAY_NAMES.get(name, name)
     paths = _plugin_files()
     for path in paths:
         if path.stem == name:
