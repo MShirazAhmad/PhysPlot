@@ -68,7 +68,7 @@ name.
 | x | `01_identity` | Unchanged values. |
 | x^2, x^3 | `02_square`, `03_cube` | Powers. |
 | 1/x | `04_reciprocal` | Reciprocal. |
-| log10(x), log(x) | `05_log10`, `06_log` | Logarithms. |
+| log10(x), ln(x) | `05_log10`, `06_log` | Logarithms. |
 | e^x | `07_exponential` | Exponential. |
 | cos(x), sin(x), tan(x) | `08_cos`, `09_sin`, `10_tan` | Trigonometric (radians). |
 | arccos(x), arcsin(x), arctan(x) | `11_arccos`, `12_arcsin`, `13_arctan` | Inverse trigonometric. |

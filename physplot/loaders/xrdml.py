@@ -1,10 +1,13 @@
 """Loader for Malvern Panalytical ``.xrdml`` XRD measurement files.
 
-``Intensity`` is the raw counts summed over the file's scans, which is what
-the vendor's CSV export writes for repeated ("reps") scans; with more than
-one scan, ``Intensity 1`` ... ``Intensity N`` hold each scan. Attenuation
-factors are recorded in metadata but not applied, also matching that export.
+``Intensity`` is the raw counts of a single scan. With repeated ("reps") scans the
+raw counts are summed, as the vendor's CSV export does, and the summed column is named
+``Intensity (sum of N scans)``; ``Intensity 1`` ... ``Intensity N`` hold each scan.
+Attenuation factors are recorded in metadata but not applied, also matching that export.
 The scanned axis (normally ``2Theta``) becomes the first column.
+
+A file whose measurement or scans are not marked ``Completed`` (for example ``Aborted``)
+is still read, but the metadata says ``incomplete`` and a :class:`DataWarning` is raised.
 """
 
 from __future__ import annotations
@@ -14,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from physplot.core.data_warnings import warn_data
 
 MODULE_ID = "physplot.loaders.xrdml"
 MODULE_VERSION = "1.0.0"
@@ -51,11 +56,32 @@ def read_xrdml(path: Path) -> tuple[pd.DataFrame, dict]:
         factor = _child(data_points, "commonBeamAttenuationFactor")
         factors.append(float(factor.text) if factor is not None and factor.text else 1.0)
 
-    table = {axis: positions, "Intensity": np.sum(counts, axis=0)}
+    summed = "Intensity" if len(counts) == 1 else f"Intensity (sum of {len(counts)} scans)"
+    table = {axis: positions, summed: np.sum(counts, axis=0)}
     if len(counts) > 1:
         table.update({f"Intensity {index}": scan_counts for index, scan_counts in enumerate(counts, start=1)})
     frame = pd.DataFrame(table)
-    return frame, _metadata(root, scans, axis, positions, factors)
+    metadata = _metadata(root, scans, axis, positions, factors)
+    _flag_incomplete(root, scans, metadata, path.name)
+    return frame, metadata
+
+
+def _flag_incomplete(root, scans, metadata: dict, file_name: str) -> None:
+    """Record every status that is not ``Completed`` and warn: the scan stopped early."""
+    measurement = next((element for element in root.iter() if _tag(element) == "xrdMeasurement"), root)
+    statuses = [("file", root.get("status")), ("measurement", measurement.get("status"))]
+    statuses += [(f"scan {index}", scan.get("status")) for index, scan in enumerate(scans, start=1)]
+    problems = [(where, status) for where, status in statuses if status and status.strip().lower() != "completed"]
+    if not problems:
+        return
+    metadata["incomplete"] = True
+    metadata["status"] = sorted({status for _, status in problems})
+    shown = ", ".join(f"{where}: {status}" for where, status in problems)
+    warn_data(
+        f"'{file_name}' is an incomplete XRD measurement ({shown}). The data stop at "
+        f"{metadata['axis']} = {metadata['end']:.4g}; check the file before using it as a full scan.",
+        stacklevel=3,
+    )
 
 
 def _scanned_axis(data_points, scan_axis: str | None, count: int) -> tuple[str, np.ndarray]:

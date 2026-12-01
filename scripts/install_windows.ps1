@@ -240,8 +240,10 @@
         if (-not $env:PHYSPLOT_SOURCE) {
             $commit = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$repo/commits/$ref" -Headers @{ 'User-Agent' = 'PhysPlot-installer' }).sha
         }
-        [ordered]@{ ref = $ref; commit = $commit; local_source = [bool]$env:PHYSPLOT_SOURCE; installed_at = (Get-Date -Format s) } |
-            ConvertTo-Json | Set-Content -Encoding UTF8 -Path (Join-Path $installDir 'install.json')
+        # Windows PowerShell 5.1 writes a BOM with -Encoding UTF8; write UTF-8 without one.
+        $record = [ordered]@{ ref = $ref; commit = $commit; local_source = [bool]$env:PHYSPLOT_SOURCE; installed_at = (Get-Date -Format s) } |
+            ConvertTo-Json
+        [System.IO.File]::WriteAllText((Join-Path $installDir 'install.json'), $record, (New-Object System.Text.UTF8Encoding($false)))
     } catch {
         Write-Warning "Could not record the installed version ($($_.Exception.Message))."
     }

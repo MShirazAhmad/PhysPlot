@@ -16,7 +16,7 @@ OES_LOADER = bundled_plugin_dir("data_importers") / "oes_hrf_loader.py"
 AUTO_LOADED = {
     "sample_linear.csv": ["Time", "Voltage", "Error", "Group"],
     "XRD/quick_scan.xrdml": ["2Theta", "Intensity"],
-    "XRD/repeated_scans.xrdml": ["2Theta", "Intensity", "Intensity 1", "Intensity 2", "Intensity 3"],
+    "XRD/repeated_scans.xrdml": ["2Theta", "Intensity (sum of 3 scans)", "Intensity 1", "Intensity 2", "Intensity 3"],
     "XRD/schema1.5_scan.XRDML": ["2Theta", "Intensity"],
     "XRD/panalytical_export.csv": ["Angle", "Intensity"],
     "EDS/smartquant_spot.csv": ["Element", "Weight %", "Atomic %", "Error %"],

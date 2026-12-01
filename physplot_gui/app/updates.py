@@ -71,7 +71,8 @@ def install_record() -> dict | None:
     """Return the installer's ``install.json`` (``ref``, ``commit``, ``installed_at``) or ``None``."""
     path = install_dir() / "install.json"
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        # utf-8-sig: Windows PowerShell 5.1 wrote a BOM into install.json in older installs.
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
 

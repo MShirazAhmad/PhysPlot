@@ -31,7 +31,7 @@
   "marker_colors": ["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "Black", "White"],
   "line_styles": ["Solid Line", "Dotted Line", "Dashed Line", "Dash-Dotted Line", "Draw Nothing"],
   "line_colors": ["Blue", "Green", "Red", "Cyan", "Magenta", "Yellow", "Black", "White"],
-  "scale_x_options": ["x", "x^2", "x^3", "1/x", "log10(x)", "log(x)", "e^x", "cos(x)", "sin(x)", "tan(x)", "arccos(x)", "arcsin(x)", "arctan(x)"],
+  "scale_x_options": ["x", "x^2", "x^3", "1/x", "log10(x)", "ln(x)", "e^x", "cos(x)", "sin(x)", "tan(x)", "arccos(x)", "arcsin(x)", "arctan(x)"],
   "plot_label_defaults": {
     "title": "title",
     "x_label": "x-axis",

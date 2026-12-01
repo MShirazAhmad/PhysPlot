@@ -5,7 +5,7 @@ below lists what it reads. Every example is in `test_data/`.
 
 | Format | Extension | Example | Columns you get |
 | --- | --- | --- | --- |
-| Malvern Panalytical XRD | `.xrdml` (schema 1.5, 1.7) | `XRD/schema1.5_scan.XRDML`, `XRD/repeated_scans.xrdml` | `2Theta` (X), `Intensity` (Y), `Intensity 1…N` per scan |
+| Malvern Panalytical XRD | `.xrdml` (schema 1.5, 1.7) | `XRD/schema1.5_scan.XRDML`, `XRD/repeated_scans.xrdml` | `2Theta` (X), `Intensity` (Y; `Intensity (sum of N scans)` for repeated scans), `Intensity 1…N` per scan |
 | Panalytical CSV export | `.csv` | `XRD/panalytical_export.csv` | `Angle` (X), `Intensity` (Y) |
 | Origin peak-fit table | `.csv` (tab-separated) | `XRD/origin_peak_fit.csv` | Row label, fit parameters per peak |
 | EDAX EDS map | `.csv` | `EDS/edax_map.csv` | `X/Y` row index, one column per map column |
@@ -81,7 +81,7 @@ Ordinary CSV files load exactly as they always did.
 
 ![XRDML with three repeated scans](images/instrument-data/data_05_repeated_scans.png)
 
-1. **Columns.** `Intensity` is the sum of the three scans' raw counts, the same values
+1. **Columns.** `Intensity (sum of 3 scans)` is the sum of the three scans' raw counts, the same values
    the instrument software writes to its CSV export. `Intensity 1` to `Intensity 3`
    hold each scan. Attenuation factors are recorded but not applied, which also
    matches that export.

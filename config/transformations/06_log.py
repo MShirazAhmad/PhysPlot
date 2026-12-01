@@ -14,8 +14,8 @@ Optional main/runtime behavior:
 
 import numpy as np
 
-DISPLAY_NAME = "log(x)"
-DEFAULT_LABEL = "log(x)"
+DISPLAY_NAME = "ln(x)"  # natural logarithm; log10(x) is the base-10 one
+DEFAULT_LABEL = "ln(x)"
 
 
 def transform(values):

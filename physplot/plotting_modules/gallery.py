@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .utils import numeric_series, role_column
+from .utils import is_wavenumber_axis, numeric_series, role_column
 
 MODULE_ID = "physplot.plotting_modules.gallery"
 MODULE_VERSION = "1.0.0"
@@ -589,6 +589,8 @@ def draw(figure, dataset, plot_type: str):
                       "psd", "csd", "cohere", "magnitude_spectrum", "specgram", "acorr", "xcorr"} | POLAR
     if name.get("X") and plot_type not in no_axis_labels:
         ax.set_xlabel(name["X"])
+        if projection is None and is_wavenumber_axis(name["X"]) and not ax.xaxis_inverted():
+            ax.invert_xaxis()  # infrared spectra are drawn with wavenumber falling to the right
     y_on_x = {"hist", "hist_step", "hist_multi", "bihistogram", "ecdf", "stairs"}
     if name.get("Y") and plot_type not in no_axis_labels | y_on_x | {"boxplot", "violinplot", "eventplot", "broken_barh"}:
         ax.set_ylabel(name["Y"])

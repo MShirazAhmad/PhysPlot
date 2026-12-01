@@ -68,10 +68,11 @@ def test_repeated_scans_are_summed_like_the_vendor_export(tmp_path):
     dataset.apply_suggested_roles()
 
     frame = dataset.dataframe
-    assert list(frame.columns) == ["2Theta", "Intensity", "Intensity 1", "Intensity 2"]
-    assert frame["Intensity"].tolist() == [11, 22, 33]
+    summed = "Intensity (sum of 2 scans)"  # not labelled like a single scan
+    assert list(frame.columns) == ["2Theta", summed, "Intensity 1", "Intensity 2"]
+    assert frame[summed].tolist() == [11, 22, 33]
     assert dataset.metadata["xrdml"]["beam_attenuation_factors"] == [1.0, 84.8]
-    assert dataset.column_roles["Intensity"] == "Y" and dataset.column_roles["Intensity 2"] == "Ignore"
+    assert dataset.column_roles[summed] == "Y" and dataset.column_roles["Intensity 2"] == "Ignore"
 
 
 def test_list_positions_counts_tag_and_omega_rocking_curve(tmp_path):

@@ -6,6 +6,8 @@ import re
 
 import pandas as pd
 
+from physplot.core.data_warnings import warn_unusable_series
+
 MODULE_ID = "physplot.plotting_modules.utils"
 MODULE_VERSION = "1.0.0"
 MODULE_REVISION = "2026-06-05-r1"
@@ -27,7 +29,22 @@ def numeric_series(dataset, column: str) -> pd.Series:
     values = pd.to_numeric(dataset.dataframe[column], errors="coerce")
     if values.notna().sum() == 0:
         raise ValueError(f"Column '{column}' does not contain numeric data.")
+    warn_unusable_series(values, column)  # blank, text and infinite cells are dropped by the plot
     return values
+
+
+def is_wavenumber_axis(label: str) -> bool:
+    """True for an infrared wavenumber axis, which by convention runs high to low.
+
+    Matches "Wavenumber (1/cm)" and bare ``cm-1`` / ``1/cm`` units, but not a Raman shift,
+    which is drawn increasing.
+    """
+    lowered = str(label).lower()
+    if "raman" in lowered or "shift" in lowered:
+        return False
+    if "wavenumber" in lowered:
+        return True
+    return bool(re.search(r"\b1\s*/\s*cm\b|\bcm\s*\^?\s*[-−]\s*1\b|cm⁻¹", lowered))
 
 
 def first_numeric_column(dataset) -> str:

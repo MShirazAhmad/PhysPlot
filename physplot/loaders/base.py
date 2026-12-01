@@ -7,6 +7,7 @@ from typing import Any
 
 import pandas as pd
 
+from physplot.core.data_warnings import warn_unusable_cells
 from physplot.core.dataset import Dataset
 from physplot.core.metadata import infer_suggested_role, parse_column_label
 
@@ -43,6 +44,7 @@ class BaseLoader:
     ) -> Dataset:
         df = df.copy()
         df.columns = [str(column) for column in df.columns]
+        warn_unusable_cells(df, where=dataset_name)
         column_metadata = build_column_metadata(df)
         metadata = {
             "loader_id": self.loader_id,
@@ -143,8 +145,9 @@ class XRDMLLoader(BaseLoader):
         dataset.metadata["dataset_type"] = "xrd"
         dataset.metadata["xrdml"] = xrdml
         axis = df.columns[0]
+        summed = df.columns[1]  # "Intensity", or "Intensity (sum of N scans)" for repeated scans
         for column, column_metadata in dataset.column_metadata.items():
-            column_metadata["suggested_role"] = "X" if column == axis else "Y" if column == "Intensity" else "Ignore"
+            column_metadata["suggested_role"] = "X" if column == axis else "Y" if column == summed else "Ignore"
             column_metadata["unit"] = "deg" if column == axis else "counts"
         return dataset
 

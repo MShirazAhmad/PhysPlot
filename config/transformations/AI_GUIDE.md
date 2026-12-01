@@ -93,7 +93,7 @@ How PhysPlot calls `transform`:
   `input()`, no `sys.exit()`.
 - Write a module docstring whose first line says what the function does, with units.
 - Keep `DISPLAY_NAME` short (under about 25 characters) and different from the existing
-  labels: `x`, `x^2`, `x^3`, `1/x`, `log10(x)`, `log(x)`, `e^x`, `cos(x)`, `sin(x)`,
+  labels: `x`, `x^2`, `x^3`, `1/x`, `log10(x)`, `ln(x)`, `e^x`, `cos(x)`, `sin(x)`,
   `tan(x)`, `arccos(x)`, `arcsin(x)`, `arctan(x)`, `XRD: Baseline Remove` and the built-in
   names. A duplicate label is shown as `<label> (<stem>)`.
 - Trigonometric functions in NumPy use radians; convert degrees with `np.deg2rad`.

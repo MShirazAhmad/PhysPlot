@@ -320,6 +320,7 @@ after an error.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import os
@@ -333,6 +334,7 @@ from appdirs import user_config_dir
 import numpy as np
 import pandas as pd
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
+from physplot.core.data_warnings import collect_data_warnings
 from physplot.core.transformations import list_transforms
 from physplot.loaders import list_loaders
 from physplot.loaders.plugins import plugin_extensions
@@ -433,6 +435,23 @@ DATA_ROLES = {"X", "Y", "Y2", "Z", "U", "V", "W", "X Error", "Y Error"}
 
 #: File types the built-in loaders read, listed first in the *Import Data* dialog.
 BUILT_IN_DATA_EXTENSIONS = [".csv", ".txt", ".dat", ".tsv", ".msa", ".xls", ".xlsx", ".xrdml"]
+
+
+def reports_data_warnings(method):
+    """Run a window action and show the data warnings it raised (empty cells, log of 0, ...).
+
+    The messages are kept in ``MainWindow.data_warnings`` and shown by
+    :meth:`MainWindow._show_data_warnings`.
+    """
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with collect_data_warnings() as messages:
+            result = method(self, *args, **kwargs)
+        self._show_data_warnings(messages)
+        return result
+
+    return wrapper
 
 
 def data_file_filter() -> str:
@@ -647,6 +666,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.open_in_figure_editor = False
         self._custom_plotters: dict[str, dict] = {}
         self.last_error: tuple[str, Exception] | None = None
+        self.data_warnings: list[str] = []
         ensure_user_physplot_dirs()
         self.setWindowTitle("PhysPlot")
         self.resize(1500, 900)
@@ -1575,6 +1595,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self.load_file(path, loader)
 
+    @reports_data_warnings
     def load_file(self, path, loader: str | dict = "auto") -> bool:
         """Load ``path`` into the table and record a *File Loader* row, without a dialog.
 
@@ -1759,6 +1780,7 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Export failed", exc)
 
+    @reports_data_warnings
     def generate_plot(self) -> None:
         """Plot the X and Y columns as a Basic Plotter scatter plot in a PhysPlot plot window.
 
@@ -2221,6 +2243,7 @@ class MainWindow(QtWidgets.QMainWindow):
             workflow_step=DeleteColumnsStep(columns, column_numbers=column_numbers),
         )
 
+    @reports_data_warnings
     def apply_simple_transform(self, input_column: str, output: str, function_name: str | dict, multiplier: float, offset: float):
         """Apply a built-in or plugin transformation to a column, as Simple Mode's *Apply* does.
 
@@ -3779,6 +3802,24 @@ class MainWindow(QtWidgets.QMainWindow):
         if not params:
             return "-"
         return ", ".join(f"{key}={value:g}" if isinstance(value, float) else f"{key}={value}" for key, value in params.items())
+
+    def _show_data_warnings(self, messages: list[str]) -> None:
+        """Tell the user which cells or results PhysPlot could not use as numbers.
+
+        ``messages`` are the :class:`~physplot.core.data_warnings.DataWarning` texts of the
+        last action. They are stored in ``self.data_warnings`` (empty when there were none),
+        the status bar says how many there were, and one warning dialog lists them. Headless
+        (``offscreen``) they go to stderr instead, like :meth:`_error`.
+        """
+        self.data_warnings = list(messages)
+        if not messages:
+            return
+        self.status.set_message(f"Data warning: {len(messages)} issue(s), see the message")
+        text = "\n\n".join(messages)
+        if QtGui.QGuiApplication.platformName() == "offscreen":
+            print(f"Data warning: {text}", file=sys.stderr)
+            return
+        QtWidgets.QMessageBox.warning(self, "Data warning", text)
 
     def _error(self, title: str, exc: Exception) -> None:
         """Report an error in the status bar and in a warning dialog (stderr when headless).
