@@ -33,7 +33,7 @@ what you want, and save the reply in the folder: see
 
 import numpy as np
 
-DISPLAY_NAME = "Normalize 0-1"   # label in the Function menu
+DISPLAY_NAME = "Normalize 0-1"   # button label in Mathematical Transformation
 
 
 def transform(values, floor=0.0):

@@ -41,7 +41,7 @@ Where Files Live
    * - Built-in transforms
      - ``physplot/core/transformations.py``
      - Listed by the backend transformation registry
-     - GUI transform dropdown and backend API
+     - GUI operation buttons and backend API
    * - Built-in plotter modules
      - ``physplot/plotting_modules/``
      - Registered by ``PlotterRegistry.default()``
@@ -49,19 +49,19 @@ Where Files Live
    * - User plotter modules
      - ``config/plotter_modules/*.py``
      - Registered by ``PlotterRegistry.default()`` through ``physplot.plotting_modules.user_modules``
-     - Simple Mode **Plotter Module** and ``PlotModuleStep``
+     - A tab of Simple Mode's plot gallery, and ``PlotModuleStep``
    * - Plot-type presets
      - ``config/plot_types/*.json``
      - Merged into ``PlotterRegistry.list_plot_types()`` and ``resolve_plot_type()``
-     - Simple Mode **Plot Type** and ``PlotModuleStep(plot_type=...)``
+     - A picture on the plotter's plot-gallery tab (Basic Plotter: **Presets**) and ``PlotModuleStep(plot_type=...)``
    * - Loader-owned plotters
      - Declared inside ``config/data_importers/*.py``
      - Read from ``PLOTTERS`` / ``PLOTTER_MODULES`` / ``ALLOWED_PLOTTERS``
-     - Simple Mode **Plotter Module**
+     - A tab of Simple Mode's plot gallery
    * - Figure templates
      - ``config/templates/*.json`` by default
      - Scanned by ``physplot_gui.plot_styles.list_style_modules()``
-     - Simple Mode **Template** dropdown after **Reload**
+     - **Plot > Figure Template** after **Reload Templates**
    * - Curve-fit plugins
      - ``config/fit_functions/*.py``
      - Scanned for legacy fit model lists
@@ -98,7 +98,8 @@ while the app is running use **File > Reload Config Modules**, which re-scans:
 - ``config/plotter_modules/*.py`` and ``config/plot_types/*.json``
 - ``config/protocol_modules/*.py``
 - ``config/templates/*.json`` and ``config/figureforge_fit_styles/*.json``
-  (also refreshed by their **Reload** buttons in Simple Mode)
+  (also refreshed by **Reload Templates** and **Reload Fit Line Styles** in the
+  **Plot > Figure Template** and **Plot > Fit Line Style** menus)
 
 Legacy ``config/fit_functions/*.py`` models are read when the legacy fit list
 is built.
@@ -108,7 +109,7 @@ the app is open:
 
 1. Save a template from **Figure Editor > PhysPlot > Save as Template**.
 2. Return to PhysPlot.
-3. Click **Reload** beside the **Template** dropdown.
+3. Choose **Plot > Figure Template > Reload Templates**.
 
 Creating a New File Loader
 --------------------------
@@ -166,7 +167,7 @@ data format.
    ]
 
 Choose **File → Reload Config Modules**, pick the loader by name in **Data Loader**
-and import a file: its plotters appear in Simple Mode's **Plotter Module** list while
+and import a file: its plotters appear as tabs of Simple Mode's plot gallery while
 that data is loaded (not after an **Auto Loader** import). Loader plotters are not
 replayed in sequences or bulk runs and cannot use **LSQ fit**; for a plotter that does
 both, write a plotter module (:doc:`plotter_modules`).
@@ -193,8 +194,8 @@ Minimum structure:
        values = np.asarray(values, dtype=float)
        return values / np.nanmax(values)
 
-Choose **File → Reload Config Modules**. The function appears in the transformation
-dropdown. See :doc:`functions`.
+Choose **File → Reload Config Modules**. The function appears as a new button in
+**2. Mathematical Transformation**. See :doc:`functions`.
 
 Creating and Reusing Figure Templates
 -------------------------------------
@@ -219,8 +220,8 @@ Workflow:
 1. Generate a Basic Plotter figure.
 2. Style it in the Figure Editor.
 3. Choose **Figure Editor > PhysPlot > Save as Template**.
-4. Back in PhysPlot, click **Reload** beside **Template**.
-5. Select the template before generating a new plot.
+4. Back in PhysPlot, choose **Plot > Figure Template > Reload Templates**.
+5. Select the template there before generating a new plot.
 
 Creating and Reusing Sequences
 ------------------------------
@@ -273,7 +274,7 @@ Your own plotters go in:
 
 The simplest file defines ``PLOTTER_ID``, ``NAME``, ``PLOT_TYPES`` and a function
 ``plot(dataset, plot_type=None, config=None)`` that returns a Matplotlib figure. Choose
-**File → Reload Config Modules**; the plotter appears in **Plotter Module**, and saved
+**File → Reload Config Modules**; the plotter appears as a tab of the plot gallery, and saved
 sequences, notebooks, command-line workflows and bulk runs replay it through
 ``PlotModuleStep(plotter_id=...)``. :doc:`plotter_modules` explains the file and
 plot-type presets.

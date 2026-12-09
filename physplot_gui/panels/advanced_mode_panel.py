@@ -95,9 +95,24 @@ blank. Plot types and settings come from the sequence's plot steps, not from
 Simple Mode's controls.
 """
 
-from physplot.qt_compat import QtWidgets
+from physplot.qt_compat import QtCore, QtWidgets
 
 from .recorder_mode_panel import RecorderModePanel, SequenceTablePanel
+
+
+#: What the Build Protocol tab is for, in plain words (shown above its table).
+PROTOCOL_GUIDE = (
+    "<b>Your recipe.</b> Everything you do in Simple Mode (load a file, set roles, transform, "
+    "plot) is listed here in order. <b>Double-click</b> a step to change its values, untick "
+    "<b>On</b> to skip it, <b>Delete</b> to remove it, then <b>Apply This Sequence</b> to redo "
+    "the steps. <b>Export Sequence.py</b> saves the recipe for new files."
+)
+#: What the Run Sequence tab is for, in plain words (shown above its controls).
+RUN_GUIDE = (
+    "<b>Same steps, many files.</b> Choose a folder of data files, a saved recipe "
+    "(Sequence.py, from Build Protocol) and a folder for the results, then <b>Run Bulk "
+    "Workflow</b>. Every file gets the same steps and plots; the plot settings come from the recipe."
+)
 
 
 class AdvancedModePanel(QtWidgets.QWidget):
@@ -153,8 +168,10 @@ class AdvancedModePanel(QtWidgets.QWidget):
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.addTab(self._protocol_tab(actions), "Build Protocol")
+        self.tabs.setTabToolTip(0, "The steps you took, in order: check, change or replay them.")
         self.recorder = RecorderModePanel(actions)
-        self.tabs.addTab(self.recorder, "Run Sequence")
+        self.tabs.addTab(self._with_guide(self.recorder, RUN_GUIDE), "Run Sequence")
+        self.tabs.setTabToolTip(1, "Repeat the same steps on every data file in a folder.")
         layout.addWidget(self.tabs)
 
     def _protocol_tab(self, actions):
@@ -182,7 +199,30 @@ class AdvancedModePanel(QtWidgets.QWidget):
             editable_code=True,
             show_delete=True,
         )
+        layout.addWidget(self._guide(PROTOCOL_GUIDE))
         layout.addWidget(self.sequence_builder, 1)
+        return widget
+
+    @staticmethod
+    def _guide(text: str) -> QtWidgets.QLabel:
+        """A short plain-language line saying what the tab is for and how to use it."""
+        label = QtWidgets.QLabel(text)
+        label.setObjectName("AdvancedGuide")
+        label.setWordWrap(True)
+        label.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        label.setStyleSheet(
+            "QLabel#AdvancedGuide { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px;"
+            " color: #1e3a5f; padding: 5px 8px; margin-bottom: 4px; }"
+        )
+        return label
+
+    def _with_guide(self, panel: QtWidgets.QWidget, text: str) -> QtWidgets.QWidget:
+        widget = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._guide(text))
+        layout.addWidget(panel, 1)
         return widget
 
     def refresh_columns(self, columns: list[str]) -> None:

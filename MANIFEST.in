@@ -6,6 +6,7 @@ include TRADEMARK.md
 recursive-include docs *
 recursive-include config *
 recursive-include physplot/inc *.png
+recursive-include physplot_gui/style/plot_icons *.png
 recursive-exclude * __pycache__
 recursive-exclude * *.py[co]
 recursive-exclude .venv *

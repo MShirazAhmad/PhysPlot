@@ -19,13 +19,26 @@ Generate plot flow
 .. youtube:: 4KBA064UiQc
    :title: Error Bars
 
-1. Choose a plotter and plot type in Simple Mode.
-2. Optionally choose a saved **Template**.
-3. Optionally enable **LSQ fit** and enter a fit function, parameter names,
+1. Optionally choose a saved figure template in **Plot > Figure Template**.
+2. Optionally enable **LSQ fit** and enter a fit function, parameter names,
    and initial guesses.
-4. Click **Generate Plot**.
-5. The plot opens in a PhysPlot plot window with zoom, pan and save. Click
-   **Advanced Styling…** in its toolbar to open the same figure in the Figure Editor.
+3. In Simple Mode's **Plotter Module** panel, click a picture in the plot
+   gallery. The tabs hold the Basic Plotter's categories (**Lines & bars**,
+   **Statistics**, **Images & contours**, **Pie & polar**, **3D**, **Specialty**,
+   **Presets**), then one tab per other plotter. The click fills in the column
+   roles the plot type needs and draws the plot at once. For plot types that use
+   the **Group** role, **Groups…** opens Group Setup (it also opens by itself when
+   no column has the Group role yet).
+4. **Generate Plot** draws the selected plot again, for example after changing
+   the fit.
+5. The plot opens in a PhysPlot plot window with zoom, pan and save. Double-click
+   a title, axis label or legend entry to edit it in place (**Enter** keeps,
+   **Esc** cancels). Click **Advanced Styling…** in its toolbar to open the same
+   figure in the Figure Editor.
+
+Units written in brackets at the end of a column name (``Current (\mu A)``) show
+the mathematical way on axis labels and titles (*Current (μA)*), as in the
+table's units row.
 
 Least-squares fitted line
 -------------------------
@@ -41,8 +54,9 @@ plot is generated. Enable **LSQ fit** and provide:
 - **Params**: comma-separated parameter names, for example ``a,b``.
 - **Initial**: comma-separated starting guesses matching the parameter list,
   for example ``1,0``.
-- **Fit Style**: optional curve label, line style, line width, and legend
-  display.
+- **Fit Line**: optional curve label, line style, line width, and legend
+  display. **Plot > Fit Line Style** fills these fields from a preset in
+  ``config/figureforge_fit_styles/``.
 
 The fit uses the columns assigned as **X** and **Y**. The fitted line is stored
 in the generated figure, and the fit configuration is saved in the
@@ -54,9 +68,9 @@ Built-in plotter modules
 - **Basic Plotter**: 84 plot types in the Matplotlib gallery's categories (Lines,
   bars and markers; Statistics; Images, contours and fields; Pie and polar charts; 3D
   plotting; Specialty plots), from ``scatter`` and ``line`` to ``contourf``,
-  ``plot_surface`` and ``radar``. Choose a **Category**, then a **Plot Type**; the
-  table's role menus then offer only the roles it uses (X, Y, Y2, Z, U, V, W, errors,
-  Group, Label) and picking it fills them in. See the *Plotter Module* UI reference for
+  ``plot_surface`` and ``radar``. Each category is a tab of the plot gallery;
+  after a click the table's role menus offer only the roles the plot type uses (X, Y,
+  Y2, Z, U, V, W, errors, Group, Label), and the click fills them in. See the *Plotter Module* UI reference for
   the full list.
 - **Histogram Plotter**: ``histogram``, ``density_histogram``
 - **Scatter Plotter**: ``scatter``
@@ -85,7 +99,7 @@ Click **Advanced Styling…** in any plot window to open the Figure Editor with 
 - Legend entries and titles
 - Optional fit overlays added through **Figure Editor > Fitting > Add Fit Function**
 
-Use **Figure Editor > PhysPlot > Save as Template** to save the current appearance. Back in Simple Mode, click **Reload** next to **Template** and select the saved template before generating another plot.
+Use **Figure Editor > PhysPlot > Save as Template** to save the current appearance. Back in the main window, choose **Plot > Figure Template > Reload Templates** and select the saved template before generating another plot.
 
 .. image:: ../_static/gui_walkthrough/walk_10_figure_editor.png
    :alt: Plot generation and output window

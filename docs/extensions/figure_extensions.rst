@@ -3,8 +3,8 @@ Figure Templates, Fit Styles and Figure Editor Plugins
 
 Three kinds of files change how PhysPlot's figures look:
 
-- a **figure template** (``config/templates/*.json``) restyles each plot after
-  **Generate Plot**;
+- a **figure template** (``config/templates/*.json``) restyles each plot after it is
+  drawn;
 - a **fit-style preset** (``config/figureforge_fit_styles/*.json``) fills the **Fit
   Line** fields of the LSQ fit;
 - a **Figure Editor plugin** (``config/figureforge_plugins/*.py``) adds a command to the
@@ -23,8 +23,8 @@ Figure Templates
 
 A template is a JSON file with figure and axes styling and no data: figure size and
 background, the fonts of the axes title and axis labels, grid, spines, tick-label size
-and colour, line and marker colours, and the legend. Choose it in **3. Plotter Module →
-Template**; every **Generate Plot** then applies it. Templates are not part of the
+and colour, line and marker colours, and the legend. Choose it in **Plot → Figure
+Template**; every plot drawn afterwards applies it. Templates are not part of the
 protocol, so replays and bulk runs do not apply them.
 
 The usual way to make one:
@@ -33,7 +33,7 @@ The usual way to make one:
 2. Style it in the Figure Editor.
 3. Choose **Figure Editor → PhysPlot → Save as Template**. It is saved in
    ``Documents/PhysPlot/config/templates/``.
-4. Back in PhysPlot, click **Reload** beside **Template** and select it.
+4. Back in PhysPlot, choose **Plot → Figure Template → Reload Templates** and select it.
 
 A template cannot set tick direction, tick length or minor ticks, the font family of
 tick labels and legend entries, marker shape and size, axis limits, or the text of the
@@ -63,8 +63,8 @@ the assistant only changes what you ask.
       circles, a red fit line, and a legend without a frame. No grid.
 
 4. **Save the reply** in ``Documents/PhysPlot/config/templates/`` (**File → Open
-   Config Folder**), click **Reload** beside **Template**, select it and click
-   **Generate Plot**.
+   Config Folder**), choose **Plot → Figure Template → Reload Templates**, select
+   it and draw the plot.
 
 The assistant tells you when a request, such as inward ticks, needs a Figure Editor
 plugin instead.
@@ -72,8 +72,8 @@ plugin instead.
 Fit-Style Presets
 -----------------
 
-A fit-style preset sets how the LSQ fit line is drawn. Choosing it in **3. Plotter
-Module → Fit Style** fills the **Fit Line** fields:
+A fit-style preset sets how the LSQ fit line is drawn. Choosing it in **Plot → Fit Line
+Style** fills the **Fit Line** fields of **3. Plotter Module**:
 
 .. code-block:: json
 
@@ -88,8 +88,8 @@ Module → Fit Style** fills the **Fit Line** fields:
 ``line_style`` is one of ``"--"``, ``"-"``, ``"-."`` or ``":"``; ``line_width`` is in
 points; an empty ``label`` gives the automatic label with the fitted values. A preset
 has no colour and no fit function; a template can colour the fit line. The chosen
-values are saved in the protocol with the fit, so replays draw the same line. Click
-**Reload** beside **Fit Style** after adding a file.
+values are saved in the protocol with the fit, so replays draw the same line. Choose
+**Plot → Fit Line Style → Reload Fit Line Styles** after adding a file.
 
 Let an AI Assistant Write a Fit Style
 -------------------------------------
@@ -103,8 +103,8 @@ to a new chat and describe the line, for example:
    Make a fit style called "Thin Dotted Fit": a dotted line 1 pt wide, labelled
    "Exponential fit", with the legend shown.
 
-Save the reply in ``Documents/PhysPlot/config/figureforge_fit_styles/``, click
-**Reload** beside **Fit Style** and choose it.
+Save the reply in ``Documents/PhysPlot/config/figureforge_fit_styles/``, choose
+**Plot → Fit Line Style → Reload Fit Line Styles** and then the new preset.
 
 Figure Editor Plugins
 ---------------------

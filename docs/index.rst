@@ -46,7 +46,7 @@ Main Features
   and running it across folders (**Run Sequence**).
 - Figure Editor-based editing for Basic Plotter output.
 - Reusable figure templates saved from **Figure Editor > PhysPlot > Save as Template**
-  and selected from Simple Mode's **Template** dropdown.
+  and selected from **Plot > Figure Template**.
 - Custom fit functions through **Figure Editor > Fitting > Add Fit Function**, or a
   least-squares fit from the Plotter Module.
 - Backend API and ``physplot`` command line for headless use, notebooks, and bulk workflows.

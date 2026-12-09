@@ -27,15 +27,18 @@ In Simple Mode choose a **Data Loader** (here `CSV Loader`) and press
 
 ## 2. Pick a plugin transformation
 
-The **Function** menu lists the built-in transforms first, then every plugin
+The operation buttons show the built-in transforms first, then every plugin
 found in `config/transformations/`, labelled by its `DISPLAY_NAME`
-(`x`, `x^2`, `x^3`, `1/x`, `log10(x)`, …, `XRD: Baseline Remove`).
+(`x`, `x^2` shown as **x²**, `x^3` as **x³**, `1/x`, `log10(x)` as **log₁₀(x)**, …,
+`XRD: Baseline Remove` as **XRD bkg**). Hover over a button for its full name.
 
 ![Function menu listing plugin transformations](images/plugin-transformations/02_function_menu_plugins.png)
 
+*This picture and the next show the earlier layout, with a Function menu in place of the buttons.*
+
 ## 3. Configure and apply
 
-Set **Input** to `Voltage`, **Function** to `x^2`, the offset (`+`) to `0`, and
+Set **Input** to `Voltage`, click the **x²** button, leave **then add:** at `0`, and
 type `Voltage_sq` as the **Output** column.
 
 ![Transformation configured](images/plugin-transformations/03_transformation_configured.png)
@@ -258,7 +261,7 @@ traced to the file in `config/transformations/`:
 | `Transformation '…' failed: TypeError: transform() got an unexpected keyword argument 'x'` | The step's `params` contain a name `transform()` does not accept. |
 | `Bulk run stopped at b_text.csv: …` | That input file could not be processed. Files before it were exported; later files were not run. |
 
-### A plugin is missing from the Function menu
+### A plugin has no button
 
 Check the terminal for a `Skipping transformation plugin …` message. The
 file failed to import, has no `transform` function, called `sys.exit()` while
@@ -270,7 +273,7 @@ loading, or uses a built-in transform's name.
 | --- | --- |
 | Plugin discovery and name resolution | `physplot/core/transformations.py` (`discover_plugin_transforms`, `find_plugin_transform`, `get_transform`) |
 | Search folders (user first, then bundled) | `physplot.user_paths.plugin_search_dirs("transformations")` |
-| GUI Function menu | `physplot_gui/app/plugin_discovery.py::discover_functions` → backend discovery |
+| GUI operation buttons | `physplot_gui/app/plugin_discovery.py::discover_functions` → backend discovery |
 | GUI apply | `MainWindow._apply_function_plugin` → `PhysPlot.transform` (records `TransformColumnStep`) |
 | Tests | `tests/test_plugin_transform_sequence.py`, `tests/test_protocol_sequence_editor.py::test_simple_mode_plugin_transform_is_recorded_and_replays` |
 

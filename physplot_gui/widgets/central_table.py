@@ -155,10 +155,15 @@ No cell, role or edit signal is emitted while the table is filled programmatical
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 
+from physplot.core.metadata import parse_column_label
+
 from .column_role_header import ROLE_OPTIONS
+from .unit_header import UnitHeaderView
 
 
 class CentralTable(QtWidgets.QWidget):
@@ -222,6 +227,10 @@ class CentralTable(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.table = QtWidgets.QTableWidget(self.MIN_DATA_ROWS + 1, self.MIN_DATA_COLUMNS)
+        # Two-row header: column name, and under it the unit (written with Greek letters,
+        # powers and indices). Double-clicking the units row sets the unit.
+        self.table.setHorizontalHeader(UnitHeaderView(self.table))
+        self.table.horizontalHeader().unit_double_clicked.connect(self.set_column_unit)
         self.table.setAlternatingRowColors(True)
         self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
@@ -572,6 +581,7 @@ class CentralTable(QtWidgets.QWidget):
         self.table.setHorizontalHeaderLabels(
             [self._display_column_header(index, name) for index, name in enumerate(self._column_names)]
         )
+        self._refresh_units()
         self.table.setVerticalHeaderLabels([""] + [str(index) for index in range(1, self.table.rowCount())])
         self._fit_columns_to_headers()
 
@@ -592,6 +602,57 @@ class CentralTable(QtWidgets.QWidget):
             if needed > self.table.columnWidth(column):
                 self.table.setColumnWidth(column, needed)
 
+    def _refresh_units(self) -> None:
+        """Show each column's unit (the bracketed end of its name) in the header's units row."""
+        header = self.table.horizontalHeader()
+        if not hasattr(header, "set_units"):
+            return
+        units, placeholders = [], []
+        for index in range(self.table.columnCount()):
+            name = self._column_names[index] if index < len(self._column_names) else ""
+            units.append(parse_column_label(name)["unit"] if name else None)
+            placeholders.append(bool(name) and name != f"Column {index + 1}")
+        header.set_units(units, placeholders)
+
+    def set_column_unit(self, column: int) -> None:
+        """Ask for a column's unit and store it as the bracketed end of the column name.
+
+        Runs on a double-click in the header's units row or **Set Unit…** in the header
+        menu. ``Current`` with unit ``\\mu A`` becomes ``Current (\\mu A)``, shown as μA in
+        the units row and on plot axes. An empty unit removes the brackets. The change is
+        a rename, so it is recorded in the protocol and replayed.
+        """
+        if column < 0 or column >= len(self._column_names):
+            return
+        if self._column_names[column] == f"Column {column + 1}" and self._column_is_empty(column):
+            QtWidgets.QMessageBox.information(self, "Set Unit", "Enter data or name this column first.")
+            return
+        parsed = parse_column_label(self._column_names[column])
+        unit, accepted = QtWidgets.QInputDialog.getText(
+            self,
+            "Set Unit",
+            f"Unit of '{parsed['title']}':\n"
+            "Greek letters: \\mu, \\Omega, \\alpha …   powers: ^2, ^-1   indices: _0\n"
+            "Examples: \\mu A  →  μA,   cm^-1  →  cm⁻¹,   m s^-2  →  m s⁻²,   \\circ C  →  °C",
+            QtWidgets.QLineEdit.EchoMode.Normal,
+            parsed["unit"] or "",
+        )
+        if not accepted:
+            return
+        unit = unit.strip()
+        new_name = f"{parsed['title']} ({unit})" if unit else parsed["title"]
+        try:
+            self.rename_column_to(column, new_name)
+        except ValueError as exc:
+            QtWidgets.QMessageBox.warning(self, "Set Unit", str(exc))
+
+    def _column_is_empty(self, column: int) -> bool:
+        for row in range(1, self.table.rowCount()):
+            item = self.table.item(row, column)
+            if item is not None and item.text().strip():
+                return False
+        return True
+
     def _display_column_header(self, index: int, name: str) -> str:
         """Return the header label shown for a column.
 
@@ -605,7 +666,10 @@ class CentralTable(QtWidgets.QWidget):
         """
         default_name = f"Column {index + 1}"
         name = name or default_name
-        return default_name if name == default_name else f"{index + 1}: {name}"
+        if name == default_name:
+            return default_name
+        # The unit is shown in the header's units row, not in the name row.
+        return f"{index + 1}: {parse_column_label(name)['title']}"
 
     def _append_rows(self, count: int) -> None:
         """Add empty data rows at the bottom of the grid.
@@ -646,7 +710,11 @@ class CentralTable(QtWidgets.QWidget):
         try:
             self.table.setColumnCount(start + count)
             for column in range(start, start + count):
-                self._column_names.append(f"Column {column + 1}")
+                name, number = f"Column {column + 1}", column + 1
+                while name in self._column_names:  # a kept column may already use it
+                    number += 1
+                    name = f"Column {number}"
+                self._column_names.append(name)
                 self._roles.setdefault(self._column_names[-1], "Ignore")
                 self._install_role_combo(column, "Ignore")
                 for row in range(1, self.table.rowCount()):
@@ -737,6 +805,7 @@ class CentralTable(QtWidgets.QWidget):
         self.table.selectColumn(column)
         menu = QtWidgets.QMenu(self)
         menu.addAction("Rename Column", lambda: self.rename_column(column))
+        menu.addAction("Set Unit…", lambda: self.set_column_unit(column))
         menu.addSeparator()
         menu.addAction("Copy Column", self.copy_selection)
         menu.addAction("Paste Column", self.paste_from_clipboard)
@@ -800,6 +869,7 @@ class CentralTable(QtWidgets.QWidget):
         self._column_names[column] = new_name
         self._roles[new_name] = role
         self.table.setHorizontalHeaderItem(column, QtWidgets.QTableWidgetItem(self._display_column_header(column, new_name)))
+        self._refresh_units()
         self._fit_columns_to_headers([column])
         self.column_renamed.emit(old_name, new_name)
         self.structure_changed.emit()
@@ -926,6 +996,14 @@ class CentralTable(QtWidgets.QWidget):
                 if column < len(self._column_names):
                     self._roles.pop(self._column_names[column], None)
                     self._column_names.pop(column)
+        # Empty placeholder columns take the number of their new position again, so the
+        # placeholders added below never repeat a name (two "Column 26" broke the table).
+        for position, name in enumerate(self._column_names):
+            if re.fullmatch(r"Column \d+", name) and name != f"Column {position + 1}" and self._column_is_empty(position):
+                wanted = f"Column {position + 1}"
+                if wanted not in self._column_names:
+                    self._roles[wanted] = self._roles.pop(name, "Ignore")
+                    self._column_names[position] = wanted
         if self.table.columnCount() < self.MIN_DATA_COLUMNS:
             self._append_columns(self.MIN_DATA_COLUMNS - self.table.columnCount())
         self._rewire_role_combos()

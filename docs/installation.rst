@@ -27,7 +27,8 @@ The script:
 - finds Python 3.12–3.14, or installs Python 3.12 with Homebrew (without
   Homebrew it asks you to install Python 3.12 from python.org first),
 - downloads PhysPlot and installs it with its dependencies into ``~/.physplot``
-  (about 1 GB the first time),
+  (about 170 MB to download and 550 MB on disk the first time; an update only
+  fetches what changed),
 - creates **PhysPlot.app** in ``~/Applications``.
 
 Run the same command again to update. Set ``PHYSPLOT_REF`` to install another
@@ -57,8 +58,10 @@ Open **PowerShell** (right-click the Start button → **Terminal**) and paste:
 
 The script finds Python 3.12–3.14 through the ``py`` launcher or ``PATH`` (or
 installs Python 3.12 for your user, with ``winget`` or from python.org), downloads PhysPlot and installs it with its
-dependencies into ``%LOCALAPPDATA%\PhysPlot``, and adds a **PhysPlot** shortcut
-to the Start menu. Close PhysPlot and run the same command again to update.
+dependencies into ``%LOCALAPPDATA%\PhysPlot`` (about 170 MB to download and
+600 MB on disk the first time; pip lists each download as it goes), and adds a
+**PhysPlot** shortcut to the Start menu. Close PhysPlot and run the same command
+again to update; an update only fetches what changed.
 Set ``$env:PHYSPLOT_REF`` first to install another branch or tag.
 
 To uninstall, close PhysPlot and run:
@@ -225,8 +228,8 @@ overrides the bundled one:
    config/plot_types/              reusable plot-type/protocol metadata
    config/protocol_modules/        reusable protocol/workflow building blocks
    config/sequences/               complete reusable Sequence.py workflow files
-   config/templates/               figure-template JSON files refreshed with Template > Reload
-   config/figureforge_fit_styles/  LSQ fit-style presets refreshed in Simple Mode
+   config/templates/               figure-template JSON files refreshed with Plot > Figure Template > Reload Templates
+   config/figureforge_fit_styles/  LSQ fit-style presets, in Plot > Fit Line Style
    config/pipelines/               reusable transformation pipeline JSON files
 
 See :doc:`extensions/modularity` for the full auto-loading map.

@@ -31,22 +31,28 @@ Panel **1. Data Importer**::
     | [Export Data]                         |
     +---------------------------------------+
 
-Panel **2. Mathematical Transformation** (**Apply** spans both rows)::
+Panel **2. Mathematical Transformation** (every operation is a button, all in view)::
 
-    +- 2. Mathematical Transformation ------------------------------------------+
-    | Input:  [2: Intensity v]  Function: [identity    v]  +  [0     ]  [     ] |
-    | Output: [Output column                                        v]  [Apply] |
-    +---------------------------------------------------------------------------+
+    +- 2. Mathematical Transformation ------------------------------------+
+    | Input: [2: Intensity v]        Output: [Output column            v] |
+    | [copy] [÷ max] [× value] [+ value] [− value] [÷ value]              |
+    | [ln] [log₁₀] [− first] [x] [x²] [x³] ... (plugins follow)           |
+    | then add: [0     ]                             [      Apply       ] |
+    +---------------------------------------------------------------------+
 
-Panel **3. Plotter Module** (left column: what to plot; right column: the
-optional least-squares fit)::
+Panel **3. Plotter Module** (left column: a gallery of plot pictures; right
+column: the optional least-squares fit)::
 
     +- 3. Plotter Module --------------------------------------------------------------+
-    | Plotter Module: [Basic Plotter v]    Fit Function:     [ ] LSQ fit [a*x + b    ] |
-    | Plot Type:      [scatter       v]    Params / Initial: [a,b     ] [1,0         ] |
-    | Template:       [None v] [Reload]    Fit Style:        [Default v] [Reload]      |
-    | [Generate Plot] [Export Plot]        Fit Line:  [label   ] [-- v] [2] [x] Legend |
+    | [Lines & bars][Statistics][Images ...]>   Fit Function:     [ ] LSQ fit [a*x + b] |
+    | +--------+ +--------+ +--------+          Params / Initial: [a,b     ] [1,0     ] |
+    | |scatter | | line   | |scatter…|  <->     Fit Line:  [label] [-- v] [2] [x] Legend|
+    | +--------+ +--------+ +--------+          Uses: X, Y                             |
+    | [Generate Plot] [Export Plot] [Groups…]                                          |
     +----------------------------------------------------------------------------------+
+
+Figure templates are chosen in *Plot > Figure Template* and fit-line presets in
+*Plot > Fit Line Style* (main window menu), not in the panel.
 
 .. rubric:: 1. Data Importer
 
@@ -95,19 +101,21 @@ optional least-squares fit)::
     column name. When new data is loaded, the column with the **Y** role is
     selected automatically.
 
-**Function:** (``function``, :class:`AutoWidthComboBox`)
-    The transformation. Entries come from ``MainWindow.simple_function_entries``:
+**Operation buttons** (``operation_buttons``, one :class:`QToolButton` per entry)
+    The transformation, chosen with one click; all operations are in view at
+    once. Entries come from ``MainWindow.simple_function_entries``:
     ``identity`` and the backend built-ins (``normalize_max``, ``multiply``,
     ``add``, ``subtract``, ``divide``, ``log``, ``log10`` and
-    ``baseline_subtract``, shown as ``subtract first value``), then every
-    plugin in ``config/transformations/``. Hovering an item shows its
-    description: built-ins use the text in ``BUILTIN_FUNCTIONS``
-    (``physplot_gui/app/main_window.py``); plugins use the first line of the
-    plugin module's docstring followed by the file name. The closed box's
-    tooltip shows the selected entry's description.
+    ``baseline_subtract``), then every plugin in ``config/transformations/``.
+    Button text is short (``OPERATION_LABELS``: *× value*, *log₁₀*, *x²* ...);
+    the tooltip gives the full name and description. The hidden ``function``
+    menu holds the chosen entry.
 
-**+** (``offset``, line edit, default ``0``)
-    A number added to the result. Text that is not a number counts as ``0``.
+**Value box** (``offset``, line edit) with its label ``value_label``
+    *Factor:* for ``multiply``, *Divisor:* for ``divide`` (both default to
+    ``1``), *Value:* for ``add`` and ``subtract``, and *then add:* for every
+    other operation, whose result gets the value added. Text that is not a
+    number counts as ``0``.
 
 **Output:** (``output_column``, editable :class:`AutoWidthComboBox`)
     Pick an existing column to overwrite it, or type a new column name
@@ -138,25 +146,21 @@ optional least-squares fit)::
 
 .. rubric:: 3. Plotter Module
 
-**Plotter Module:** (``plotter``, :class:`AutoWidthComboBox`)
-    The plotter to render with. Entries come from ``MainWindow.plotter_entries``:
-    the backend ``PlotterRegistry`` plotters available for the current data
-    (for example *Basic Plotter*, *Histogram Plotter*, *Scatter Plotter*,
-    *Error Bar Plotter*, and modules from ``config/plotter_modules/``) plus,
-    when the data came from a loader plugin, the plotters that plugin declares.
-    The item data is the plotter id. Changing it refills **Plot Type**.
+**Plot gallery** (``gallery``, :class:`~physplot_gui.widgets.plot_gallery.PlotGallery`)
+    Tabs of plot pictures: the Basic Plotter's categories (*Lines & bars*,
+    *Statistics*, ... and *Presets* from ``config/plot_types``), then one tab
+    per other plotter for the current data (*Histogram Plotter*, *Overlay
+    Plotter*, ...). Clicking a picture selects the plotter and plot type,
+    fills in the column roles it needs and draws the plot at once (no
+    **Generate Plot** click). A plot type that needs the Group role opens
+    *Group Setup* first when no column has that role. The hidden ``plotter``,
+    ``plot_category`` and ``plot_type`` menus hold the choice. Pictures are
+    made by ``scripts/make_plot_type_icons.py``.
 
-**Plot Type:** (``plot_type``, :class:`AutoWidthComboBox`)
-    The plot types of the selected plotter from ``MainWindow.plot_type_entries``
-    (for the Basic Plotter: ``scatter``, ``line``, ``scatter_line`` and
-    ``scatter_publication``).
-
-**Template:** (``style_module``) and **Reload**
-    ``None`` or a saved figure template (a JSON file in ``config/templates/``,
-    for example one saved from the Figure Editor). The item data is the file
-    path. **Reload** (tooltip *Re-scan config/templates*) re-reads the folder.
-    The template is applied to the figure after it is rendered; it is not part
-    of the recorded plot step's configuration.
+**Groups…** (push button, shown for plot types that use Group)
+    Opens *Group Setup* (``MainWindow.open_group_setup``): group rows by a
+    column, or by row ranges that write a *Group* column; recorded as one
+    *Set Groups* protocol row.
 
 **Fit Function:** (``fit_enabled`` check box *LSQ fit*, ``fit_expression``)
     Tick **LSQ fit** to overlay a least-squares fit of the **Y** column against
@@ -166,13 +170,6 @@ optional least-squares fit)::
 **Params / Initial:** (``fit_parameters``, ``fit_initial``)
     Comma-separated parameter names (default ``a,b``) and initial guesses
     (default ``1,0``). The two lists must have the same length.
-
-**Fit Style:** (``fit_style_preset``) and **Reload**
-    ``Default`` or a fit-style preset (a JSON file in
-    ``config/figureforge_fit_styles/``). Choosing a preset copies its label,
-    line style, line width and legend setting into the **Fit Line** controls.
-    **Reload** (tooltip *Re-scan config/figureforge_fit_styles*) re-reads the
-    folder.
 
 **Fit Line:** (``fit_label``, ``fit_line_style``, ``fit_line_width``, ``fit_show_legend``)
     Legend label (blank builds one from the fitted parameters), line style
@@ -233,6 +230,8 @@ from __future__ import annotations
 
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 
+from ..widgets.plot_gallery import PlotGallery
+
 
 class AutoWidthComboBox(QtWidgets.QComboBox):
     """Compact combo box whose popup expands to fit long scientific labels.
@@ -242,8 +241,8 @@ class AutoWidthComboBox(QtWidgets.QComboBox):
     show the full label.
 
     Every drop-down menu in Simple Mode uses this class: **Data Loader**,
-    **Input**, **Function**, **Output**, **Plotter Module**, **Plot Type**,
-    **Template**, **Fit Style** and the fit line-style menu.
+    **Input**, **Output** and the fit line-style menu, plus the hidden
+    *Function*, *Plotter Module*, *Category* and *Plot Type* state holders.
 
     Behaviour seen by the user:
 
@@ -344,20 +343,24 @@ class SimpleModePanel(QtWidgets.QWidget):
 
     - ``input_column`` -- :class:`AutoWidthComboBox` **Input:**; item data is
       the real column name.
-    - ``function`` -- :class:`AutoWidthComboBox` **Function:**; item data is
-      the function entry ``dict``, with a description in ``ToolTipRole``.
-    - ``offset`` -- :class:`QLineEdit` after the **+** label (default ``0``,
-      at most 72 px wide).
+    - ``function`` -- hidden :class:`AutoWidthComboBox` holding the chosen
+      operation; item data is the function entry ``dict``, with a description
+      in ``ToolTipRole``.
+    - ``operation_buttons`` -- exclusive :class:`QButtonGroup`, one button per
+      ``function`` entry (button id = entry index).
+    - ``value_label`` / ``offset`` -- the value box and its label (*Factor:*,
+      *Divisor:*, *Value:* or *then add:*; default ``0``, at most 72 px wide).
     - ``output_column`` -- editable :class:`AutoWidthComboBox` **Output:**
       (placeholder *Output column*, typed text is not inserted as an item).
 
     Panel **3. Plotter Module**:
 
-    - ``plotter`` -- :class:`AutoWidthComboBox` **Plotter Module:**; item data
-      is the plotter id.
-    - ``plot_type`` -- :class:`AutoWidthComboBox` **Plot Type:**.
-    - ``style_module`` -- :class:`AutoWidthComboBox` **Template:**; item data
-      is the template file path, or ``None`` for *None*.
+    - ``gallery`` -- :class:`~physplot_gui.widgets.plot_gallery.PlotGallery`,
+      the clickable plot pictures.
+    - ``plotter``, ``plot_category``, ``plot_type`` -- hidden
+      :class:`AutoWidthComboBox` menus holding the plotter id, gallery
+      category and plot type chosen in the gallery.
+    - ``groups_button`` -- **Groups…**, shown for plot types that use Group.
     - ``fit_enabled`` -- :class:`QCheckBox` **LSQ fit** (unchecked).
     - ``fit_expression`` -- :class:`QLineEdit` fit function (default
       ``a*x + b``, placeholder ``f(x)``).
@@ -365,8 +368,6 @@ class SimpleModePanel(QtWidgets.QWidget):
       ``a,b``, placeholder *parameters*).
     - ``fit_initial`` -- :class:`QLineEdit` initial guesses (default ``1,0``,
       placeholder *initial guesses*).
-    - ``fit_style_preset`` -- :class:`AutoWidthComboBox` **Fit Style:**; item
-      data is the preset path, and ``UserRole + 1`` holds the preset payload.
     - ``fit_label`` -- :class:`QLineEdit` legend label (placeholder *label*).
     - ``fit_line_style`` -- :class:`AutoWidthComboBox` with ``--``, ``-``,
       ``-.`` and ``:`` (sized for 2 characters).
@@ -374,8 +375,8 @@ class SimpleModePanel(QtWidgets.QWidget):
       tooltip *Fit line width*, at most 52 px wide).
     - ``fit_show_legend`` -- :class:`QCheckBox` **Legend** (checked).
 
-    The **Import Data**, **Import Folder**, **Export Data**, **Apply**, both
-    **Reload**, **Generate Plot** and **Export Plot** buttons are local widgets
+    The **Import Data**, **Import Folder**, **Export Data**, **Apply**,
+    **Generate Plot** and **Export Plot** buttons are local widgets
     connected at construction time and are not stored as attributes.
 
     .. rubric:: Signals
@@ -519,6 +520,15 @@ class SimpleModePanel(QtWidgets.QWidget):
             self._fitted = height
             self.updateGeometry()
             self.height_changed.emit()
+            # The new height can arrive while Qt is still inside a resize; lay the scroll
+            # area out again afterwards so it never keeps the old, shorter height.
+            QtCore.QTimer.singleShot(0, self._relayout)
+
+    def _relayout(self) -> None:
+        layout = self.layout()
+        if layout is not None:
+            layout.invalidate()
+            layout.activate()
 
     def _data_importer_panel(self):
         """Build the **1. Data Importer** panel.
@@ -590,10 +600,23 @@ class SimpleModePanel(QtWidgets.QWidget):
         layout.addWidget(self._title("2. Mathematical Transformation"), 0, 0, 1, 8)
 
         self.input_column = AutoWidthComboBox()
+        # Every operation is a button, so all of them are in view at once. The Function
+        # menu stays as the (hidden) holder of the chosen entry.
         self.function = AutoWidthComboBox()
-        self._fill_function_menu()
+        self.function.setParent(frame)
+        self.function.hide()
+        self.operations = QtWidgets.QWidget()
+        self.operations_layout = QtWidgets.QGridLayout(self.operations)
+        self.operations_layout.setContentsMargins(0, 0, 0, 0)
+        self.operations_layout.setSpacing(4)
+        self.operation_buttons = QtWidgets.QButtonGroup(self)
+        self.operation_buttons.setExclusive(True)
+        self.operation_buttons.idClicked.connect(self._operation_clicked)
+        self.function.currentIndexChanged.connect(self._function_changed)
+        self.value_label = QtWidgets.QLabel("then add:")
         self.offset = QtWidgets.QLineEdit("0")
         self.offset.setMaximumWidth(72)
+        self._fill_function_menu()
         self.output_column = AutoWidthComboBox()
         self.output_column.setEditable(True)
         self.output_column.setInsertPolicy(QtWidgets.QComboBox.InsertPolicy.NoInsert)
@@ -601,43 +624,39 @@ class SimpleModePanel(QtWidgets.QWidget):
         apply_button = QtWidgets.QPushButton("Apply")
         apply_button.clicked.connect(self._apply)
 
+        apply_button.setProperty("primary", True)
         layout.addWidget(QtWidgets.QLabel("Input:"), 1, 0)
         layout.addWidget(self.input_column, 1, 1)
-        layout.addWidget(QtWidgets.QLabel("Function:"), 1, 2)
-        layout.addWidget(self.function, 1, 3)
-        layout.addWidget(QtWidgets.QLabel("+"), 1, 4)
-        layout.addWidget(self.offset, 1, 5)
-        layout.addWidget(QtWidgets.QLabel("Output:"), 2, 0)
-        layout.addWidget(self.output_column, 2, 1, 1, 5)
-        layout.addWidget(apply_button, 1, 6, 2, 1)
+        layout.addWidget(QtWidgets.QLabel("Output:"), 1, 2)
+        layout.addWidget(self.output_column, 1, 3, 1, 2)
+        layout.addWidget(self.operations, 2, 0, 1, 5)
+        layout.addWidget(self.value_label, 3, 0)
+        layout.addWidget(self.offset, 3, 1, QtCore.Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(apply_button, 3, 3, 1, 2)
         layout.setColumnStretch(1, 2)
         layout.setColumnStretch(3, 2)
-        layout.setColumnStretch(5, 1)
-        layout.setRowStretch(3, 1)
+        layout.setRowStretch(4, 1)
+        self._function_changed()
         return frame
 
     def _plotter_panel(self):
         """Build the **3. Plotter Module** panel.
 
-        Grid layout, left column (what to plot): **Plotter Module:**
-        :attr:`plotter`, **Plot Type:** :attr:`plot_type`, **Template:**
-        :attr:`style_module` with its **Reload** button, and on the last row the
-        **Generate Plot** (primary) and **Export Plot** buttons. Right column
+        Grid layout, left column (what to plot): the plot :attr:`gallery`
+        (a click draws the plot), and on the last row the **Generate Plot**
+        (primary), **Export Plot** and **Groups…** buttons. Right column
         (optional least-squares fit): **Fit Function:** (**LSQ fit** check box
-        and expression), **Params / Initial:**, **Fit Style:** (preset menu and
-        its **Reload** button) and **Fit Line:** (label, line style, line width
-        and **Legend**), which shares the button row to keep the panel short.
+        and expression), **Params / Initial:** and **Fit Line:** (label, line
+        style, line width and **Legend**). Templates and fit-line presets are
+        in the main window's *Plot* menu.
 
         Wiring:
 
+        - a gallery click calls :meth:`_gallery_plot_chosen`;
         - changing :attr:`plotter` calls :meth:`_plotter_changed`;
-        - changing :attr:`fit_style_preset` calls :meth:`_fit_style_changed`;
-        - the template **Reload** calls :meth:`refresh_styles`;
-        - the fit-style **Reload** calls :meth:`refresh_fit_styles`;
         - **Generate Plot** calls :meth:`_generate_plot`;
-        - **Export Plot** calls ``actions.export_module_plot``.
-
-        The template and fit-style menus are filled before returning.
+        - **Export Plot** calls ``actions.export_module_plot``;
+        - **Groups…** calls ``actions.open_group_setup``.
 
         :returns: The panel frame.
         """
@@ -662,7 +681,13 @@ class SimpleModePanel(QtWidgets.QWidget):
         self.plot_roles_hint = QtWidgets.QLabel("")
         self.plot_roles_hint.setStyleSheet("color: #475569;")
         self.plot_roles_hint.setWordWrap(True)
-        self.style_module = AutoWidthComboBox()
+        # The plot-type gallery: a click picks the plotter and plot type, fills in the roles
+        # and draws the plot. The three menus above stay as hidden state holders.
+        self.gallery = PlotGallery()
+        self.gallery.plot_chosen.connect(self._gallery_plot_chosen)
+        for hidden in (self.plotter, self.plot_category, self.plot_type):
+            hidden.setParent(frame)
+            hidden.hide()
         self.fit_enabled = QtWidgets.QCheckBox("LSQ fit")
         self.fit_expression = QtWidgets.QLineEdit("a*x + b")
         self.fit_expression.setPlaceholderText("f(x)")
@@ -672,8 +697,6 @@ class SimpleModePanel(QtWidgets.QWidget):
         self.fit_initial.setPlaceholderText("initial guesses")
         self.fit_label = QtWidgets.QLineEdit("")
         self.fit_label.setPlaceholderText("label")
-        self.fit_style_preset = AutoWidthComboBox()
-        self.fit_style_preset.currentIndexChanged.connect(self._fit_style_changed)
         self.fit_line_style = AutoWidthComboBox(minimum_characters=2)
         self.fit_line_style.addItems(["--", "-", "-.", ":"])
         self.fit_line_width = QtWidgets.QLineEdit("2")
@@ -681,33 +704,19 @@ class SimpleModePanel(QtWidgets.QWidget):
         self.fit_line_width.setToolTip("Fit line width")
         self.fit_show_legend = QtWidgets.QCheckBox("Legend")
         self.fit_show_legend.setChecked(True)
-        reload_styles_button = QtWidgets.QPushButton("Reload")
-        reload_styles_button.setToolTip("Re-scan config/templates")
-        reload_styles_button.clicked.connect(self.refresh_styles)
-        reload_fit_styles_button = QtWidgets.QPushButton("Reload")
-        reload_fit_styles_button.setToolTip("Re-scan config/figureforge_fit_styles")
-        reload_fit_styles_button.clicked.connect(self.refresh_fit_styles)
         generate_button = QtWidgets.QPushButton("Generate Plot")
+        generate_button.setToolTip("Draw the selected plot again, for example after changing the fit.")
         generate_button.setProperty("primary", True)
         generate_button.clicked.connect(self._generate_plot)
         export_button = QtWidgets.QPushButton("Export Plot")
         export_button.clicked.connect(self.actions.export_module_plot)
+        # Groups are set up in their own dialog, not by typing into the sheet.
+        self.groups_button = QtWidgets.QPushButton("Groups…")
+        self.groups_button.setToolTip("Choose which rows form each group (one curve or panel per group).")
+        self.groups_button.clicked.connect(self._open_groups)
 
-        # Left column: what to plot.
-        layout.addWidget(QtWidgets.QLabel("Plotter Module:"), 1, 0)
-        layout.addWidget(self.plotter, 1, 1)
-        # Category has its own row (hidden with its label for plotters without categories).
-        self.plot_category_label = QtWidgets.QLabel("Category:")
-        layout.addWidget(self.plot_category_label, 2, 0)
-        layout.addWidget(self.plot_category, 2, 1)
-        layout.addWidget(QtWidgets.QLabel("Plot Type:"), 3, 0)
-        layout.addWidget(self.plot_type, 3, 1)
-        layout.addWidget(QtWidgets.QLabel("Template:"), 4, 0)
-        style_layout = QtWidgets.QHBoxLayout()
-        style_layout.setSpacing(6)
-        style_layout.addWidget(self.style_module, 1)
-        style_layout.addWidget(reload_styles_button)
-        layout.addLayout(style_layout, 4, 1)
+        # Left column: what to plot, as a gallery of clickable plot pictures.
+        layout.addWidget(self.gallery, 1, 0, 4, 2)
 
         # Right column: optional least-squares fit.
         fit_layout = QtWidgets.QHBoxLayout()
@@ -722,26 +731,21 @@ class SimpleModePanel(QtWidgets.QWidget):
         fit_params_layout.addWidget(self.fit_initial, 1)
         layout.addWidget(QtWidgets.QLabel("Params / Initial:"), 2, 2)
         layout.addLayout(fit_params_layout, 2, 3)
-        fit_style_layout = QtWidgets.QHBoxLayout()
-        fit_style_layout.setSpacing(6)
-        fit_style_layout.addWidget(self.fit_style_preset, 1)
-        fit_style_layout.addWidget(reload_fit_styles_button)
-        layout.addWidget(QtWidgets.QLabel("Fit Style:"), 3, 2)
-        layout.addLayout(fit_style_layout, 3, 3)
-        # Fit line options share the button row so the panel stays narrow.
+        # Fit line options (presets from config/figureforge_fit_styles are in Plot > Fit Line Style).
         fit_line_layout = QtWidgets.QHBoxLayout()
         fit_line_layout.setSpacing(6)
         fit_line_layout.addWidget(self.fit_label, 1)
         fit_line_layout.addWidget(self.fit_line_style)
         fit_line_layout.addWidget(self.fit_line_width)
         fit_line_layout.addWidget(self.fit_show_legend)
-        layout.addWidget(QtWidgets.QLabel("Fit Line:"), 4, 2)
-        layout.addLayout(fit_line_layout, 4, 3)
+        layout.addWidget(QtWidgets.QLabel("Fit Line:"), 3, 2)
+        layout.addLayout(fit_line_layout, 3, 3)
 
         button_layout = QtWidgets.QHBoxLayout()
         button_layout.setSpacing(8)
         button_layout.addWidget(generate_button, 1)
         button_layout.addWidget(export_button, 1)
+        button_layout.addWidget(self.groups_button)
         layout.addLayout(button_layout, 5, 0, 1, 2)
         # Where Generate Plot opens the figure: the simple plot window, or straight in the
         # Advanced Figure Editor.
@@ -755,11 +759,9 @@ class SimpleModePanel(QtWidgets.QWidget):
         if hasattr(self.actions, "set_open_in_figure_editor"):
             self.advanced_editor.toggled.connect(self.actions.set_open_in_figure_editor)
         layout.addWidget(self.advanced_editor, 6, 0, 1, 2)
-        layout.addWidget(self.plot_roles_hint, 5, 2, 2, 2, QtCore.Qt.AlignmentFlag.AlignTop)
-        layout.setColumnStretch(1, 2)
-        layout.setColumnStretch(3, 3)
-        self.refresh_styles()
-        self.refresh_fit_styles()
+        layout.addWidget(self.plot_roles_hint, 4, 2, 3, 2, QtCore.Qt.AlignmentFlag.AlignTop)
+        layout.setColumnStretch(1, 3)
+        layout.setColumnStretch(3, 2)
         return frame
 
     def refresh_plugins(self) -> None:
@@ -774,9 +776,8 @@ class SimpleModePanel(QtWidgets.QWidget):
           disabled entries;
         - **Function** from ``actions.simple_function_entries()`` (built-ins
           plus ``config/transformations/`` plugins), with their tooltips;
-        - **Plotter Module**, **Plot Type** and **Template** via
-          :meth:`refresh_plotters`;
-        - **Fit Style** via :meth:`refresh_fit_styles`.
+        - the operation buttons, from the rebuilt **Function** entries;
+        - the plotters, plot types and plot gallery via :meth:`refresh_plotters`.
 
         The previously selected loader and function are re-selected by label
         when they still exist. Signals are blocked while the loader and
@@ -804,9 +805,9 @@ class SimpleModePanel(QtWidgets.QWidget):
         if index >= 0:
             self.function.setCurrentIndex(index)
         self.function.blockSignals(False)
+        self._function_changed()
 
         self.refresh_plotters()
-        self.refresh_fit_styles()
 
     def _fill_function_menu(self) -> None:
         """Append every transformation to the **Function** menu with its tooltip.
@@ -826,6 +827,74 @@ class SimpleModePanel(QtWidgets.QWidget):
             if entry.get("tooltip"):
                 self.function.setItemData(self.function.count() - 1, entry["tooltip"], QtCore.Qt.ItemDataRole.ToolTipRole)
         self.function._update_tooltip(self.function.currentIndex())
+        self._fill_operation_buttons()
+
+    #: Button text for operations whose menu label is code-like.
+    OPERATION_LABELS = {
+        "identity": "copy", "normalize_max": "÷ max", "multiply": "× value",
+        "divide": "÷ value", "add": "+ value", "subtract": "− value", "log": "ln",
+        "log10": "log₁₀", "x^2": "x²", "x^3": "x³", "e^x": "eˣ", "log10(x)": "log₁₀(x)",
+        "subtract first value": "− first", "XRD: Baseline Remove": "XRD bkg",
+    }
+    OPERATION_COLUMNS = 6
+
+    def _fill_operation_buttons(self) -> None:
+        """Show one button per entry of the (hidden) Function menu, all at once."""
+        if not hasattr(self, "operations_layout"):
+            return
+        for button in self.operation_buttons.buttons():
+            self.operation_buttons.removeButton(button)
+            button.deleteLater()
+        for index in range(self.function.count()):
+            label = self.function.itemText(index)
+            button = QtWidgets.QToolButton()
+            button.setText(self.OPERATION_LABELS.get(label, label))
+            button.setCheckable(True)
+            button.setAutoRaise(False)
+            button.setObjectName("OperationButton")
+            button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
+            tooltip = self.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole) or label
+            button.setToolTip(f"{label}: {tooltip}" if tooltip != label else label)
+            self.operation_buttons.addButton(button, index)
+            self.operations_layout.addWidget(button, index // self.OPERATION_COLUMNS, index % self.OPERATION_COLUMNS)
+        self._function_changed()
+
+    def _operation_clicked(self, index: int) -> None:
+        self.function.setCurrentIndex(index)
+
+    def _function_name(self) -> str:
+        entry = self.function.currentData()
+        if isinstance(entry, dict):
+            return entry.get("function_name") or entry.get("display_name", "")
+        return self.function.currentText()
+
+    def _function_changed(self, _index: int | None = None) -> None:
+        """Check the chosen operation's button and say what the value box is for."""
+        if not hasattr(self, "value_label"):
+            return
+        button = self.operation_buttons.button(self.function.currentIndex())
+        if button is not None and not button.isChecked():
+            button.setChecked(True)
+        name = self._function_name()
+        previous = getattr(self, "_value_role", "offset")
+        if name == "multiply":
+            self.value_label.setText("Factor:")
+            role = "factor"
+        elif name == "divide":
+            self.value_label.setText("Divisor:")
+            role = "factor"
+        elif name in {"add", "subtract"}:
+            self.value_label.setText("Value:")
+            role = "offset"
+        else:
+            self.value_label.setText("then add:")
+            role = "offset"
+        text = self.offset.text().strip()
+        if role == "factor" and previous != "factor" and text in {"", "0", "0.0"}:
+            self.offset.setText("1")
+        elif role == "offset" and previous == "factor" and text in {"1", "1.0"}:
+            self.offset.setText("0")
+        self._value_role = role
 
     def refresh_columns(self, columns: list[str]) -> None:
         """Refresh input/output column menus without duplicating default names.
@@ -900,7 +969,7 @@ class SimpleModePanel(QtWidgets.QWidget):
         the active loader plugin. The previously selected plotter is kept when
         it is still listed. :meth:`_plotter_changed` then refills
         **Plot Type** (its selection returns to the first entry) and
-        :meth:`refresh_styles` re-reads the templates.
+        :meth:`_refresh_gallery` rebuilds the plot gallery.
         """
         current = self.plotter.currentData() if hasattr(self, "plotter") else None
         self._plotter_entries = self.actions.plotter_entries()
@@ -914,69 +983,70 @@ class SimpleModePanel(QtWidgets.QWidget):
                 self.plotter.setCurrentIndex(index)
         self.plotter.blockSignals(False)
         self._plotter_changed()
-        self.refresh_styles()
+        self._refresh_gallery()
 
-    def refresh_styles(self) -> None:
-        """Re-read the figure templates into the **Template** menu.
+    def _refresh_gallery(self) -> None:
+        """Rebuild the plot gallery: Basic Plotter categories, then one tab per other plotter.
 
-        Connected to the **Reload** button next to **Template** (tooltip
-        *Re-scan config/templates*) and called by :meth:`refresh_plotters`.
-        Entries come from ``actions.style_module_entries()``: *None* first,
-        then every JSON template in the ``config/templates/`` folders (the
-        per-user folder wins on name clashes). Each item stores the template's
-        file path as item data. The previous choice is re-selected by path
-        when it still exists; signals are blocked while the menu is rebuilt.
+        Each tab lists the plot types the plotter offers for the current data, with the
+        columns each one reads in its tooltip. The plot type in use stays highlighted.
         """
-        current = self.style_module.currentData() if hasattr(self, "style_module") else None
-        current = str(current) if current else None
-        self.style_module.blockSignals(True)
-        self.style_module.clear()
-        for entry in self.actions.style_module_entries():
-            path = str(entry["path"]) if entry["path"] else None
-            self.style_module.addItem(entry["name"], path)
-        if current:
-            index = self.style_module.findData(current)
-            if index >= 0:
-                self.style_module.setCurrentIndex(index)
-        self.style_module.blockSignals(False)
+        groups = []
+        for entry in self._plotter_entries:
+            plotter_id = entry["plotter_id"]
+            categories = self.actions.plot_type_categories(plotter_id)
+            if categories:
+                for category in categories:
+                    groups.append({"name": category["name"], "plotter_id": plotter_id, "types": category["types"]})
+                continue
+            types = [{"id": plot_type, "label": plot_type} for plot_type in self.actions.plot_type_entries(plotter_id)]
+            groups.append({"name": entry["name"], "plotter_id": plotter_id, "types": types})
+        self.gallery.set_groups(groups)
+        self.gallery.set_current(self.plotter.currentData(), self.current_plot_type())
 
-    def refresh_fit_styles(self) -> None:
-        """Re-read the LSQ fit-style presets into the **Fit Style** menu.
+    def _uses_groups(self, plotter_id, plot_type) -> tuple[bool, bool]:
+        """Whether the plot type reads the Group role: ``(required, optional)``."""
+        getter = getattr(self.actions, "_plot_type_roles", None)
+        info = getter(plotter_id, plot_type) if getter and plotter_id and plot_type else None
+        info = info or {}
+        return "Group" in tuple(info.get("roles", ())), "Group" in tuple(info.get("optional", ()))
 
-        Connected to the **Reload** button next to **Fit Style** (tooltip
-        *Re-scan config/figureforge_fit_styles*) and called by
-        :meth:`refresh_plugins`. Entries come from
-        ``actions.fit_style_entries()``: *Default* first, then every JSON
-        preset in the ``config/figureforge_fit_styles/`` folders. Each item
-        stores the preset path as item data and the preset payload in
-        ``UserRole + 1``. The previous choice is re-selected by path when it
-        still exists. Signals are blocked while the menu is rebuilt, so the
-        **Fit Line** fields are not overwritten by the refresh.
-        """
-        current = self.fit_style_preset.currentData() if hasattr(self, "fit_style_preset") else None
-        current = str(current) if current else None
-        self.fit_style_preset.blockSignals(True)
-        self.fit_style_preset.clear()
-        for entry in self.actions.fit_style_entries():
-            path = str(entry["path"]) if entry["path"] else None
-            self.fit_style_preset.addItem(entry["name"], path)
-            self.fit_style_preset.setItemData(self.fit_style_preset.count() - 1, entry.get("style"), QtCore.Qt.ItemDataRole.UserRole + 1)
-        if current:
-            index = self.fit_style_preset.findData(current)
-            if index >= 0:
-                self.fit_style_preset.setCurrentIndex(index)
-        self.fit_style_preset.blockSignals(False)
+    def _needs_groups(self, plotter_id, plot_type) -> bool:
+        """True when the plot type needs groups and no column has the Group role yet."""
+        required, _optional = self._uses_groups(plotter_id, plot_type)
+        group_column = getattr(self.actions, "group_column", lambda: None)()
+        return required and group_column is None
+
+    def _open_groups(self) -> bool:
+        opener = getattr(self.actions, "open_group_setup", None)
+        return bool(opener and opener())
+
+    def _gallery_plot_chosen(self, plotter_id: str, plot_type: str) -> None:
+        """A gallery picture was clicked: select it, fill in its roles and draw it at once."""
+        index = self.plotter.findData(plotter_id)
+        if index < 0:
+            return
+        if index != self.plotter.currentIndex():
+            self.plotter.setCurrentIndex(index)
+        if not self.select_plot_type(plot_type):
+            return
+        self._plot_type_chosen()
+        if self._needs_groups(plotter_id, plot_type) and not self._open_groups():
+            return
+        self._generate_plot()
+        self.gallery.set_current(plotter_id, plot_type)
 
     def current_style_module(self):
-        """Return the file path of the template selected in **Template**.
+        """Return the file path of the figure template chosen in *Plot > Figure Template*.
 
-        Also used by ``MainWindow.generate_plot`` (*Plot > Generate Plot*,
-        ``Ctrl+G``) to style its Basic Plotter scatter plot.
+        The template menu lives in the main window's **Plot** menu (it held only *None* and
+        *Publication Style*, so it left the panel). Also used by ``MainWindow.generate_plot``
+        (*Plot > Generate Plot*, ``Ctrl+G``).
 
-        :returns: The template path as a string, or ``None`` when *None* is
-            selected.
+        :returns: The template path as a string, or ``None`` when *None* is chosen.
         """
-        path = self.style_module.currentData()
+        getter = getattr(self.actions, "current_template_path", None)
+        path = getter() if getter else None
         return str(path) if path else None
 
     def _plotter_changed(self) -> None:
@@ -1001,8 +1071,6 @@ class SimpleModePanel(QtWidgets.QWidget):
         for category in self._categories:
             self.plot_category.addItem(category["name"])
         self.plot_category.blockSignals(False)
-        self.plot_category.setVisible(len(self._categories) > 1)
-        self.plot_category_label.setVisible(len(self._categories) > 1)
         if not plotter_id:
             self.plot_type.clear()
             return
@@ -1054,6 +1122,9 @@ class SimpleModePanel(QtWidgets.QWidget):
         info = self.actions.plot_type_selected(self.plotter.currentData(), plot_type) if plot_type else None
         hint = (info or {}).get("hint", "")
         self.plot_roles_hint.setText(hint)
+        if hasattr(self, "groups_button"):
+            required, optional = self._uses_groups(self.plotter.currentData(), plot_type)
+            self.groups_button.setVisible(required or optional)
         self.plot_type.setToolTip((info or {}).get("description", "") or hint)
 
     def _plot_type_chosen(self) -> None:
@@ -1082,18 +1153,16 @@ class SimpleModePanel(QtWidgets.QWidget):
         self.plot_type.setCurrentIndex(index)
         return True
 
-    def _fit_style_changed(self) -> None:
-        """Copy the chosen **Fit Style** preset into the **Fit Line** controls.
+    def apply_fit_style(self, payload: dict | None) -> None:
+        """Copy a fit-style preset into the **Fit Line** controls.
 
-        Connected to the preset menu's ``currentIndexChanged``. The preset's
-        ``label``, ``line_style`` (default ``--``; ignored when not one of the
-        four menu entries), ``line_width`` (default ``2.0``) and
-        ``show_legend`` (default ``True``) fill :attr:`fit_label`,
-        :attr:`fit_line_style`, :attr:`fit_line_width` and
-        :attr:`fit_show_legend`. Choosing *Default*, which has no payload,
-        leaves the fields unchanged. The fields stay editable afterwards.
+        Called from *Plot > Fit Line Style* (presets in ``config/figureforge_fit_styles/``).
+        The preset's ``label``, ``line_style`` (default ``--``; ignored when not one of the
+        four menu entries), ``line_width`` (default ``2.0``) and ``show_legend`` (default
+        ``True``) fill :attr:`fit_label`, :attr:`fit_line_style`, :attr:`fit_line_width` and
+        :attr:`fit_show_legend`. An empty payload leaves the fields unchanged. The fields
+        stay editable afterwards.
         """
-        payload = self.fit_style_preset.currentData(QtCore.Qt.ItemDataRole.UserRole + 1)
         if not payload:
             return
         self.fit_label.setText(str(payload.get("label", "")))
@@ -1121,11 +1190,22 @@ class SimpleModePanel(QtWidgets.QWidget):
         status bar. See the module docstring for how each function uses the
         offset.
         """
+        value = self._float_value(self.offset.text(), 0.0)
+        if self._function_name() == "divide" and value == 0:
+            status = getattr(self.actions, "status", None)
+            if status is not None:
+                status.set_message("Cannot divide by 0: type a divisor in the value box")
+            return
+        if self._function_name() in {"multiply", "divide"}:
+            # The value box holds the factor (or divisor) for these two; 0 is a real factor.
+            multiplier, offset = value, 0.0
+        else:
+            multiplier, offset = 1.0, value
         self.actions.apply_backend_transform(
             self.input_column.currentData() or self.input_column.currentText(),
             self.function.currentData() or self.function.currentText(),
-            1.0,
-            self._float_value(self.offset.text(), 0.0),
+            multiplier,
+            offset,
             self._combo_value(self.output_column),
         )
 

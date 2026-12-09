@@ -48,13 +48,15 @@ Click **Import Data** and choose the file.
 
 ## 3. Transform a column
 
-Open **Function** to see what is available. Built-in transforms come first
-(`identity`, `normalize_max`, `multiply`, …, `subtract first value`), followed by
-every plugin in `config/transformations/` (`x`, `x^2`, …, `XRD: Baseline Remove`).
-Hover over an entry for a description. For example, `subtract first value` explains
-that it removes one constant and is not a background fit.
+Every transformation is a button in the panel, all in view at once. Built-in
+transforms come first (**copy**, **÷ max**, **× value**, …, **− first**), followed by
+every plugin in `config/transformations/` (**x**, **x²**, …, **XRD bkg**).
+Hover over a button for its full name and a description. For example, **− first**
+(`subtract first value`) explains that it removes one constant and is not a background fit.
 
 ![Function menu](images/walkthrough/walk_03_function_menu.png)
+
+*This picture and the next show the earlier layout, with a Function menu in place of the buttons.*
 
 Configure the transformation:
 
@@ -62,12 +64,14 @@ Configure the transformation:
 
 1. **Input.** Set automatically to the **Y** column (`2: Intensity`) whenever new data
    loads. Choose another column if needed; your choice is kept while you work.
-2. **Function.** `XRD: Baseline Remove` fits a smooth background under the peaks
+2. **Output** (next to Input). Type a new column name (`Intensity_bg`) or pick an
+   existing column to overwrite.
+3. **XRD bkg** (`XRD: Baseline Remove`). Fits a smooth background under the peaks
    (asymmetric least squares) and subtracts it. It works on any spectrum.
-3. **+ offset.** Added to the result (`transform(values) × multiplier + offset`).
-   Leave `0` here.
-4. **Output.** Type a new column name (`Intensity_bg`) or pick an existing column to
-   overwrite.
+4. **then add:** The value box under the buttons. For this operation it is added to
+   the result (`transform(values) × multiplier + offset`); leave `0` here. For
+   **× value** and **÷ value** it reads **Factor:** or **Divisor:**, for **+ value**
+   and **− value** it reads **Value:**.
 5. **Apply.** Runs the transformation and records it as a protocol step.
 
 ![Baseline-removed column added](images/walkthrough/walk_05_transform_applied.png)
@@ -77,26 +81,31 @@ Configure the transformation:
 
 ## 4. Plot
 
-Set the `Intensity_bg` role to **Y** (and `Intensity` to **Ignore**), then configure
+Set the `Intensity_bg` role to **Y** (and `Intensity` to **Ignore**), then use
 **3. Plotter Module**:
 
 ![Plotter Module controls](images/walkthrough/walk_06_plotter_module.png)
 
-1. **Plotter Module.** `Basic Plotter` here. Others include Histogram, Error Bar,
-   Overlay, Subplot Grid, Nanoindentation, Oliver-Pharr and your own modules from
-   `config/plotter_modules/`.
-2. **Category** and **Plot Type.** *Lines, bars and markers* → `plot(x, y) – line` for a
-   diffractogram. The Basic Plotter has 84 plot types in the Matplotlib gallery's
-   categories; picking one sets the table's roles to what it uses.
-3. **Template.** Applies a saved style (fonts, sizes, colours). **Reload** re-reads
-   `config/templates/`.
-4. **LSQ fit.** Tick to overlay a least-squares fit. Enter **Fit Function** (for example
-   `a*x + b`), **Params / Initial** guesses, **Fit Style** and **Fit Line** (label, line
-   style, width, legend).
-5. **Generate Plot.** Renders the plot and opens it in a plot window. Its
-   **Advanced Styling…** button opens the same figure in the Figure Editor (or tick
-   **Advanced Figure Editor** to open plots there directly).
-6. **Export Plot.** Saves the current figure to an image file.
+*The picture shows the earlier layout, with Plotter Module, Category, Plot Type, Template and Fit Style menus in place of the gallery.*
+
+1. **Plot gallery.** Tabs of clickable plot pictures: the Basic Plotter's categories
+   (**Lines & bars**, **Statistics**, **Images & contours**, **Pie & polar**, **3D**,
+   **Specialty**, **Presets**), then one tab per other plotter (Histogram, Error Bar,
+   Overlay, Subplot Grid, …, and your own modules from `config/plotter_modules/`).
+2. **Click the picture.** On **Lines & bars**, click **line** (`plot(x, y) – line`) for a
+   diffractogram. The click sets the table's roles to what the plot type uses and draws
+   the plot at once, in a plot window. Its **Advanced Styling…** button opens the same
+   figure in the Figure Editor (or tick **Advanced Figure Editor** to open plots there
+   directly). Double-click a title, axis label or legend entry in the plot window to
+   edit it in place.
+3. **LSQ fit.** Tick to overlay a least-squares fit. Enter **Fit Function** (for example
+   `a*x + b`), **Params / Initial** guesses and **Fit Line** (label, line style, width,
+   legend); **Plot → Fit Line Style** fills the Fit Line fields from a preset.
+4. **Generate Plot.** Draws the selected plot again, for example after changing the fit.
+5. **Export Plot.** Saves the current figure to an image file.
+
+A saved style (fonts, sizes, colours) is chosen in **Plot → Figure Template**;
+**Reload Templates** there re-reads `config/templates/`.
 
 The **Figure Editor** opens inside PhysPlot and edits the plot window's figure directly:
 
@@ -106,15 +115,16 @@ The **Figure Editor** opens inside PhysPlot and edits the plot window's figure d
 - **Property Inspector** (below it) edits the selected part: text, fonts, colours,
   line widths, marker sizes.
 - The **Figure Editor** menu has PhysPlot actions. **Save as Template** stores the
-  current styling as a template you can pick in **Template** next time.
+  current styling as a template you can pick in **Plot → Figure Template** next time.
 
 > Edits made in the Figure Editor are not recorded in the protocol, and neither is the
-> Template choice. A template restyles plots you generate in the GUI. Replays and bulk
+> figure template choice. A template restyles plots you generate in the GUI. Replays and bulk
 > runs draw each plot with the plotter's own look plus any recorded LSQ fit.
 
 ## 5. See the recorded protocol
 
-Switch to **Advanced**. **Build Protocol** shows every step PhysPlot recorded:
+Switch to **Advanced**. **Build Protocol** shows every step PhysPlot recorded, under a
+short guide line (*"Your recipe. …"*) that says what the tab is for:
 
 ![Build Protocol table](images/walkthrough/walk_07_build_protocol.png)
 

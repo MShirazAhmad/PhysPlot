@@ -1,5 +1,6 @@
 """Workflow step classes."""
 
+from .assign_groups import AssignGroupsStep
 from .calculate_column import CalculateColumnStep
 from .delete_columns import DeleteColumnsStep
 from .delete_rows import DeleteRowsStep
@@ -17,6 +18,7 @@ STEP_TYPES = [
     CalculateColumnStep,
     RenameColumnStep,
     SetCellValueStep,
+    AssignGroupsStep,
     DeleteRowsStep,
     DeleteColumnsStep,
     PlotModuleStep,
@@ -24,6 +26,7 @@ STEP_TYPES = [
 ]
 
 __all__ = [
+    "AssignGroupsStep",
     "CalculateColumnStep",
     "DeleteColumnsStep",
     "DeleteRowsStep",

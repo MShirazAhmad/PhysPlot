@@ -110,7 +110,9 @@ def test_category_and_plot_type_menus_limit_roles_and_fill_them_in():
     panel.plotter.setCurrentIndex(panel.plotter.findData("basic"))
     categories = [panel.plot_category.itemText(i) for i in range(panel.plot_category.count())]
     assert categories[0] == "Lines, bars and markers" and "3D plotting" in categories
-    assert not panel.plot_category.isHidden()
+    # The menus are hidden state holders; the gallery shows the categories as tabs.
+    tabs = [panel.gallery.tabs.tabText(i) for i in range(panel.gallery.tabs.count())]
+    assert tabs[0] == "Lines && bars" and "3D" in tabs and "Overlay Plotter" in tabs
 
     # Choosing a category lists its types by their Matplotlib call.
     panel.plot_category.setCurrentText("Images, contours and fields")
@@ -138,7 +140,7 @@ def test_category_and_plot_type_menus_limit_roles_and_fill_them_in():
 
     # Other plotters have no category menu and offer the roles they read.
     panel.plotter.setCurrentIndex(panel.plotter.findData("histogram"))
-    assert panel.plot_category.isHidden()
+    assert panel.plot_category.count() == 0
     combo = window.central_table.table.cellWidget(0, 1)
     assert [combo.itemText(i) for i in range(combo.count())][:2] == ["Ignore", "Y"]
     window.close()

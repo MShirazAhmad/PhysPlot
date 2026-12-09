@@ -2,60 +2,60 @@
 
 [UI Reference](UI-Reference) › Simple Mode › 3. Plotter Module
 
-The third Simple Mode panel draws the table as a figure. It can style the figure with
-a template and add a least-squares (LSQ) fit line. The left half chooses *what* to
-plot; the right half sets up the optional fit.
+The third Simple Mode panel draws the table as a figure. It can add a least-squares
+(LSQ) fit line. The left half chooses *what* to plot, as a gallery of plot pictures;
+the right half sets up the optional fit. Figure templates and fit-line presets are in
+the **Plot** menu (see [Figure templates and fit-line presets](#figure-templates-and-fit-line-presets)).
 
 ![Plotter Module panel](images/ui/ui_plotter_module.png)
 
+*The picture shows the earlier layout, with Plotter Module, Category, Plot Type, Template and Fit Style menus; the numbered list below describes the current panel.*
+
 **What to plot**
 
-1. **Plotter Module.** The plotting engine (see [Plotters and plot types](#plotters-and-plot-types)).
-   The list only shows plotters that can draw the current data.
-2. **Category** and **Plot Type.** The kind of figure the chosen plotter draws. For the
-   Basic Plotter, **Category** groups its 84 plot types like the Matplotlib gallery (see
-   [Basic Plotter plot types](#basic-plotter-plot-types)); other plotters show only
-   **Plot Type**. Picking a type limits the table's role menus to what it uses and fills
-   in the roles it needs. Your choice is kept while
-   you work. When you pick another plotter, the same type stays selected if that plotter
-   offers it; otherwise its first type is selected.
-3. **Template.** A saved figure style (fonts, sizes, colours, grid) applied after the
-   plot is drawn. **None** leaves the plotter's own look. Templates are JSON files in
-   `config/templates/`; make your own in the [Figure Editor](UI-Figure-Editor#save-as-template).
-   The template is applied in the GUI only. It is not recorded in the protocol, so
-   replays, `Sequence.py` files and bulk runs draw the plot without it.
-4. **Reload** (next to Template). Re-scans `config/templates/` so a template you just
-   saved appears without restarting.
-5. **Generate Plot.** Draws the figure and opens it (see [Where the figure opens](#where-the-figure-opens)).
-   It adds a *Generate Plot* row to the protocol, which stores the plotter, the plot
-   type and the fit settings. The status bar shows *"Plot generated"*.
-6. **Export Plot.** Saves the most recently generated figure (see [Export Plot](#export-plot)).
+1. **Plot gallery.** One clickable picture per plot type, on tabs. The Basic Plotter's
+   categories come first (**Lines & bars**, **Statistics**, **Images & contours**,
+   **Pie & polar**, **3D**, **Specialty**, **Presets**; see
+   [Basic Plotter plot types](#basic-plotter-plot-types)), then one tab per other plotter,
+   for example **Overlay Plotter** (see [Plotters and plot types](#plotters-and-plot-types)).
+   Only plotters that can draw the current data have a tab. The name under a picture is
+   the plot type (`fill between`); hover over it to read the Matplotlib call and the
+   columns it uses.
+   - **Clicking a picture** fills in the roles that plot type needs (the table's role
+     menus are then limited to what it uses) and draws the plot at once; no Generate
+     Plot click is needed. The picture stays highlighted while you work.
+   - It adds a *Generate Plot* row to the protocol, which stores the plotter, the plot
+     type and the fit settings. The status bar shows *"Plot generated"*.
+2. **Generate Plot.** Draws the selected plot again, for example after changing the
+   fit, and opens it (see [Where the figure opens](#where-the-figure-opens)). It adds
+   another *Generate Plot* row.
+3. **Export Plot.** Saves the most recently generated figure (see [Export Plot](#export-plot)).
+4. **Groups….** Shown only for plot types that use the **Group** role (for example
+   *overlay by group* or *boxplot*). Opens [Group Setup](#group-setup).
 
 **Optional LSQ fit**
 
-7. **LSQ fit.** Tick to add a fitted curve to the next plot. Unticked, the fields on
+5. **LSQ fit.** Tick to add a fitted curve to the next plot. Unticked, the fields on
    the right are ignored.
-8. **Fit Function.** The model *f(x)* as a Python expression in `x` and your parameter
+6. **Fit Function.** The model *f(x)* as a Python expression in `x` and your parameter
    names, for example `a*x + b`, `A*exp(-x/t) + c` or `a*sin(w*x + p)`. Available
    functions are `exp`, `log`, `log10`, `sqrt`, `abs`, `sin`, `cos`, `tan`, `arcsin`,
    `arccos`, `arctan`, `sinh`, `cosh`, `tanh` and `np.<anything>`.
-9. **Params.** The parameter names, separated by commas (`a,b`).
-10. **Initial.** One starting value per parameter, in the same order (`1,0`). Good
-    starting values matter for non-linear models.
-11. **Fit Style.** A saved preset for the fit line. Choosing one fills fields 13–16.
-    **Default** leaves the fields as they are.
-12. **Reload** (next to Fit Style). Re-scans `config/figureforge_fit_styles/`.
-13. **Fit Line label.** The legend text for the fitted curve. Leave it empty for an
-    automatic label with the fitted values, for example
-    `LSQ fit: a*x + b (a=2.013, b=-0.4981)`.
-14. **Line style.** `--` dashed (default), `-` solid, `-.` dash-dot, `:` dotted.
-15. **Line width.** In points (default `2`).
-16. **Legend.** Show a legend on the plot.
+7. **Params.** The parameter names, separated by commas (`a,b`).
+8. **Initial.** One starting value per parameter, in the same order (`1,0`). Good
+   starting values matter for non-linear models.
+9. **Fit Line label.** The legend text for the fitted curve. Leave it empty for an
+   automatic label with the fitted values, for example
+   `LSQ fit: a*x + b (a=2.013, b=-0.4981)`.
+10. **Line style.** `--` dashed (default), `-` solid, `-.` dash-dot, `:` dotted.
+11. **Line width.** In points (default `2`).
+12. **Legend.** Show a legend on the plot.
 
 Blank fit fields fall back to the defaults shown above. The fit uses the **X** and
 **Y** columns and skips rows where either is blank. It is drawn on the first set of
 axes, over the full X range, and the fitted values are saved as the latest fit result
-(**Export Data** writes them to `fit.json`).
+(**Export Data** writes them to `fit.json`). After changing a fit field, click
+**Generate Plot** to redraw.
 
 **Videos:** [Generating Plots](https://youtu.be/DbsN_NGNpCM) (0:19) · [Error Bars](https://youtu.be/4KBA064UiQc) (0:24) · [Curve Fitting](https://youtu.be/SnhtG1Fdh4Y) (0:23) · [all videos](Video-Tutorials)
 
@@ -65,12 +65,13 @@ axes, over the full X range, and the fitted values are saved as the latest fit r
 
 The Basic Plotter offers every chart kind from the [Matplotlib plot types](https://matplotlib.org/stable/plot_types/)
 page and the plotting sections of the [Matplotlib gallery](https://matplotlib.org/stable/gallery/),
-grouped the same way. Pick a **Category**, then a **Plot Type** (shown as the Matplotlib call).
+grouped the same way. Each category is a tab of the plot gallery; hover over a picture to
+see its Matplotlib call, and click it to draw the plot.
 
 - The table's role menus then offer only the roles that plot type uses (plus **Ignore**,
   **Group**, **Label** and **Batch Key**). A column keeps a role the type does not use; it is
   shown greyed with the tooltip *Not used by the selected plot type*.
-- When you pick a plotter, category or plot type, the table's role selections change to
+- When you click a picture, the table's role selections change to
   match it. Data roles it does not read (X, Y, Y2, Z, U, V, W, X Error, Y Error) go back
   to **Ignore**, then the roles it needs are given to the next free columns (numeric
   columns for X, Y, Z…, text columns for Label and Group) and recorded in the protocol.
@@ -204,9 +205,12 @@ grouped the same way. Pick a **Category**, then a **Plot Type** (shown as the Ma
 ![Plotter Module menu](images/ui/ui_plotter_menu.png)
 ![Category (1) and Plot Type (2) for the Basic Plotter](images/ui/ui_plot_type_menu.png)
 
+*These pictures show the earlier Plotter Module, Category and Plot Type menus. Now each
+Basic Plotter category, and each other plotter below, is a tab of the plot gallery.*
+
 | Plotter | Plot types | Needs | Shown for |
 | --- | --- | --- | --- |
-| **Basic Plotter** | 84 plot types in 6 categories, from `scatter(x, y)` to `contourf(X, Y, Z)` and `plot_surface(X, Y, Z)` (see [Basic Plotter plot types](#basic-plotter-plot-types)); plus the `scatter_publication` preset (a sample preset: draws the same as `scatter`) | Depends on the plot type | Any data |
+| **Basic Plotter** | 84 plot types in 6 categories, from `scatter(x, y)` to `contourf(X, Y, Z)` and `plot_surface(X, Y, Z)` (see [Basic Plotter plot types](#basic-plotter-plot-types)); plus the `scatter_publication` preset on the **Presets** tab (a sample preset: draws the same as `scatter`) | Depends on the plot type | Any data |
 | **Histogram Plotter** | `histogram` (counts in 20 bins), `density_histogram` (normalised) | Y, or X if there is no Y | Any data |
 | **Scatter Plotter** | `scatter` | X, Y | Any data |
 | **Line Plotter** | `line` | X, Y | Any data |
@@ -238,7 +242,7 @@ Step by step: [Build Modules with an AI Assistant](Build-Modules-with-AI#plotter
 
 ## Where the figure opens
 
-| Plotter | Opens in | Template | LSQ fit |
+| Plotter | Opens in | Figure template | LSQ fit |
 | --- | --- | --- | --- |
 | Built-in and user plotters (including **Basic Plotter**) | A plot window titled *PhysPlot - <plotter>: <plot type>* with the Matplotlib toolbar and **Advanced Styling…** (opens the [Figure Editor](UI-Figure-Editor)) | Applied | Yes |
 | Loader plotters | The same plot window | Applied | No: *"LSQ fit from Simple Mode is available for backend plotter modules."* |
@@ -248,7 +252,55 @@ Tick **Advanced Figure Editor** (under **Generate Plot**) to open plots straight
 
 Each Generate Plot opens a new window; earlier windows stay open until you close them.
 **Plot → Generate Plot** (Ctrl+G) is a shortcut for the Basic Plotter scatter plot with
-the selected Template, without a fit.
+the selected figure template, without a fit.
+
+Units in column names are written the mathematical way on the axes and in titles, as in
+the table's units row: a Y column `Current (\mu A)` gives the axis label *Current (μA)*
+(see [Data Table](UI-Data-Table)).
+
+### Editing text in the plot window
+
+Double-click a title, an axis label or a legend entry to edit it in place (the line
+above the plot says so). **Enter**, or clicking elsewhere, keeps the new text; **Esc**
+cancels. Double-clicking the empty space above the axes (title), below them (x label)
+or left of them (y label) adds a title or label that is missing. Matplotlib mathtext
+such as `$\mu$A` works, and units such as `(\mu A)` are formatted as on the axes. Text
+Matplotlib cannot draw (half-typed mathtext such as `$x^$`) is refused and the old text
+kept. Titles and axis labels you edit are stored in the plot's *Generate Plot* step, so
+replays, exported sequences and Run Sequence draw them too; legend entries change on
+screen only.
+
+## Group Setup
+
+Plots by group (for example *overlay by group* or *subplots by group*) draw one curve or
+panel per group. **Groups…** in the panel opens the *Group Setup* dialog; it also opens
+by itself when you click a plot type that needs groups and no column has the **Group**
+role yet. Choose one of two ways:
+
+- **By a column that holds the group names.** Pick the column; the dialog lists the
+  groups it finds and how many rows each has. That column gets the **Group** role.
+- **By rows.** Give each group a name and a row range (**Group name**, **From row**,
+  **To row**; **Add Group** / **Remove Group**). PhysPlot writes a *Group* column with
+  those names and gives it the **Group** role. Rows may not be in two groups.
+
+**Apply Groups** records one *Set Groups* row in the protocol (holding the cell edits and
+the role), so the grouping replays with the sequence. **Cancel** changes nothing; when
+the dialog opened by itself, the plot is then not drawn.
+
+## Figure templates and fit-line presets
+
+Both are in the **Plot** menu of the main window, not in the panel.
+
+- **Plot → Figure Template.** A saved figure style (fonts, sizes, colours, grid) applied
+  after each plot is drawn. **None** (the default) leaves the plotter's own look; the
+  other entries are the JSON files in `config/templates/` (make your own in the
+  [Figure Editor](UI-Figure-Editor#save-as-template)). **Reload Templates** re-scans
+  the folder so a template you just saved appears without restarting. The template is
+  applied in the GUI only. It is not recorded in the protocol, so replays,
+  `Sequence.py` files and bulk runs draw the plot without it.
+- **Plot → Fit Line Style.** The presets in `config/figureforge_fit_styles/`. Choosing
+  one fills the **Fit Line** fields (label, line style, width, legend), which stay
+  editable. **Reload Fit Line Styles** re-scans the folder.
 
 ## Export Plot
 

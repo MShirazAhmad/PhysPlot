@@ -114,10 +114,13 @@ tab-separated values in a ``.csv``, or spectra stored as rows. See
    :alt: Function menu
    :width: 900px
 
-**Figure 4. The Function menu.** Built-in transforms come first, followed by
+**Figure 4. The transformations.** Built-in transforms come first, followed by
 every plugin in ``config/transformations/``. Hover over an entry for a
 description. ``subtract first value`` subtracts one constant and is not a
 background fit; ``XRD: Baseline Remove`` fits and removes a smooth background.
+Figures 4 and 5 show the earlier layout with a **Function** menu; each entry is
+now a button (**copy**, **÷ max**, **× value**, …, **− first**, **x²**, …,
+**XRD bkg**), all in view at once.
 
 .. image:: _static/gui_walkthrough/walk_04_transform_configured.png
    :alt: Transformation configured
@@ -126,9 +129,12 @@ background fit; ``XRD: Baseline Remove`` fits and removes a smooth background.
 **Figure 5. Removing the background of an XRD scan.**
 
 1. **Input** is set to the **Y** column whenever new data loads.
-2. **Function**: ``XRD: Baseline Remove``.
-3. **+ offset** is added to the result (``transform(values) × multiplier + offset``).
-4. **Output**: a new column name, or an existing column to overwrite.
+2. **Output** (next to Input): a new column name, or an existing column to overwrite.
+3. The **XRD bkg** button: ``XRD: Baseline Remove``.
+4. The value box under the buttons. Its label follows the operation: **Factor:**
+   for **× value**, **Divisor:** for **÷ value**, **Value:** for **+ value** and
+   **− value**, and **then add:** for the rest, where it is added to the result
+   (``transform(values) × multiplier + offset``).
 5. **Apply** runs the transformation and records it in the protocol.
 
 .. image:: _static/gui_walkthrough/walk_05_transform_applied.png
@@ -150,18 +156,28 @@ values sit near zero between the peaks.
    :alt: Plotter Module controls
    :width: 900px
 
-**Figure 7. Plotter Module controls.**
+**Figure 7. Plotter Module controls.** The picture shows the earlier layout,
+with Plotter Module, Category, Plot Type, Template and Fit Style menus; the list
+describes the current panel.
 
-1. **Plotter Module**: Basic, Histogram, Scatter, Line, Error Bar, Overlay,
-   Subplot Grid, Nanoindentation, Oliver-Pharr, and modules from
-   ``config/plotter_modules/``.
-2. **Plot Type**: for Basic Plotter, ``scatter``, ``line``, or ``scatter_line``.
-3. **Template**: a saved appearance from ``config/templates/``. **Reload**
-   re-reads the folder.
-4. **LSQ fit**: overlay a least-squares fit, with **Fit Function** (for example
-   ``a*x + b``), **Params / Initial**, **Fit Style**, and **Fit Line** options.
-5. **Generate Plot** renders the plot and opens it in the Figure Editor.
-6. **Export Plot** saves the figure to an image file.
+1. **Plot gallery**: tabs of clickable plot pictures. The Basic Plotter's
+   categories come first (**Lines & bars**, **Statistics**, **Images & contours**,
+   **Pie & polar**, **3D**, **Specialty**, **Presets**), then one tab per other
+   plotter (Histogram, Scatter, Line, Error Bar, Overlay, Subplot Grid, …, and
+   modules from ``config/plotter_modules/``). Clicking a picture fills in the
+   column roles it needs and draws the plot at once, in a plot window.
+2. **Groups…** (shown for plot types that use the **Group** role) opens Group
+   Setup: group rows by an existing column, or by row ranges.
+3. **LSQ fit**: overlay a least-squares fit, with **Fit Function** (for example
+   ``a*x + b``), **Params / Initial**, and **Fit Line** options. **Plot > Fit Line
+   Style** fills the Fit Line fields from a preset.
+4. **Generate Plot** draws the selected plot again, for example after changing
+   the fit.
+5. **Export Plot** saves the figure to an image file.
+
+A saved appearance from ``config/templates/`` is chosen in **Plot > Figure
+Template**; **Reload Templates** there re-reads the folder. In the plot window,
+double-click a title, axis label or legend entry to edit it in place.
 
 .. image:: _static/gui_walkthrough/walk_10_figure_editor.png
    :alt: Figure Editor
@@ -171,9 +187,9 @@ values sit near zero between the peaks.
 click any part of the figure to edit it. **Figure Explorer** lists the
 figure's parts. **Property Inspector** edits titles, labels, legends, axes,
 spines, markers, lines, and fonts. Save the styling with
-**Figure Editor > PhysPlot > Save as Template**, then choose it in Simple Mode's
-**Template** dropdown for the next plot. Neither Figure Editor edits nor the
-Template choice are recorded in the protocol: a template restyles plots you generate
+**Figure Editor > PhysPlot > Save as Template**, then choose it in **Plot > Figure Template**
+for the next plot. Neither Figure Editor edits nor the
+template choice are recorded in the protocol: a template restyles plots you generate
 in the GUI, while replays and bulk runs draw each plot with the plotter's own look
 plus any recorded LSQ fit.
 
@@ -185,7 +201,7 @@ plus any recorded LSQ fit.
 .. youtube:: SnhtG1Fdh4Y
    :title: Curve Fitting
 
-For a quick fit, tick **LSQ fit** in the Plotter Module (Figure 7, marker 4).
+For a quick fit, tick **LSQ fit** in the Plotter Module (Figure 7, item 3).
 The fit is stored in the protocol's plot step and replayed with it.
 
 For interactive fitting in the Figure Editor, select an axes, line, or scatter
@@ -306,7 +322,8 @@ Complete GUI Workflow Summary
 2. Import a file with **Auto Loader**, or enter data in the table.
 3. Check the suggested **X** and **Y** roles.
 4. Apply transformations (the input defaults to the **Y** column).
-5. Choose a plotter, plot type, and template, then **Generate Plot**.
+5. Click a plot picture in the Plotter Module gallery (optionally choose a
+   template in **Plot > Figure Template** first).
 6. Style the figure in the Figure Editor and save it as a template.
 7. Review and replay the protocol in **Advanced > Build Protocol**.
 8. Export the protocol as ``Sequence.py``, or run it over a folder with

@@ -31,8 +31,10 @@ fail() { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 [[ "$INSTALL_DIR" != *" "* ]] || fail "PHYSPLOT_HOME must not contain spaces: $INSTALL_DIR"
 
 # PhysPlot needs Python 3.12-3.14 (numpy and scipy need 3.12+; tested up to 3.14).
+# Not a free-threaded build (python3.14t): PyQt6 has no wheel for it, and pip would then
+# try to compile PyQt6 from source, which takes long and fails without Qt.
 python_ok() {
-    "$1" -c 'import sys; sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 14) else 1)' >/dev/null 2>&1
+    "$1" -c 'import sys, sysconfig; sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 14) and not sysconfig.get_config_var("Py_GIL_DISABLED") else 1)' >/dev/null 2>&1
 }
 
 find_python() {
@@ -87,11 +89,17 @@ else
     rm -rf "$VENV"
     "$PYTHON" -m venv "$VENV"
 fi
-say "Installing PhysPlot and its dependencies (about 1 GB the first time; this can take a few minutes)"
+say "Installing PhysPlot and its dependencies (about 170 MB to download and 550 MB on disk the first time; an update only fetches what changed)"
+export PIP_DISABLE_PIP_VERSION_CHECK=1
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 # Editable install, so the bundled config/ folder (transformations, loaders,
 # templates) stays next to the code where PhysPlot looks for it.
-"$VENV/bin/python" -m pip install --quiet --upgrade -e "$SOURCE"
+# Not --quiet: pip shows each download, so a slow connection is visible.
+# --prefer-binary: pick an older ready-made wheel over compiling a newer release from source.
+# --no-compile: skip writing .pyc files for all ~4,500 .py files of the dependencies
+# (most never imported); Python writes them on first import instead (~70 % of pip's
+# install time in a local test).
+"$VENV/bin/python" -m pip install --upgrade --prefer-binary --no-compile -e "$SOURCE"
 "$VENV/bin/python" -c "import physplot, physplot_gui" || fail "PhysPlot did not install correctly."
 
 say "Creating $APP"

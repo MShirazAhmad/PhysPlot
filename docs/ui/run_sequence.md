@@ -8,7 +8,13 @@
 file in a folder and saves one result folder per file. Use it when you have many
 measurements that need the same processing and plot.
 
+A short guide line at the top of the tab, starting *"Same steps, many files."*, sums it
+up: choose a folder of data files, a saved recipe (`Sequence.py`) and a results folder,
+then **Run Bulk Workflow**.
+
 ![Run Sequence tab](../../wiki/images/ui/ui_run_sequence.png)
+
+*The picture was taken before the guide line was added.*
 
 1. **Input Folder.** The folder with the data files to process. Type a path or use
    **Browse**.

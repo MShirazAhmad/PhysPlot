@@ -61,15 +61,17 @@ In **2. Mathematical Transformation**:
 
 ![Baseline removal configured](../../wiki/images/sequence/seq_02_baseline.png)
 
+*The picture shows the earlier layout, with a Function menu in place of the operation buttons.*
+
 1. **Input:** `2: Intensity`. Input switches to the Y column when new data loads.
-2. **Function:** `XRD: Baseline Remove`. This plugin fits a smooth background under
-   the peaks and subtracts it.
+2. **XRD bkg** button (`XRD: Baseline Remove`). This plugin fits a smooth background
+   under the peaks and subtracts it.
 3. **Output:** type `Intensity_bg` to keep the raw column and add a new one.
 4. **Apply.** The column appears and a *Transform* step is recorded.
 
 ## 3. Normalise and choose what to plot
 
-Apply a second transformation: **Input** `Intensity_bg`, **Function** `normalize_max`,
+Apply a second transformation: **Input** `Intensity_bg`, the **÷ max** button (`normalize_max`),
 **Output** `Intensity_norm`. Then set the new column's role to **Y**:
 
 ![New columns with Y moved](../../wiki/images/sequence/seq_03_new_columns.png)
@@ -82,8 +84,8 @@ Apply a second transformation: **Input** `Intensity_bg`, **Function** `normalize
 
 ## 4. Plot
 
-In **3. Plotter Module**, choose **Plotter Module** `Line Plotter` and **Plot Type**
-`line`, then click **Generate Plot**:
+In **3. Plotter Module**, open the **Line Plotter** tab of the plot gallery and click
+the **line** picture. The plot is drawn at once:
 
 ![Plot window](../../wiki/images/sequence/seq_04_plot_window.png)
 
@@ -94,8 +96,8 @@ A *Generate Plot* step is recorded, holding the plotter, plot type and any LSQ f
 settings. Every bulk output will get this same plot.
 
 > **Advanced Styling…** in the plot window (or the **Advanced Figure Editor** tick box)
-> opens the plot in the Figure Editor. Neither Figure Editor edits nor the **Template**
-> choice are recorded, so they don't appear
+> opens the plot in the Figure Editor. Neither Figure Editor edits nor the
+> **Plot → Figure Template** choice are recorded, so they don't appear
 > in replays or bulk outputs. See [Figure Editor](figure_editor.md).
 
 ## 5. Review the protocol
@@ -330,6 +332,7 @@ See [Bulk Runs and Headless Use](../user_guide/protocol_sequences.rst) for all o
 
 **What is not:**
 
-- the Template choice and Figure Editor edits
+- the figure template choice, Figure Editor edits and legend entries edited in a plot
+  window (edited titles and axis labels *are* recorded, in the plot step)
 - **Import Folder**, which only selects a folder
 - zooming or saving from a plot window

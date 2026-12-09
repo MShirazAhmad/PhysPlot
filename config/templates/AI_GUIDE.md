@@ -1,10 +1,10 @@
 # Figure Templates: guide for AI assistants
 
-> **PhysPlot users:** attach this file to a chat with any AI assistant (ChatGPT, Claude, Gemini, Copilot, ...), together with a template you saved in the Figure Editor (**Figure Editor → PhysPlot → Save as Template**; it is in `Documents/PhysPlot/config/templates/`) and, if you have them, a picture of a figure in the style you want or your journal's figure guidelines. Then describe what you want. The assistant replies with one complete file: save it in `Documents/PhysPlot/config/templates/` and click **Reload** next to **Template** in PhysPlot (or choose **File → Reload Config Modules**). Step-by-step help: https://physplot.readthedocs.io/en/latest/extensions/ai_assistant.html
+> **PhysPlot users:** attach this file to a chat with any AI assistant (ChatGPT, Claude, Gemini, Copilot, ...), together with a template you saved in the Figure Editor (**Figure Editor → PhysPlot → Save as Template**; it is in `Documents/PhysPlot/config/templates/`) and, if you have them, a picture of a figure in the style you want or your journal's figure guidelines. Then describe what you want. The assistant replies with one complete file: save it in `Documents/PhysPlot/config/templates/` and choose **Plot → Figure Template → Reload Templates** in PhysPlot (or choose **File → Reload Config Modules**). Step-by-step help: https://physplot.readthedocs.io/en/latest/extensions/ai_assistant.html
 
 ## Your task
 
-Write one JSON file: a PhysPlot figure template. A template restyles a Matplotlib figure after a plotter module has drawn it: figure size and background, fonts of the axes title and axis labels, grid, spines, tick-label size and colour, line and scatter colours, and the legend. It holds no data, no axis limits and no title or label text. The user chooses it in Simple Mode, panel **3. Plotter Module**, menu **Template**; every **Generate Plot** in the GUI then applies it. It is not recorded in the protocol, so replays, **Run Sequence**, bulk runs and exported `Sequence.py` files do not apply it.
+Write one JSON file: a PhysPlot figure template. A template restyles a Matplotlib figure after a plotter module has drawn it: figure size and background, fonts of the axes title and axis labels, grid, spines, tick-label size and colour, line and scatter colours, and the legend. It holds no data, no axis limits and no title or label text. The user chooses it in the main window's **Plot → Figure Template** menu; every **Generate Plot** in the GUI then applies it. It is not recorded in the protocol, so replays, **Run Sequence**, bulk runs and exported `Sequence.py` files do not apply it.
 
 The best starting point is a template the user saved from the Figure Editor after styling a plot by hand. It has the exact layout below and matches the user's plot type. Keep its structure and change only what the user asks for. The user is a scientist, not a programmer.
 
@@ -32,7 +32,7 @@ One JSON object. Every key is optional: a missing key leaves that property as th
 | Top-level key | Value |
 |---|---|
 | `schema_version` | `1`. Written by PhysPlot, never checked. |
-| `name` | String shown in the **Template** menu. Without it, the file name is shown. |
+| `name` | String shown in the **Plot → Figure Template** menu. Without it, the file name is shown. |
 | `figure` | Object with the figure keys below. |
 | `axes` | List of objects, one per axes (subplot), matched by position: the first entry styles the first axes, the second the second, and so on. Surplus entries on either side are ignored. |
 
@@ -68,7 +68,7 @@ How PhysPlot applies a template, after the plotter and the optional LSQ fit line
 
 - The axis scales are always set, and this resets any custom tick spacing or number format that the plotter drew.
 - Lines and collections are matched in drawing order. On a Basic Plotter `scatter` plot the points are `collections[0]` and the LSQ fit line is `lines[0]`. On `line` and `scatter_line` plots the data line is `lines[0]` and the fit line `lines[1]`. Overlay plots have one line per group. Error-bar plots also contain cap lines and bar segments, so ask for a template saved from such a plot.
-- A `lines` entry with `linestyle` or `linewidth` at the fit line's position overrides the **Fit Style** settings. Give only `color` there to keep them.
+- A `lines` entry with `linestyle` or `linewidth` at the fit line's position overrides the **Plot → Fit Line Style** settings. Give only `color` there to keep them.
 - A legend with `"visible": true` is rebuilt from the labelled lines and series (the LSQ fit line is labelled; Basic Plotter data points are not). With nothing labelled, the legend is empty, and with `"frame_on": true` it shows as a small empty box. `"visible": false` leaves the plotter's legend as it is.
 - For the Subplot Grid plotter, repeat the `axes` entry once for every subplot; extra entries do no harm.
 
@@ -134,7 +134,7 @@ The user attached a template saved from a Basic Plotter `scatter` plot and asked
 }
 ```
 
-On a Basic Plotter `scatter` plot this gives a 3.35 by 2.6 inch figure with open black circles. With **LSQ fit** ticked, the fit line is `lines[0]`: it turns red and keeps the line style and width from **Fit Style**, and the legend shows it without a frame. Without a fit, nothing is labelled and the frameless legend stays invisible. `x_scale` and `y_scale` are left out, so the plotter's scales stay.
+On a Basic Plotter `scatter` plot this gives a 3.35 by 2.6 inch figure with open black circles. With **LSQ fit** ticked, the fit line is `lines[0]`: it turns red and keeps the line style and width from **Plot → Fit Line Style**, and the legend shows it without a frame. Without a fit, nothing is labelled and the frameless legend stays invisible. `x_scale` and `y_scale` are left out, so the plotter's scales stay.
 
 ## Reply format
 
@@ -149,7 +149,7 @@ If you change the file after the user reports an error, send the complete correc
 ## How the user tests it
 
 1. Save the file in `Documents/PhysPlot/config/templates/` (**File → Open Config Folder** opens `Documents/PhysPlot/config/`). The name must end in `.json`, not `.json.txt`.
-2. In Simple Mode, panel **3. Plotter Module**, click **Reload** next to **Template** (or choose **File → Reload Config Modules**), then choose the template by its `name`.
+2. Choose **Plot → Figure Template → Reload Templates** (or choose **File → Reload Config Modules**), then choose the template by its `name`.
 3. Load data, set the X and Y columns, choose the plotter and plot type the template was made for, tick **LSQ fit** if it is used, and click **Generate Plot**.
 4. Check size, fonts, colours, line styles and the legend. **Export Plot** saves PhysPlot's copy of the figure at 300 dpi with the template's size.
 
@@ -176,8 +176,8 @@ The user will paste the message or describe what they see. Find the matching cas
 
 | What the user sees | Likely cause and what to change |
 |---|---|
-| The template is not in the **Template** menu after **Reload** | Wrong folder, a name ending in `.json.txt`, or invalid JSON (a comment, single quotes, a missing or trailing comma). PhysPlot skips unreadable files without a message. Check the JSON syntax. |
-| The file is valid JSON but does not appear in **Template** | The top level is not an object (for example a list). Write one JSON object `{...}` per file. |
+| The template is not in the **Plot → Figure Template** menu after **Reload Templates** | Wrong folder, a name ending in `.json.txt`, or invalid JSON (a comment, single quotes, a missing or trailing comma). PhysPlot skips unreadable files without a message. Check the JSON syntax. |
+| The file is valid JSON but does not appear in **Plot → Figure Template** | The top level is not an object (for example a list). Write one JSON object `{...}` per file. |
 | *Plot failed* with a JSON message such as `Expecting ',' delimiter: line 12 column 5` | The chosen template file was edited and is no longer valid JSON. Fix the syntax at that line. |
 | *Plot failed*: `'...' is not a valid value for color` | A colour is not `#rrggbb`, `#rrggbbaa` or a Matplotlib colour name. |
 | *Plot failed*: `Size is invalid. Valid font size are xx-small, ...` | A `fontsize` or `labelsize` is a string with units, such as `"9pt"`. Use a number. |
@@ -187,7 +187,7 @@ The user will paste the message or describe what they see. Find the matching cas
 | *Plot failed*: `not enough values to unpack (expected 2, got 1)` | `size_inches` does not hold exactly two numbers. |
 | *Plot failed*: `0` | `axes` is an object instead of a list of objects. |
 | A setting has no effect | The key is misspelled, at the wrong level, or not supported (see "Your task"). Unknown keys are ignored silently. |
-| The wrong line or series changed style, or the fit line lost its **Fit Style** | Position matching. Check which line is `lines[0]` for this plot type, and give the fit line's entry only a `color`. |
+| The wrong line or series changed style, or the fit line lost its **Plot → Fit Line Style** | Position matching. Check which line is `lines[0]` for this plot type, and give the fit line's entry only a `color`. |
 | A small empty box in a corner of the plot | The legend is visible with `"frame_on": true`, but nothing in the plot is labelled. Use `"frame_on": false`, or `"visible": false`. |
 | The font is wrong, or a message `findfont: Font family '...' not found` | That font is not installed. End `fontfamily` with `"serif"` or `"sans-serif"`. The font of tick labels and legend entries cannot be changed by a template. |
 | Custom tick spacing or number format disappeared | Applying a template always resets the axis scales and their ticks. This cannot be avoided in a template. |

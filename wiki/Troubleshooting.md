@@ -62,7 +62,7 @@ built-in name. Fix it, then choose **File → Reload Config Modules**.
 ## A transformation gave a strange result
 
 Check **Input** first. It defaults to the Y column but can be changed. Hover over the
-**Function** entry to read what it does. For example, `subtract first value` removes
+operation's button to read what it does. For example, `subtract first value` removes
 one constant and is not a background fit; use `XRD: Baseline Remove` for that.
 
 ## Installation

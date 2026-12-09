@@ -6,14 +6,19 @@
 #
 # This file is kept for tools and environments that install from
 # requirements.txt directly. It mirrors the runtime dependencies in
-# pyproject.toml.
+# pyproject.toml exactly; change both together.
+#
+# Do not add the FigureForge package from PyPI: PhysPlot ships its own PyQt6 copy
+# (physplot_gui/figure_editor), and the PyPI package pulls in PySide6 with Qt
+# WebEngine (about 260 MB more on Windows), an old numpy below 2.0 and the
+# source-only "importlib" backport.
 
-appdirs>=1.4
-FigureForge>=0.3.3
-matplotlib>=3.8
-numpy>=1.24
-openpyxl>=3.1
-pandas>=2.0
-PyQt6>=6.6
-scipy>=1.10
-xlrd>=2.0
+appdirs>=1.4.4
+matplotlib>=3.11
+numpy>=2.5
+openpyxl>=3.1.5
+pandas>=3.0
+PyQt6>=6.11
+requests>=2.34
+scipy>=1.18
+xlrd>=2.0.2

@@ -68,7 +68,7 @@ A loader is one Python file that defines:
        too.
    * - ``PLOTTERS``
      - no
-     - Plotters shown in **Plotter Module** while this loader's data is loaded (see
+     - Plotters shown as plot-gallery tabs while this loader's data is loaded (see
        :doc:`modularity`).
 
 **Where loaders live.** Bundled loaders are in ``config/data_importers/``. Your own go
@@ -191,7 +191,7 @@ extension.
 3. **The two columns** from ``COLUMN_NAMES``, 3001 rows.
 4. **Roles** from ``DEFAULT_COLUMN_ROLES``: ``2Theta`` is X, ``Intensity`` is Y.
 
-**Plotter Module** ``Line Plotter``, **Plot Type** ``line``, **Generate Plot**:
+**Line Plotter** tab of the plot gallery, **line** picture:
 
 .. image:: ../_static/loaders/loader_ras_plot.png
    :alt: Silicon powder diffractogram
@@ -320,7 +320,7 @@ Loader**. Then click **Import Data** and choose the ``.txt`` export:
 3. **Weight (%)**, the column the loader added.
 4. **Roles** from ``DEFAULT_COLUMN_ROLES``: Temperature is X, Weight (%) is Y.
 
-**Plotter Module** ``Line Plotter``, **Plot Type** ``line``, **Generate Plot**:
+**Line Plotter** tab of the plot gallery, **line** picture:
 
 .. image:: ../_static/loaders/loader_ta_plot.png
    :alt: Calcium oxalate TGA curve
@@ -430,7 +430,7 @@ Keep **Auto Loader**, click **Import Data** and choose the ``.jdx`` file:
 2. **Column names** built from the units, 1801 rows.
 3. **Roles:** Wavenumber is X, Transmittance is Y.
 
-**Plotter Module** ``Line Plotter``, **Plot Type** ``line``, **Generate Plot**:
+**Line Plotter** tab of the plot gallery, **line** picture:
 
 .. image:: ../_static/loaders/loader_jdx_plot.png
    :alt: Polystyrene FTIR spectrum

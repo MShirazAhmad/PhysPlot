@@ -8,7 +8,7 @@ or initial guesses. This module has no Qt dependency.
 
 The user-facing description is in the *GUI Walkthrough* page (section "Generating,
 Editing, and Templating a Plot") and in the *UI Reference* page (Simple Mode, panel
-"3. Plotter Module", **Fit Style** and **Fit Line**).
+"3. Plotter Module", **Fit Line**; presets under **Plot → Fit Line Style**).
 
 .. rubric:: Where presets are stored
 
@@ -47,7 +47,7 @@ written to.
     ``FIT_STYLE_SCHEMA_VERSION`` (currently 1); written but never checked.
 
 ``name``
-    Label shown in the **Fit Style** dropdown. The file stem is used when it is missing
+    Label shown in the **Plot > Fit Line Style** menu. The file stem is used when it is missing
     or empty.
 
 ``line_style``
@@ -70,25 +70,21 @@ Other keys are ignored by the GUI and dropped by :func:`normalize_fit_style_payl
 
 .. rubric:: Using presets in the PhysPlot window
 
-- **Fit Style** dropdown (Simple Mode, panel "3. Plotter Module", right-hand fit
-  column): the first entry is **Default**, followed by the presets from
-  :func:`list_fit_style_presets`, sorted by name. Each item remembers its file path and
-  the full contents of the preset.
+- **Plot > Fit Line Style** menu (main window menu bar): the presets from
+  :func:`list_fit_style_presets`, sorted by name, then **Reload Fit Line Styles**.
 - Choosing a preset copies its values into the **Fit Line** row: ``label`` into the
   label box, ``line_style`` into the line-style menu (only if it is one of the four
   values above), ``line_width`` into the width box, and ``show_legend`` into the
   **Legend** checkbox. Keys missing from the file fall back to ``""``, ``"--"``,
   ``2.0`` and ``True``, so a preset without ``label`` clears the label box.
-- Choosing **Default** changes nothing: the fields keep their current values (at start
-  up an empty label, ``--``, width ``2`` and **Legend** ticked).
+- At start up the fields hold an empty label, ``--``, width ``2`` and **Legend** ticked
+  (the same values as the bundled *Default LSQ Fit* preset).
 - The fields can still be edited by hand after a preset is chosen. Choosing a preset
   does not tick **LSQ fit**; the fit line is only drawn when that box is ticked.
-- **Reload** (next to the dropdown, tooltip "Re-scan config/figureforge_fit_styles")
-  re-scans the preset folders and keeps the current selection when its file is still
-  listed; otherwise **Default** is selected. **File > Reload Config Modules**
-  (Ctrl+Shift+R) does the same. Reloading does not copy values into the **Fit Line**
-  fields again: after editing a preset file, reload, then select another entry and the
-  preset again.
+- **Reload Fit Line Styles** (tooltip "Re-scan config/figureforge_fit_styles") re-scans
+  the preset folders; **File > Reload Config Modules** (Ctrl+Shift+R) does the same.
+  Reloading does not copy values into the **Fit Line** fields: after editing a preset
+  file, reload, then choose the preset again.
 - On **Generate Plot** with **LSQ fit** ticked, the current field values (not the preset
   name) are sent to the backend as the plot's ``lsq_fit`` settings and are recorded in
   the protocol's ``PlotModuleStep``, so replays and bulk runs draw the same fit line
@@ -196,7 +192,7 @@ def fit_style_path_from_name(name: str) -> Path:
 
 
 def list_fit_style_presets() -> list[dict]:
-    """List every preset that the **Fit Style** dropdown can offer.
+    """List every preset that the **Plot > Fit Line Style** menu can offer.
 
     Scans :func:`fit_style_directories` in priority order and reads each ``*.json`` file
     directly inside each folder (sub-folders are not searched), in file-name order.
@@ -242,7 +238,7 @@ def save_fit_style_preset(config: dict, name: str, path: str | Path | None = Non
     are written and missing ones get their defaults. The file is UTF-8 JSON indented by
     two spaces; missing parent folders are created and an existing file is overwritten
     without warning. No GUI control calls this function at present; the saved preset
-    appears in the **Fit Style** dropdown after **Reload** or **File > Reload Config
+    appears in the **Plot > Fit Line Style** menu after **Reload** or **File > Reload Config
     Modules**.
 
     :param config: Dict with any of ``label``, ``line_style``, ``line_width``,
@@ -267,7 +263,7 @@ def load_fit_style_preset(path: str | Path) -> dict:
 
     Nothing is validated or normalised; pass the result to
     :func:`normalize_fit_style_payload` for that. The GUI does not call this function:
-    the **Fit Style** dropdown uses the contents already read by
+    the **Plot > Fit Line Style** menu uses the contents already read by
     :func:`list_fit_style_presets`.
 
     :param path: Preset file.

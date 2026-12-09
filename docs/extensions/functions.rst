@@ -9,8 +9,8 @@ In the main window, the user selects:
 
 - an input column,
 - an output column,
-- a function from the Functions dropdown,
-- an optional offset.
+- a function, by clicking its button,
+- an optional value added to the result (the **then add:** box).
 
 PhysPlot reads the input column as a one-dimensional numeric array, calls the
 plugin's ``transform(values)`` function, then writes the returned values into
@@ -22,7 +22,8 @@ Where Functions Appear in the UI
 Discovered function plugins are available in:
 
 - Simple Mode's **2. Mathematical Transformation** panel.
-- The transform dropdown used when building replayable workflow steps.
+- As one button each, labelled with the plugin's ``DISPLAY_NAME`` (a few code-like
+  names are shown the mathematical way, for example ``x^2`` as **x²**).
 
 PhysPlot discovers function files at startup and again on **File → Reload Config
 Modules**.
@@ -139,7 +140,7 @@ example. :doc:`ai_assistant` explains the method for every kind of module.
 4. **Save the reply** in ``Documents/PhysPlot/config/transformations/`` under the file
    name the assistant gives, such as ``20_wavenumber_to_wavelength.py`` (**File → Open
    Config Folder** opens the ``config`` folder). Choose **File → Reload Config
-   Modules**, pick the function in **Function**, click **Apply** and check a few values.
+   Modules**, click the function's button, click **Apply** and check a few values.
 5. **If PhysPlot shows an error**, paste the whole message into the chat. The assistant
    sends a corrected complete file; save it over the old one and reload.
 
@@ -174,8 +175,8 @@ Sequences and Headless Runs
 ---------------------------
 
 Applying a function plugin records a ``TransformColumnStep`` in the protocol
-sequence. Its ``function_name`` is the file stem, and the Simple Mode offset
-(and multiplier) are stored as parameters:
+sequence. Its ``function_name`` is the file stem, and the Simple Mode **then add:**
+value (``offset``, with ``multiplier`` 1) is stored as parameters:
 
 .. code-block:: python
 

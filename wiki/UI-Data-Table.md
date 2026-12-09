@@ -10,7 +10,9 @@ from it and writes to it. Every edit you make here is also recorded in the proto
 
 1. **Named column header.** A column with a real name shows its number and name,
    for example `1: Time`. The number is the column's position, which protocols use
-   as a fallback when a name is missing.
+   as a fallback when a name is missing. Under the name, below a thin line, is the
+   column's **units row** (see [Units](#units)); a named column without a unit shows a
+   faint *unit* there.
 2. **Default column header.** An unnamed column shows `Column N`. Columns widen
    automatically to fit their header and never shrink below a width you set by hand.
 3. **Role dropdown.** The first row holds one dropdown per column that says how the
@@ -74,6 +76,8 @@ Right-click a column header. The column is selected first.
 ![Column header menu](images/ui/ui_table_column_menu.png)
 
 - **Rename Column:** opens the Rename Column dialog (the same as double-clicking the header).
+- **Set Unit…:** opens the Set Unit dialog (the same as double-clicking the units row;
+  see [Units](#units)).
 - **Copy Column** / **Paste Column:** copy or paste the selected column's cells.
 - **Delete Column:** removes the column. The remaining columns shift left, and a
   *Delete Columns* step is recorded.
@@ -97,7 +101,7 @@ Right-click any cell.
 
 ## Renaming a column
 
-Double-click a column header, or right-click it → **Rename Column**:
+Double-click a column name in the header, or right-click it → **Rename Column**:
 
 ![Rename Column dialog](images/ui/ui_rename_dialog.png)
 
@@ -105,6 +109,22 @@ Type the new name and press **OK**. An empty name or a name another column alrea
 uses is rejected with a *Rename Column* warning. A successful rename records a
 *Rename Column* step. The protocol keeps the old name and the column number, so
 replays find the column even when a later file uses the old name.
+
+## Units
+
+The unit of a column is the text in brackets at the end of its name: `Current (\mu A)`
+has the unit `\mu A`. The header shows the name (`2: Current`) with the unit in the
+units row under it, written the mathematical way: `\mu` → μ, `\Omega` (or `ohm`) → Ω,
+`\circ` → °, `^-1` → ⁻¹ (superscript), `_0` → ₀ (subscript). So `Current (\mu A)`
+shows *μA* and `Wavenumber (cm^-1)` shows *cm⁻¹*. Plot axis labels and titles show
+units the same way.
+
+To set or change a unit, double-click the units row, or right-click the header →
+**Set Unit…**. The *Set Unit* dialog lists the codes with examples (`\mu A` → μA,
+`cm^-1` → cm⁻¹, `m s^-2` → m s⁻², `\circ C` → °C). PhysPlot writes the unit into the
+column name, so `Current` with unit `\mu A` becomes `Current (\mu A)`; an empty unit
+removes the brackets. The change is a rename: it is recorded as a *Rename Column* step
+and replays like one.
 
 ## What counts as "the data"
 

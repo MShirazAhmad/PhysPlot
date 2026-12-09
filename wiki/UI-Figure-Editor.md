@@ -31,8 +31,8 @@ the plot window's figure itself, not a copy:
 | --- | --- |
 | **Figure canvas** (centre) | The live figure. It redraws as you change properties. |
 | **Figure Explorer** (left) | A tree of the figure's parts: Figure → Axes → lines, scatter collections, texts, legend, spines, ticks. Select a part to edit it. |
-| **Toolbar** | **Export Figure** (PNG, PDF, SVG, EPS, TIFF or JPEG; DPI, size, transparent background; formatting *As shown* or any PhysPlot template, applied to the exported copy only; live preview), **Export Style** (saves only the formatting as a PhysPlot template, which then appears under **Template**) and **Copy Figure**. |
-| **Property Inspector** (below the explorer) | The selected part's properties: text, font family and size, colours, line style and width, marker and size, limits, scale, visibility. Edits apply immediately. |
+| **Toolbar** | **Export Figure** (PNG, PDF, SVG, EPS, TIFF or JPEG; DPI, size, transparent background; formatting *As shown* or any PhysPlot template, applied to the exported copy only; live preview), **Export Style** (saves only the formatting as a PhysPlot template, which then appears under **Plot → Figure Template**) and **Copy Figure**. |
+| **Property Inspector** (below the explorer) | The selected part's properties: text, font family and size, colours, line style and width, marker and size, limits, scale, visibility. Edits apply immediately. A value Matplotlib refuses (for example an aspect ratio of 0, or half-typed mathtext) is not applied: the figure keeps its old value and the status bar says why, for example *aspect not changed: …*. Parts with no editable properties (such as tick containers) can be selected without harm; the status bar says to select one of their parts. |
 
 A blue guide strip above the figure explains clicking: before you click it shows a tip,
 and after each click it names the selected part and, where parts overlap, where you are
@@ -67,12 +67,12 @@ into a reusable template.
 
 1. Select the Figure (or any part of it) in the Figure Explorer.
 2. Choose **Save as Template**. The dialog shows:
-   - **Name:** the name shown in the **Template** menu (default *Publication Style*).
+   - **Name:** the name shown in the **Plot → Figure Template** menu (default *Publication Style*).
    - **Saved as:** the file it will be written to, updated as you type, for example
      `Documents/PhysPlot/config/templates/My_Lab_Style.json`.
 3. Press **OK**. A *PhysPlot Template* message confirms the path.
-4. In the main window, press **Reload** next to **Template** and choose the new
-   template.
+4. In the main window, choose **Plot → Figure Template → Reload Templates**, then the
+   new template.
 
 A template stores **how the figure looks**, not what it shows:
 
@@ -94,7 +94,7 @@ Things to know:
 - **Matching by position.** Styles are matched by position: the first axes, first
   line and first scatter series of the template style the first ones in the new plot.
 - **Annotations** and **inset axes** are not captured.
-- **Not replayed.** A template applies when you press Generate Plot in the GUI. It is
+- **Not replayed.** A template applies when you draw a plot in the GUI. It is
   **not** recorded in the protocol, so Apply This Sequence, `Sequence.py` scripts and
   bulk runs do not apply it.
 
@@ -138,5 +138,11 @@ The toolbar above the figure is Matplotlib's standard toolbar:
 | **Customize** | Edit axis limits, labels, scales and line styles (when available). |
 | **Save** | Save the figure as it looks now, including zoom and changes made with the toolbar. |
 
-Each Generate Plot opens a new window. The windows are independent of each other, and
+**Double-click a title, an axis label or a legend entry** to edit it in place (a line
+above the figure says so). **Enter**, or clicking elsewhere, keeps the new text; **Esc**
+cancels. Double-clicking the empty space above the axes, below them or to their left
+adds a missing title, x label or y label. Units in column names already show the
+mathematical way on the axes (`Current (\mu A)` → *Current (μA)*).
+
+Each plot drawn opens a new window. The windows are independent of each other, and
 closing them loses nothing.

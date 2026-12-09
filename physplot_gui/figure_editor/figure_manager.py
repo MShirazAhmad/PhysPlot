@@ -21,6 +21,7 @@ from physplot_gui.figure_editor.figure_explorer import FigureExplorer, friendly_
 class FigureManager(QWidget):
     updateLabel = Signal(str)
     selectionMessage = Signal(str)  # PhysPlot: what a click on the figure selected
+    editError = Signal(str)  # PhysPlot: an edit that Matplotlib refused (shown in the status bar)
     """
     A class that manages the creation, loading, and modification of figures.
 
@@ -220,7 +221,16 @@ class FigureManager(QWidget):
         """
         self.selected_obj = obj
         self.pi.clear_properties()
-        properties = self.structure[obj.__class__.__name__]["attributes"]
+        # PhysPlot: this runs in a Qt slot inside PhysPlot, where an unhandled exception
+        # aborts the whole application (PyQt6). Parts the inspector has no entry for in
+        # structure.json (tick containers, the legend frame, ...) are still selectable in
+        # the tree, so they show no properties instead of raising KeyError, and a property
+        # whose value cannot be read is left out instead of stopping the others.
+        entry = self.structure.get(obj.__class__.__name__)
+        if entry is None:
+            self.selectionMessage.emit(f"{friendly_name(obj)}: no editable properties; select one of its parts")
+            return
+        properties = entry["attributes"]
 
         for property_name in properties:
             prop = properties[property_name]
@@ -228,12 +238,14 @@ class FigureManager(QWidget):
             value_options = prop["value_options"] if "value_options" in prop else None
             types = prop["types"] if "types" in prop else None
             get_index = prop["get_index"] if "get_index" in prop else None
-            value = self.get_value(obj, prop["get"], get_index)
-
-            if value_type == "tuple" or value_type == "dict":
-                types = prop["types"]
-
-            self.pi.add_property(property_name, value_type, value, value_options, types)
+            try:
+                value = self.get_value(obj, prop["get"], get_index)
+                if value_type == "tuple" or value_type == "dict":
+                    types = prop["types"]
+                self.pi.add_property(property_name, value_type, value, value_options, types)
+            except Exception as exc:
+                if self.preferences.get("debug"):
+                    print(f"Skipped {property_name} on {obj.__class__.__name__}: {exc}")
 
         if self.preferences.get("debug"):
             print(f"Selected {obj.__class__.__name__}")
@@ -248,15 +260,39 @@ class FigureManager(QWidget):
         """
         obj = self.selected_obj
         obj_class = obj.__class__.__name__
-        prop = self.structure[obj_class]["attributes"][property_name]
+        prop = self.structure.get(obj_class, {}).get("attributes", {}).get(property_name)
+        if obj is None or prop is None:
+            return
         set_method = prop["set"]
 
-        if "set_parameter" in prop:
-            parameter = prop["set_parameter"]
-            value = {parameter: value}
-        self.set_value(obj, set_method, value)
+        def wrap(raw):
+            return {prop["set_parameter"]: raw} if "set_parameter" in prop else raw
 
-        self.canvas.draw()
+        # PhysPlot: Matplotlib refuses some values (an aspect ratio of 0, "top" as a y-axis
+        # label position) and a text that is half-typed mathtext (``$x^$``) only fails when
+        # the figure is drawn. Either way the exception must not leave this Qt slot (PyQt6
+        # aborts PhysPlot), and the figure must not stay broken, because the PhysPlot plot
+        # window draws the same figure. So the old value is put back, the figure redrawn,
+        # and the reason shown in the status bar; the field keeps what was typed, and the
+        # figure takes it as soon as it is valid.
+        try:
+            old_value = self.get_value(obj, prop["get"], prop.get("get_index"))
+        except Exception:
+            old_value = None
+        try:
+            self.set_value(obj, set_method, wrap(value))
+            self.canvas.draw()
+        except Exception as exc:
+            try:
+                if old_value is not None:
+                    self.set_value(obj, set_method, wrap(old_value))
+                self.canvas.draw()
+            except Exception:
+                pass
+            message = " ".join(str(exc).split())[:200] or exc.__class__.__name__
+            self.editError.emit(f"{property_name} not changed: {message}")
+            return
+
         self.unsaved_changes = True
         self.updateLabel.emit(
             f"{self.file_name.split('/')[-1] if self.file_name is not None else 'New Figure'} *"
@@ -272,8 +308,12 @@ class FigureManager(QWidget):
         if self.selected_obj is None:
             return
 
-        self.attempt_delete(self.selected_obj)
-        self.canvas.draw()
+        if not self.attempt_delete(self.selected_obj):
+            return
+        try:
+            self.canvas.draw()
+        except Exception as exc:
+            self.editError.emit(f"Redraw after delete failed: {exc}")
         self.unsaved_changes = True
         self.updateLabel.emit(
             f"{self.file_name.split('/')[-1] if self.file_name is not None else 'New Figure'} *"
@@ -281,6 +321,8 @@ class FigureManager(QWidget):
 
         self.fe.build_tree(self.figure)
         self.selected_obj = None
+        # PhysPlot: the inspector's fields belonged to the deleted part.
+        self.pi.clear_properties()
 
         if self.preferences.get("debug"):
             print(f"Attempting to delete {self.selected_obj}")
@@ -296,6 +338,11 @@ class FigureManager(QWidget):
             obj.remove()
         except NotImplementedError:
             QMessageBox.critical(self, "Error", "Cannot delete this item.")
+            return False
+        except Exception as exc:  # PhysPlot: e.g. a part that was already removed
+            QMessageBox.critical(self, "Error", f"Cannot delete this item: {exc}")
+            return False
+        return True
 
     def get_value(self, obj, attr_path: str, index: None | int = None):
         """

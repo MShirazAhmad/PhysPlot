@@ -15,7 +15,7 @@ so it can also be used from scripts and notebooks. It is used by
 Figure Editor plugin ``config/figureforge_plugins/physplot_save_style_module.py``. The
 user-facing description of the same controls is in the *GUI Walkthrough* page (section
 "Generating, Editing, and Templating a Plot") and in the *UI Reference* page (Simple
-Mode, panel "3. Plotter Module", **Template**).
+Mode, main window menu **Plot → Figure Template**).
 
 .. rubric:: Where templates are stored
 
@@ -42,7 +42,7 @@ Setting the ``PHYSPLOT_STYLE_DIR`` environment variable (``STYLE_DIR_ENV``) repl
 of the above with one folder that is both searched and written to; bundled templates are
 then not listed. The Figure Editor runs inside PhysPlot and uses the same
 :func:`style_directory`, so **Save as Template** writes into the folder that the
-**Template** dropdown reads.
+*Plot > Figure Template* menu reads.
 
 .. rubric:: File format
 
@@ -64,7 +64,7 @@ then not listed. The Figure Editor runs inside PhysPlot and uses the same
     }
 
 ``schema_version`` is ``STYLE_SCHEMA_VERSION`` (currently 1); it is written but not
-checked when a template is loaded. ``name`` is the label shown in the **Template**
+checked when a template is loaded. ``name`` is the label shown in the **Plot → Figure Template**
 dropdown. There is one ``axes`` entry per axes of the figure, in ``figure.get_axes()``
 order. Colours are normally stored as ``#rrggbbaa`` hex strings (see :func:`_color`).
 Every key is optional when a template is applied, so hand-written or trimmed files work:
@@ -149,7 +149,7 @@ ignored.
 
 .. rubric:: Using templates in the PhysPlot window
 
-- **Template** dropdown (Simple Mode, panel "3. Plotter Module", left column): the first
+- *Plot > Figure Template* menu (Simple Mode, panel "3. Plotter Module", left column): the first
   entry is **None** (no template); the others come from :func:`list_style_modules`,
   sorted by name. Each item remembers the path of its JSON file, and its tooltip shows
   the full name.
@@ -182,7 +182,7 @@ ignored.
    read-only **Saved as** field shows the target path from :func:`style_path_from_name`
    while you type. **OK** calls :func:`save_style_module`; a message box reports the
    saved path, and failures are shown as "Could not save template." with the reason.
-4. In PhysPlot, click **Reload** next to **Template** (or trigger any other refresh)
+4. In PhysPlot, choose **Plot → Figure Template → Reload Templates** (or trigger any other refresh)
    and select the new entry before **Generate Plot**.
 
 Saving under a name that maps to an existing file overwrites that file without asking.
@@ -307,7 +307,7 @@ def style_path_from_name(name: str) -> Path:
 
 
 def list_style_modules() -> list[dict]:
-    """List every template that the **Template** dropdown can offer.
+    """List every template that the *Plot > Figure Template* menu can offer.
 
     Scans :func:`style_directories` in priority order and reads each ``*.json`` file
     directly inside each folder (sub-folders are not searched), in file-name order.
@@ -362,7 +362,7 @@ def save_style_module(figure, name: str, path: str | Path | None = None) -> Path
 
     :param figure: Matplotlib ``Figure`` whose appearance is captured; it is only read.
     :param name: Display name stored in the file's ``"name"`` field and shown in the
-        **Template** dropdown. Also used to derive the file name when *path* is omitted.
+        *Plot > Figure Template* menu. Also used to derive the file name when *path* is omitted.
     :param path: Explicit output file. When ``None`` or empty, the path from
         :func:`style_path_from_name` for *name* is used.
     :returns: Path of the written file.
@@ -393,7 +393,7 @@ def apply_style_module(figure, path_or_payload: str | Path | dict | None) -> Non
     """Apply a saved template to *figure* in place.
 
     Does nothing when *path_or_payload* is ``None`` or otherwise empty, which is what the
-    **None** entry of the **Template** dropdown passes. A string or ``Path`` is read with
+    **None** entry of the *Plot > Figure Template* menu passes. A string or ``Path`` is read with
     :func:`load_style_module`; a dict is used as it is. Then:
 
     1. the ``"figure"`` settings are applied (:func:`_apply_figure_style`);

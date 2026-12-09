@@ -63,14 +63,14 @@ name as a built-in one replaces it.
 | To add... | Module kind | Guide file | Save it in `Documents/PhysPlot/config/` | It appears in |
 |---|---|---|---|---|
 | support for a new instrument file | [Data importer](#data-importers) | [data_importers/AI_GUIDE.md][g-importers] | `data_importers/` | **1. Data Importer → Data Loader** |
-| a new column calculation | [Transformation](#transformations) | [transformations/AI_GUIDE.md][g-transformations] | `transformations/` | **2. Mathematical Transformation → Function** |
-| a new kind of plot | [Plotter module](#plotter-modules) | [plotter_modules/AI_GUIDE.md][g-plotters] | `plotter_modules/` | **3. Plotter Module → Plotter Module** |
-| a named variant of an existing plot | [Plot type preset](#plot-type-presets) | [plot_types/AI_GUIDE.md][g-plot-types] | `plot_types/` | **3. Plotter Module → Plot Type** |
+| a new column calculation | [Transformation](#transformations) | [transformations/AI_GUIDE.md][g-transformations] | `transformations/` | **2. Mathematical Transformation**, as a new operation button |
+| a new kind of plot | [Plotter module](#plotter-modules) | [plotter_modules/AI_GUIDE.md][g-plotters] | `plotter_modules/` | **3. Plotter Module**, as a new gallery tab |
+| a named variant of an existing plot | [Plot type preset](#plot-type-presets) | [plot_types/AI_GUIDE.md][g-plot-types] | `plot_types/` | **3. Plotter Module**, as a new picture on the plotter's gallery tab |
 | a complete processing recipe | [Protocol sequence](#protocol-sequences) | [sequences/AI_GUIDE.md][g-sequences] | `sequences/` | **Protocol → Import Sequence.py**, **Run Sequence** |
 | a reusable block of protocol steps | [Protocol module](#protocol-modules) | [protocol_modules/AI_GUIDE.md][g-protocol-modules] | `protocol_modules/` | **Protocol → Insert Protocol Module** |
 | a reusable chain of transformations | [Transformation pipeline](#transformation-pipelines) | [pipelines/AI_GUIDE.md][g-pipelines] | `pipelines/` | no menu: applied by a short script (a protocol module is usually better) |
-| a figure style (size, fonts, colours) | [Figure template](#figure-templates) | [templates/AI_GUIDE.md][g-templates] | `templates/` | **3. Plotter Module → Template** |
-| a look for the fitted line | [Fit-style preset](#fit-style-presets) | [figureforge_fit_styles/AI_GUIDE.md][g-fit-styles] | `figureforge_fit_styles/` | **3. Plotter Module → Fit Style** |
+| a figure style (size, fonts, colours) | [Figure template](#figure-templates) | [templates/AI_GUIDE.md][g-templates] | `templates/` | **Plot → Figure Template** |
+| a look for the fitted line | [Fit-style preset](#fit-style-presets) | [figureforge_fit_styles/AI_GUIDE.md][g-fit-styles] | `figureforge_fit_styles/` | **Plot → Fit Line Style** |
 | a new tool in the Figure Editor | [Figure Editor plugin](#figure-editor-plugins) | [figureforge_plugins/AI_GUIDE.md][g-plugins] | `figureforge_plugins/` | the Figure Editor |
 | a fit model for your data | [Curve fit](#curve-fits) | [fit_functions/AI_GUIDE.md][g-fit-functions] | nothing to save: type the reply's model | **3. Plotter Module → LSQ fit** |
 
@@ -99,7 +99,7 @@ More: [File-Loader Plugins](https://physplot.readthedocs.io/en/latest/extensions
 
 ## Transformations
 
-Adds a calculation to the **Function** list: it turns one column into a new column, one
+Adds a calculation to the operation buttons of **2. Mathematical Transformation**: it turns one column into a new column, one
 value per row, and replays in saved sequences. Guide:
 [transformations/AI_GUIDE.md][g-transformations].
 
@@ -115,7 +115,7 @@ value per row, and replays in saved sequences. Guide:
   ```
 
 - **Then:** save the reply in `Documents/PhysPlot/config/transformations/`, choose
-  **File → Reload Config Modules**, pick it in **Function**, click **Apply** and check a
+  **File → Reload Config Modules**, click its button, click **Apply** and check a
   few values. Keep the file name: saved sequences refer to it.
 
 More: [Function Plugins](https://physplot.readthedocs.io/en/latest/extensions/functions.html).
@@ -139,19 +139,19 @@ roles to, and replayed in sequences and bulk runs. Guide:
   ```
 
 - **Then:** save the reply in `Documents/PhysPlot/config/plotter_modules/`, choose
-  **File → Reload Config Modules**, pick it in **Plotter Module** and click
-  **Generate Plot** for each plot type.
+  **File → Reload Config Modules**, open its tab in the plot gallery and click each
+  plot type's picture.
 
 More: [Plotter Modules and Plot-Type Presets](https://physplot.readthedocs.io/en/latest/extensions/plotter_modules.html).
 
 ## Plot-type presets
 
 Adds a named variant of an existing plot type, with fixed options, to one plotter's
-**Plot Type** menu. The options work only in plotters that read them: PhysPlot's
+tab in the plot gallery (for the Basic Plotter, the **Presets** tab). The options work only in plotters that read them: PhysPlot's
 built-in plotters read none, so for restyling them use a
 [figure template](#figure-templates) instead. Guide: [plot_types/AI_GUIDE.md][g-plot-types].
 
-- **Attach:** the guide, the plotter and plot type you use now (as named in the menus)
+- **Attach:** the guide, the plotter and plot type you use now (as named in the plot gallery)
   and, if it is your own plotter, its `.py` file.
 - **Ask, for example:**
 
@@ -163,7 +163,7 @@ built-in plotters read none, so for restyling them use a
   ```
 
 - **Then:** save the reply in `Documents/PhysPlot/config/plot_types/`, choose
-  **File → Reload Config Modules** and pick the new entry in **Plot Type**.
+  **File → Reload Config Modules** and click the new picture in the plot gallery.
 
 ## Protocol sequences
 
@@ -238,7 +238,7 @@ sequence. For transformations you want in the menus, a
 
 ## Figure templates
 
-Restyles every plot after **Generate Plot**: figure size, fonts of the title and axis
+Restyles every plot after it is drawn: figure size, fonts of the title and axis
 labels, spines, grid, tick-label size, line and marker colours, and the legend. It
 cannot change tick direction, minor ticks, marker shape or axis limits (a
 [Figure Editor plugin](#figure-editor-plugins) can do ticks). Guide:
@@ -256,8 +256,8 @@ cannot change tick direction, minor ticks, marker shape or axis limits (a
   line, and a legend without a frame. No grid.
   ```
 
-- **Then:** save the reply in `Documents/PhysPlot/config/templates/`, click **Reload**
-  beside **Template**, select it and click **Generate Plot**.
+- **Then:** save the reply in `Documents/PhysPlot/config/templates/`, choose
+  **Plot → Figure Template → Reload Templates**, select it there and draw the plot.
 
 ## Fit-style presets
 
@@ -273,8 +273,9 @@ legend is shown. It has no colour (a template can colour the fit line). Guide:
   "Exponential fit", with the legend shown.
   ```
 
-- **Then:** save the reply in `Documents/PhysPlot/config/figureforge_fit_styles/`, click
-  **Reload** beside **Fit Style** and choose it.
+- **Then:** save the reply in `Documents/PhysPlot/config/figureforge_fit_styles/`, choose
+  **Plot → Fit Line Style → Reload Fit Line Styles** and choose it there; it fills the
+  **Fit Line** fields.
 
 ## Figure Editor plugins
 

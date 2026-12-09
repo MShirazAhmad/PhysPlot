@@ -151,6 +151,32 @@ QTabBar::tab:selected {
 QTabWidget::pane {
     border: 0;
 }
+QToolButton#OperationButton {
+    background: #ffffff;
+    border: 1px solid #d5d5d5;
+    border-radius: 4px;
+    min-height: 22px;
+    padding: 1px 5px;
+}
+QToolButton#OperationButton:hover {
+    background: #f3f6fb;
+}
+QToolButton#OperationButton:checked {
+    background: #0b65d8;
+    border-color: #0b65d8;
+    color: #ffffff;
+    font-weight: 700;
+}
+QListWidget#PlotGallery {
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 4px;
+}
+QListWidget#PlotGallery::item:selected {
+    background: #d9eaff;
+    color: #0f172a;
+    border-radius: 4px;
+}
 """
 
 BLUE = "#0b65d8"

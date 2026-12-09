@@ -223,7 +223,7 @@ def export_style(figure, parent=None) -> Path | None:
     """Ask for a name and save only the figure's formatting as a PhysPlot template.
 
     The template lands in the PhysPlot templates folder (so it appears in the
-    **Template** dropdown after *Reload*), unless the user picks another file.
+    *Plot > Figure Template* menu after *Reload Templates*), unless the user picks another file.
 
     :returns: The written template file, or ``None`` when cancelled.
     """
@@ -245,6 +245,6 @@ def export_style(figure, parent=None) -> Path | None:
         parent,
         "Export Style",
         f"Saved the formatting as “{name.strip()}”:\n{written}\n\n"
-        "Choose it under Template in PhysPlot (click Reload first) to apply it to other plots.",
+        "Choose it under Plot > Figure Template in PhysPlot (Reload Templates first) to apply it to other plots.",
     )
     return written

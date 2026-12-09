@@ -9,7 +9,14 @@ steps PhysPlot recorded while you worked, from the file import to the last plot.
 protocol is the single source of truth for replays, exported `Sequence.py` files and
 bulk runs. You can review, delete, rerun and edit its steps here.
 
+A short guide line at the top of the tab says what it is for, starting *"Your recipe."*:
+everything done in Simple Mode is listed in order; double-click a step to change it,
+untick **On** to skip it, **Delete** to remove it, **Apply This Sequence** to redo the
+steps, **Export Sequence.py** to save the recipe for new files.
+
 ![Build Protocol tab](../../wiki/images/ui/ui_build_protocol.png)
+
+*The picture was taken before the guide line was added.*
 
 1. **Mode tabs.** **Build Protocol** (this tab) and [Run Sequence](run_sequence.md).
 2. **Table.** Shows the protocol as rows (the default view).
@@ -44,9 +51,10 @@ bulk runs. You can review, delete, rerun and edit its steps here.
 | **File Loader** | Import a file | Loader name and *"(column names and role setup)"* / file name. Replaying reloads the file with the same loader (or loader plugin) and restores names and roles. |
 | **Set X**, **Set Y**, **Set Group**, … | Change a column's role (to anything but *Ignore*) | *Set column as X* / column name |
 | **Set Roles** | Import or apply code with a `SetRoleStep` that sets several roles at once | `X: Time, Y: Voltage` / `Table` |
-| **Transform** | Press **Apply** in Mathematical Transformation | Function (plugin label, e.g. `XRD: Baseline Remove`) / `input -> output`. A built-in function with a non-zero offset adds a second *Transform* step (`add`). |
-| **Generate Plot** | Press **Generate Plot** (panel or **Plot** menu) | `Create <plotter> <plot type>`, plus `with LSQ fit` when a fit is on / `Plotter Module`. Stores the plotter, plot type and LSQ fit settings. |
-| **Rename Column** | Rename a column | `old -> new` / new name |
+| **Transform** | Press **Apply** in Mathematical Transformation | Function (full name, e.g. `XRD: Baseline Remove`) / `input -> output`. A built-in function with a non-zero **then add:** value adds a second *Transform* step (`add`). |
+| **Generate Plot** | Click a picture in the plot gallery, or press **Generate Plot** (panel or **Plot** menu) | `Create <plotter> <plot type>`, plus `with LSQ fit` when a fit is on / `Plotter Module`. Stores the plotter, plot type and LSQ fit settings. |
+| **Rename Column** | Rename a column, or set its unit (**Set Unit…**) | `old -> new` / new name |
+| **Set Groups** | Press **Apply Groups** in [Group Setup](plotter_module.md#group-setup) | `Group rows by the values in '…'` or `2 groups by rows: A, B` / the Group column. Holds the cell edits (for groups by rows) and the Group role, so the grouping replays. |
 | **Edit Cell** | Type, paste or clear a cell | `Row N, column` / new value |
 | **Delete Rows** | Delete table rows | `Rows 3, 4` / `Table` |
 | **Delete Columns** | Delete table columns | Column names / `Table` |
@@ -56,7 +64,7 @@ by **Apply Code to Table** or added by **Protocol → Insert Protocol Module**. 
 rows are notes only and never run, for example the one added by **Plot → Update
 Integrated Preview**; their Status stays blank.
 
-> **Not recorded:** the Template choice and anything you do in the Figure Editor.
+> **Not recorded:** the **Plot → Figure Template** choice, text edited in place in a plot window, and anything you do in the Figure Editor.
 > Replays, `Sequence.py` files and bulk runs draw plots with the plotter's own look,
 > plus the recorded LSQ fit.
 

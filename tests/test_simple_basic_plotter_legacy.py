@@ -85,12 +85,16 @@ def test_style_selection_survives_simple_mode_refresh(tmp_path, monkeypatch):
     figure = window.state.pp.plot_with_module("basic", "scatter", record=False)
     style_path = str(save_style_module(figure, "Keep Selected"))
     panel = window.mode_manager.panels["Simple"]
-    panel.refresh_styles()
-    panel.style_module.setCurrentIndex(panel.style_module.findData(style_path))
+    # Templates are chosen in Plot > Figure Template (the panel's Template menu is gone).
+    window._populate_template_menu()
+    action = next(a for a in window.template_menu.actions() if a.text() == "Keep Selected")
+    action.trigger()
 
     window._refresh_all()
+    window.reload_config_modules()
 
     assert panel.current_style_module() == style_path
+    assert window._selected_style_module() == style_path
     window.close()
     app.processEvents()
 

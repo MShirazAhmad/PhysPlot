@@ -19,14 +19,23 @@ and in bulk runs.
    :alt: Mathematical Transformation panel
    :width: 700px
 
+The pictures on this page show the earlier layout, with a **Function** menu and a
+``+`` offset box.
+
 Controls
 --------
 
 - **Input**: the source column. It is set to the **Y** column whenever new data
   loads; your own choice is kept while you work.
-- **Function**: the transformation. Hover over an entry for a description.
-- **+ offset**: added to the result (``transform(values) × multiplier + offset``).
-- **Output**: a new column name, or an existing column to overwrite.
+- **Output** (on the same row): a new column name, or an existing column to overwrite.
+- **Operation buttons**: one button per transformation, all in view at once
+  (**copy**, **÷ max**, **× value**, **+ value**, **− value**, **÷ value**, **ln**,
+  **log₁₀**, **− first**, then the plugins such as **x²**, **eˣ** and **XRD bkg**).
+  Hover over a button for its full name and a description.
+- **Value box** (under the buttons): its label follows the operation. **Factor:**
+  for multiply, **Divisor:** for divide, **Value:** for add and subtract, and
+  **then add:** for the rest, where it is added to the result
+  (``transform(values) × multiplier + offset``).
 - **Apply**: runs the transformation and records the step.
 
 Available functions
@@ -34,7 +43,8 @@ Available functions
 
 Built-in transforms:
 
-- ``identity``, ``multiply``, ``add``, ``subtract``, ``divide``
+- ``identity`` (button **copy**), ``multiply``, ``add``, ``subtract``, ``divide``
+  (multiply and divide use the number in the value box)
 - ``normalize_max``: divide by the column's largest absolute value
 - ``log`` (natural logarithm), ``log10``
 - ``subtract first value``: subtract the column's first value, a single
@@ -49,7 +59,7 @@ Plugins from ``config/transformations/``:
   (asymmetric least squares) and subtracts it. It works on any spectrum.
 
 .. image:: ../_static/gui_walkthrough/walk_03_function_menu.png
-   :alt: Function menu
+   :alt: Function menu (earlier layout)
    :width: 700px
 
 Add your own functions as ``.py`` files under ``config/transformations/``, then

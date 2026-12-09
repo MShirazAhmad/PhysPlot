@@ -16,8 +16,8 @@ This does three things:
    Python 3.12 with Homebrew; without Homebrew, it asks you to install Python 3.12
    from [python.org](https://www.python.org/downloads/macos/) and run the command again.
 2. **PhysPlot.** Downloads PhysPlot and installs it with its dependencies into
-   `~/.physplot`. The first install downloads about 1 GB (mostly Qt) and takes a few
-   minutes.
+   `~/.physplot`. The first install downloads about 170 MB (mostly Qt and SciPy) and
+   takes about 550 MB on disk; an update only fetches what changed.
 3. **App.** Creates **PhysPlot.app** in `~/Applications`, with the PhysPlot icon.
 
 Then open PhysPlot from Spotlight (⌘ Space, type *PhysPlot*), Launchpad or
@@ -55,7 +55,8 @@ This does the same three things as on macOS:
    administrator rights or prompts are needed. On Windows on ARM it uses the x64
    build of Python.
 2. **PhysPlot.** Downloads PhysPlot and installs it with its dependencies into
-   `%LOCALAPPDATA%\PhysPlot`. The first install takes a few minutes.
+   `%LOCALAPPDATA%\PhysPlot`. The first install downloads about 170 MB and takes
+   about 600 MB on disk; pip lists each download as it goes.
 3. **Shortcut.** Adds **PhysPlot** to the Start menu, with the PhysPlot icon.
 
 - **Update:** close PhysPlot, then run the same command again.
@@ -106,9 +107,10 @@ The window below has an XRD scan loaded (`test_data/XRD/schema1.5_scan.XRDML`).
 
 1. **Mode switcher.** **Simple** shows the three everyday panels. **Advanced** shows
    the protocol builder (**Build Protocol**) and bulk runs (**Run Sequence**).
-2. **Column headers.** Each header shows the column number and name (`1: 2Theta`).
-   Double-click a header to rename the column. Right-click it to rename, copy,
-   paste or delete the column.
+2. **Column headers.** Each header shows the column number and name (`1: 2Theta`),
+   with a units row under it (`Current (\mu A)` shows *Current* over *μA*).
+   Double-click a header to rename the column, or its units row to set the unit.
+   Right-click it to rename, set the unit, copy, paste or delete the column.
 3. **Role row.** Each column's dropdown sets its role: `Ignore`, `X`, `Y`,
    `X Error`, `Y Error`, `Y2`, `Z`, `U`, `V`, `W`, `Group`, `Label`, `Batch Key` or `Fit Weight`. Loaders
    suggest roles. Here `2Theta` is X and `Intensity` is Y.
@@ -120,8 +122,9 @@ The window below has an XRD scan loaded (`test_data/XRD/schema1.5_scan.XRDML`).
    protocol to a folder.
 6. **2. Mathematical Transformation.** Makes a new column from an existing one
    (see the [GUI Walkthrough](GUI-Walkthrough#3-transform-a-column)).
-7. **3. Plotter Module.** Chooses the plotter, plot type, style template and an
-   optional least-squares fit, then **Generate Plot**.
+7. **3. Plotter Module.** A gallery of plot pictures: click one to draw that plot.
+   Also an optional least-squares fit (then **Generate Plot** redraws). Style templates
+   are in **Plot → Figure Template**.
 8. **Status bar.** Shows the last action or error (hover for the full text) and the
    row count, column count and file name.
 
@@ -132,7 +135,7 @@ The window below has an XRD scan loaded (`test_data/XRD/schema1.5_scan.XRDML`).
 | **File** | Import Data…, Import Folder…, Export Data…, Open Config Folder, Reload Config Modules |
 | **Protocol** | Import Sequence.py…, Export Sequence.py…, Apply This Sequence (Ctrl+R), Copy Sequence Code, Clear Sequence, Insert Protocol Module |
 | **View** | Simple Mode (Ctrl+1), Advanced Mode (Ctrl+2) |
-| **Plot** | Generate Plot (Ctrl+G), Update Integrated Preview |
+| **Plot** | Generate Plot (Ctrl+G), Update Integrated Preview, Figure Template, Fit Line Style |
 | **Help** | Documentation, GitHub Repository, Report Issues or Bugs, About PhysPlot |
 
 **Reload Config Modules** re-scans `config/` without restarting, so a new loader or

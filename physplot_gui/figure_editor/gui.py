@@ -223,6 +223,7 @@ class MainWindow(QMainWindow):
 
         self.fm = FigureManager(self.preferences, figure)
         self.fm.selectionMessage.connect(lambda text: self.statusBar().showMessage(text))
+        self.fm.editError.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.figure_managers = [self.fm]
         self.tab_widget = QTabWidget(tabsClosable=True)
         self.tab_widget.currentChanged.connect(self.change_tab)
@@ -271,6 +272,7 @@ class MainWindow(QMainWindow):
     def new_file(self):
         new_fm = FigureManager(self.preferences, None)
         new_fm.selectionMessage.connect(lambda text: self.statusBar().showMessage(text))
+        new_fm.editError.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.figure_managers.append(new_fm)
 
         self.tab_widget.addTab(new_fm.canvas, "New Figure")
@@ -488,6 +490,7 @@ class MainWindow(QMainWindow):
             # escape (PyQt6 can abort the whole application on an unhandled exception).
             try:
                 plugin.run(selected_obj)
+                self.fm.canvas.draw()  # a plugin's change can fail only when drawn
             except Exception as exc:
                 import traceback
 
@@ -499,7 +502,6 @@ class MainWindow(QMainWindow):
                 box.setDetailedText(traceback.format_exc())
                 box.exec()
                 return
-            self.fm.canvas.draw()
             self.fm.unsaved_changes = True
             self.fm.fe.build_tree(self.fm.figure, selected_obj)
 

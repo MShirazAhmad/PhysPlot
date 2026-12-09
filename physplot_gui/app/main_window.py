@@ -361,6 +361,7 @@ from physplot.steps import (
     RenameColumnStep,
     SetCellValueStep,
     SetRoleStep,
+    AssignGroupsStep,
     TransformColumnStep,
 )
 
@@ -369,6 +370,8 @@ from physplot_gui.app.mode_manager import ModeManager
 from physplot_gui.app.plugin_discovery import discover_fileloaders, discover_functions, discover_loader_plotters
 from physplot_gui.fit_styles import list_fit_style_presets
 from physplot_gui.plot_styles import apply_style_module, list_style_modules
+from physplot_gui.widgets.inline_text_edit import InlineTextEditor
+from physplot_gui.widgets.group_setup import GroupSetupDialog
 from physplot_gui.style.theme import APP_STYLESHEET
 from physplot_gui.widgets.central_table import CentralTable
 from physplot_gui.widgets.mode_switcher import ModeSwitcher
@@ -395,12 +398,12 @@ def figure_editor_version() -> str:
 # Menu labels and descriptions for built-in transformations; sequences keep the
 # function names, so relabelling here never breaks saved protocols.
 BUILTIN_FUNCTIONS = {
-    "identity": ("identity", "Copy the column, plus the offset."),
+    "identity": ("identity", "Copy the column, then add the value."),
     "normalize_max": ("normalize_max", "Divide by the column's largest absolute value."),
-    "multiply": ("multiply", "Multiply by a factor (edit it in the sequence Code view)."),
-    "add": ("add", "Add the offset."),
-    "subtract": ("subtract", "Subtract the offset."),
-    "divide": ("divide", "Divide by a factor (edit it in the sequence Code view)."),
+    "multiply": ("multiply", "Multiply by the factor in the value box."),
+    "add": ("add", "Add the value."),
+    "subtract": ("subtract", "Subtract the value."),
+    "divide": ("divide", "Divide by the divisor in the value box."),
     "log": ("log", "Natural logarithm (ln)."),
     "log10": ("log10", "Base-10 logarithm."),
     "baseline_subtract": (
@@ -753,6 +756,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.plot_menu = plot_menu = menu_bar.addMenu("Plot")
         self._add_menu_action(plot_menu, "Generate Plot", self.generate_plot, "Ctrl+G")
         self._add_menu_action(plot_menu, "Update Integrated Preview", self.generate_integrated_plot)
+        plot_menu.addSeparator()
+        # Figure templates and fit-line presets live here, not in the Plotter Module panel.
+        self.template_menu = plot_menu.addMenu("Figure Template")
+        self.fit_style_menu = plot_menu.addMenu("Fit Line Style")
+        self._template_path = None
+        self._populate_template_menu()
+        self._populate_fit_style_menu()
 
         self.help_menu = help_menu = menu_bar.addMenu("Help")
         self._add_menu_action(help_menu, "Documentation", lambda: self._open_url("https://physplot.readthedocs.io/en/latest/"))
@@ -922,6 +932,67 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self.insert_steps(steps, after_row=after_row, message=f"Inserted protocol module {Path(path).stem}")
 
+    def _populate_template_menu(self) -> None:
+        """Fill *Plot > Figure Template*: *None*, every template in ``config/templates``, Reload.
+
+        The checked entry is applied to every plot drawn afterwards; the choice is kept by
+        file path across reloads (falling back to *None* when the file is gone).
+        """
+        menu = self.template_menu
+        menu.clear()
+        group = QtGui.QActionGroup(menu)
+        entries = self.style_module_entries()
+        paths = {str(entry["path"]) for entry in entries if entry["path"]}
+        if self._template_path and str(self._template_path) not in paths:
+            self._template_path = None
+        for entry in entries:
+            path = str(entry["path"]) if entry["path"] else None
+            action = menu.addAction(entry["name"])
+            action.setCheckable(True)
+            action.setChecked(path == (str(self._template_path) if self._template_path else None))
+            action.triggered.connect(lambda checked=False, path=path: self.set_template_path(path))
+            group.addAction(action)
+        menu.addSeparator()
+        menu.addAction("Reload Templates", self._populate_template_menu).setToolTip("Re-scan config/templates")
+        menu.setToolTipsVisible(True)
+
+    def set_template_path(self, path) -> None:
+        """Apply the figure template at ``path`` (``None``: no template) to the next plots."""
+        self._template_path = str(path) if path else None
+        name = Path(path).stem.replace("_", " ") if path else "None"
+        self.status.set_message(f"Figure template: {name}")
+
+    def current_template_path(self):
+        """The template chosen in *Plot > Figure Template*, or ``None``."""
+        return self._template_path
+
+    def _populate_fit_style_menu(self) -> None:
+        """Fill *Plot > Fit Line Style* with the presets in ``config/figureforge_fit_styles``.
+
+        Choosing one copies its label, line style, width and legend setting into Simple
+        Mode's **Fit Line** controls, where they stay editable.
+        """
+        menu = self.fit_style_menu
+        menu.clear()
+        presets = list_fit_style_presets()
+        for preset in presets:
+            action = menu.addAction(preset["name"])
+            action.triggered.connect(lambda checked=False, style=preset.get("style"): self.apply_fit_style(style))
+        if not presets:
+            menu.addAction("(no presets in config/figureforge_fit_styles)").setEnabled(False)
+        menu.addSeparator()
+        menu.addAction("Reload Fit Line Styles", self._populate_fit_style_menu).setToolTip(
+            "Re-scan config/figureforge_fit_styles"
+        )
+        menu.setToolTipsVisible(True)
+
+    def apply_fit_style(self, style: dict | None) -> None:
+        """Copy a fit-style preset into Simple Mode's Fit Line controls."""
+        panel = self.mode_manager.panels.get("Simple")
+        if hasattr(panel, "apply_fit_style"):
+            panel.apply_fit_style(style)
+            self.status.set_message("Fit line style applied")
+
     def open_user_config_folder(self) -> None:
         root = ensure_user_physplot_dirs() / "config"
         QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(root)))
@@ -930,6 +1001,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """Re-scan every ``config/`` folder without restarting the application."""
         ensure_user_physplot_dirs()
         self._populate_protocol_modules_menu()
+        self._populate_template_menu()
+        self._populate_fit_style_menu()
         for panel in self.mode_manager.panels.values():
             if hasattr(panel, "refresh_plugins"):
                 panel.refresh_plugins()
@@ -1402,7 +1475,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return assigned
 
     def style_module_entries(self) -> list[dict]:
-        """Return the entries of the Simple Mode *Template* dropdown.
+        """Return the entries of *Plot > Figure Template*.
 
         The first entry, ``{"name": "None", "path": None}``, means "no template". It is followed
         by every figure template JSON file from :func:`physplot_gui.plot_styles.list_style_modules`
@@ -1415,7 +1488,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return [{"name": "None", "path": None}, *list_style_modules()]
 
     def fit_style_entries(self) -> list[dict]:
-        """Return the entries of the Simple Mode *Fit Style* dropdown.
+        """Return ``Default`` plus the LSQ fit-style presets (*Plot > Fit Line Style* lists the presets).
 
         The first entry, ``{"name": "Default", "path": None, "style": None}``, keeps the Fit
         Line fields as they are. It is followed by the LSQ fit-style presets from
@@ -1431,18 +1504,19 @@ class MainWindow(QtWidgets.QMainWindow):
     def refresh_style_modules(self) -> None:
         """Refresh the plotter-related dropdowns of the panels.
 
-        Calls ``ModeManager.refresh_plots``: Simple Mode rebuilds its *Plotter Module*, *Plot
-        Type* and *Template* lists, and Advanced Mode's ``refresh_plot`` does nothing. No
-        control in the bundled panels calls this method; the *Reload* button next to
-        *Template* calls the panel's own ``refresh_styles``.
+        Calls ``ModeManager.refresh_plots``: Simple Mode rebuilds its plotters, plot types and
+        plot gallery, and Advanced Mode's ``refresh_plot`` does nothing. No control in the
+        bundled panels calls this method; templates are re-read by *Plot > Figure Template >
+        Reload Templates*.
         """
         self.mode_manager.refresh_plots()
 
     def _selected_style_module(self):
         """Return the template path selected in Simple Mode, or ``None``.
 
-        Reads ``SimpleModePanel.current_style_module()``. :meth:`generate_plot` (*Plot >
-        Generate Plot*) uses it so the menu command applies the same Template as the panel.
+        Reads ``SimpleModePanel.current_style_module()`` (the *Plot > Figure Template* choice).
+        :meth:`generate_plot` (*Plot > Generate Plot*) uses it so the menu command applies the
+        same template as the gallery.
 
         :returns: The template file path as a string, or ``None`` when *None* is selected or
             the Simple Mode panel has no ``current_style_module`` method.
@@ -2150,6 +2224,64 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Role update failed", exc)
 
+    def group_column(self) -> str | None:
+        """The column with the Group role, or ``None``."""
+        return next((column for column, role in self.state.roles.items() if role == "Group"), None)
+
+    def open_group_setup(self) -> bool:
+        """Open *Group Setup* and apply the chosen grouping. Returns ``True`` when applied.
+
+        Groups come from an existing column (it gets the Group role) or from row ranges,
+        which write a *Group* column. Either way one *Set Groups* protocol row is recorded,
+        holding the cell edits and the role, so the grouping replays with the sequence.
+        """
+        self.sync_table_to_backend()
+        frame = self.state.dataframe
+        if frame.empty:
+            self.status.set_message("Enter or import data before setting up groups")
+            return False
+        dialog = GroupSetupDialog(frame, self.group_column(), self, roles=self.state.roles)
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return False
+        try:
+            self.apply_group_spec(dialog.result_spec())
+        except Exception as exc:
+            self._error("Group setup failed", exc)
+            return False
+        return True
+
+    def apply_group_spec(self, spec: dict) -> None:
+        """Apply a :meth:`GroupSetupDialog.result_spec` and record it as one protocol row.
+
+        Group may be held by several columns and plotters use the first, so every other
+        column that has the Group role is cleared first (recorded too). Row ranges are
+        recorded as one ``AssignGroupsStep`` (``"A: 1-4; B: 5-end"``), not one step per cell.
+        """
+        steps = []
+        if spec["mode"] == "column":
+            column = spec["column"]
+            details = f"Group rows by the values in '{column}'"
+        else:
+            existing = self.group_column()
+            column = existing if existing and existing.startswith("Group") else "Group"
+            number = 2
+            while column != existing and column in self.state.dataframe.columns:
+                column, number = f"Group {number}", number + 1
+            step = AssignGroupsStep(column, spec["ranges"])
+            step.apply(self.state.pp)
+            steps.append(step)
+            details = f"Groups by rows: {step.groups}"
+        for other, role in list(self.state.roles.items()):
+            if role == "Group" and other != column:
+                self.state.set_role(other, "Ignore")
+                steps.append(SetRoleStep({"ignore": other}))
+        self.state.set_role(column, "Group")
+        steps.append(SetRoleStep({"group": column}))
+        self._append_sequence("Set Groups", details, column, workflow_steps=steps)
+        self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
+        self.status.set_message(f"Groups set from '{column}'")
+        self._refresh_all()
+
     def rename_column(self, old_name: str, new_name: str) -> None:
         """Rename a column in the backend and record a ``RenameColumnStep``.
 
@@ -2490,6 +2622,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 figure = self.state.pp.plot_with_module(plotter_id, plot_type, **plot_config)
                 workflow_index = len(self.state.pp.workflow) - 1 if self.state.pp.workflow else None
                 apply_style_module(figure, style_module)
+                figure._physplot_workflow_index = workflow_index
                 self._show_module_figure(figure, f"{plotter_id}: {plot_type}")
             elif plotter_id in self._custom_plotters:
                 if fit_config:
@@ -2502,6 +2635,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 figure = self.state.pp.plot_with_module(plotter_id, plot_type, **plot_config)
                 workflow_index = len(self.state.pp.workflow) - 1 if self.state.pp.workflow else None
                 apply_style_module(figure, style_module)
+                figure._physplot_workflow_index = workflow_index
                 self._show_module_figure(figure, f"{plotter_id}: {plot_type}")
             self._append_sequence(
                 "Generate Plot",
@@ -2592,7 +2726,9 @@ class MainWindow(QtWidgets.QMainWindow):
         Every plot PhysPlot draws opens here. The dialog is titled ``PhysPlot - <title>``,
         opens at 820 x 620 px and holds the Matplotlib navigation toolbar (pan, zoom, save)
         above a Qt canvas with the figure. The toolbar ends with an *Advanced Styling…*
-        button that opens the same figure in the Figure Editor. When
+        button that opens the same figure in the Figure Editor. Titles, axis labels and
+        legend entries are edited in place by double-clicking them
+        (:class:`~physplot_gui.widgets.inline_text_edit.InlineTextEditor`). When
         ``open_in_figure_editor`` is set (the *Advanced Figure Editor* tick box), the figure
         opens straight in the Figure Editor instead and no plot window is made. A
         reference is kept in ``self._module_plot_dialogs`` and the dialog is shown without
@@ -2623,11 +2759,46 @@ class MainWindow(QtWidgets.QMainWindow):
         toolbar.addSeparator()
         toolbar.addWidget(styling)
         layout.addWidget(toolbar)
+        hint = QtWidgets.QLabel("Double-click a title, axis label or legend entry to edit it.")
+        hint.setStyleSheet("color: #64748b;")
+        layout.addWidget(hint)
         layout.addWidget(canvas)
+        # Titles, axis labels and legend entries are edited in place (double-click).
+        canvas.inline_text_editor = InlineTextEditor(
+            canvas,
+            on_change=lambda text, value: self._record_plot_text(figure, text, value),
+            on_error=self.status.set_message,
+        )
         canvas.draw()
         self._module_plot_dialogs = getattr(self, "_module_plot_dialogs", [])
         self._module_plot_dialogs.append(dialog)
         dialog.show()
+
+    def _record_plot_text(self, figure, text, value: str) -> None:
+        """Store a title or axis label edited in the plot window in the figure's plot step.
+
+        The edit goes into the ``PlotModuleStep``'s ``text`` setting (``{"0.title": ...}``),
+        so replays, exported sequences and Run Sequence draw the same text. Legend entries
+        are changed on screen only.
+        """
+        from physplot.core.units import text_key
+
+        key = text_key(figure, text)
+        index = getattr(figure, "_physplot_workflow_index", None)
+        workflow = self.state.pp.workflow
+        if key is None or not isinstance(index, int) or not 0 <= index < len(workflow):
+            self.status.set_message("Text changed in this plot (not recorded in the protocol)")
+            return
+        step = workflow[index]
+        if not isinstance(step, PlotModuleStep):
+            return
+        step.config = dict(step.config or {})
+        step.config["text"] = {**(step.config.get("text") or {}), key: value}
+        for row in self.state.timeline:
+            if index in (row.get("workflow_indices") or []):
+                row["code"] = self._sequence_code_for_indices(row["workflow_indices"])
+        self._schedule_timeline_refresh()
+        self.status.set_message(f"Plot text changed and recorded ({key})")
 
     def set_open_in_figure_editor(self, enabled: bool) -> None:
         """Open new plots in the Figure Editor (``True``) or a plot window (``False``).
@@ -3635,6 +3806,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     "details": f"{step.old_column} -> {step.new_column}",
                     "target": step.new_column,
                 }
+            elif isinstance(step, AssignGroupsStep):
+                row = {"action": "Set Groups", "details": step.groups, "target": step.column}
             elif isinstance(step, SetCellValueStep):
                 row = {
                     "action": "Edit Cell",
@@ -3715,6 +3888,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return f"pp.plot_with_module({step.plotter_id!r}, {step.plot_type!r}{suffix})"
         if isinstance(step, RenameColumnStep):
             return f"pp.rename_column({step.old_column!r}, {step.new_column!r})"
+        if isinstance(step, AssignGroupsStep):
+            return f"AssignGroupsStep({step.column!r}, {step.groups!r}).apply(pp)"
         if isinstance(step, SetCellValueStep):
             return f"pp.set_cell_value({step.row_index!r}, {step.column!r}, {step.value!r})"
         if isinstance(step, DeleteRowsStep):

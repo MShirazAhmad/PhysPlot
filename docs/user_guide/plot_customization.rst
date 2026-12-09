@@ -33,9 +33,9 @@ folder, set ``PHYSPLOT_STYLE_DIR`` before launching the app:
 
    export PHYSPLOT_STYLE_DIR=/path/to/templates
 
-Templates are not Python plugins and do not require restarting PhysPlot. Click
-**Reload** next to **Template** in Simple Mode, then select the saved template
-before **Generate Plot**.
+Templates are not Python plugins and do not require restarting PhysPlot. Choose
+**Plot > Figure Template > Reload Templates**, then select the saved template
+there before drawing the plot.
 
 Templates store figure and axes appearance, not the data itself. The generated
 workflow stores plot choices and LSQ fit settings in ``PlotModuleStep``; the

@@ -18,8 +18,9 @@ What a Plotter Module Does
 
 A plotter module is one Python file in ``config/plotter_modules/``. It reads the
 columns you gave roles to (X, Y, Y Error, ...) and returns a Matplotlib figure. It
-appears in Simple Mode's **3. Plotter Module** panel: its ``NAME`` in **Plotter
-Module** and its ``PLOT_TYPES`` in **Plot Type**. **Generate Plot** records a
+appears in Simple Mode's **3. Plotter Module** panel as a tab of the plot gallery,
+named by its ``NAME``, with one picture per entry of ``PLOT_TYPES``. Clicking a picture
+draws the plot and records a
 ``PlotModuleStep(plotter_id=...)``, so saved sequences, **Run Sequence** and bulk
 runs draw the same figure for every file.
 
@@ -38,13 +39,13 @@ The File
      - Unique id, stored in saved sequences. Never change it once sequences use it.
    * - ``NAME``
      - ``str``
-     - Label in the **Plotter Module** menu.
+     - Name of its tab in the plot gallery.
    * - ``CATEGORY``
      - ``str``
      - Optional group name, for example ``"User"``.
    * - ``PLOT_TYPES``
      - ``list[str]``
-     - Entries of the **Plot Type** menu, in order; the first is the default.
+     - Pictures on its gallery tab, in order; the first is the default.
    * - ``plot(dataset, plot_type=None, config=None)``
      - function
      - Draws and returns a ``matplotlib.figure.Figure``.
@@ -61,7 +62,7 @@ The File
   ``PlotModuleStep(config=...)``, often empty. Simple Mode has no fields for your own
   options, so the defaults must give a finished figure.
 
-The figure opens in a plot window. A selected **Template** restyles it, and **LSQ fit**
+The figure opens in a plot window. A template chosen in **Plot > Figure Template** restyles it, and **LSQ fit**
 draws its line on the first axes. Headless and bulk runs save it as ``plot.png``.
 
 A file can instead define a ``BasePlotter`` subclass, or a ``PLOTTERS`` list for
@@ -116,16 +117,16 @@ the method for every kind of module.
       whole folder of files.
 
 4. **Save the reply** in ``Documents/PhysPlot/config/plotter_modules/`` under the file
-   name the assistant gives. Choose **File → Reload Config Modules**, pick the plotter
-   in **Plotter Module**, and click **Generate Plot** for each plot type.
+   name the assistant gives. Choose **File → Reload Config Modules**, open the plotter's
+   tab in the plot gallery, and click each plot type's picture.
 5. **If PhysPlot shows an error**, paste the whole message into the chat. The assistant
    sends a corrected complete file; save it over the old one and reload.
 
 Plot-Type Presets
 -----------------
 
-A preset is a JSON file in ``config/plot_types/`` that adds an entry to one plotter's
-**Plot Type** menu. The entry draws one of that plotter's own plot types with fixed
+A preset is a JSON file in ``config/plot_types/`` that adds a picture to one plotter's
+tab in the plot gallery (for the Basic Plotter, the **Presets** tab). The entry draws one of that plotter's own plot types with fixed
 options:
 
 .. code-block:: json
@@ -202,4 +203,4 @@ example:
 The guide lists every plotter and the options it reads, so the assistant tells you when
 a plotter cannot do what you ask. Save the reply in
 ``Documents/PhysPlot/config/plot_types/``, choose **File → Reload Config Modules**, and
-pick the new entry in **Plot Type**.
+click the new picture in the plot gallery.

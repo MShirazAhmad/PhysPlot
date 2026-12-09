@@ -29,12 +29,14 @@
     $venvPython = Join-Path $venv 'Scripts\python.exe'
     $venvPythonw = Join-Path $venv 'Scripts\pythonw.exe'
     # PhysPlot needs Python 3.12-3.14 (numpy and scipy need 3.12+; tested up to 3.14).
+    # Not a free-threaded build (python3.14t): PyQt6 has no wheel for it, and pip would
+    # then try to compile PyQt6 from source, which takes long and fails without Qt.
     # On Windows on ARM it uses the x64 build of Python (run by Windows' built-in
     # emulation), where every dependency has a ready-made wheel. sysconfig names the build
     # (platform.machine() gives the CPU, ARM64, even in x64 Python 3.12). The check has no double quotes: Windows PowerShell 5.1
     # drops them from native-command arguments.
     $arm64 = ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'ARM64')
-    $versionCheck = 'import sys, sysconfig; print(sys.executable) if (3, 12) <= sys.version_info[:2] <= (3, 14) and sysconfig.get_platform() != ''win-arm64'' else sys.exit(1)'
+    $versionCheck = 'import sys, sysconfig; print(sys.executable) if (3, 12) <= sys.version_info[:2] <= (3, 14) and sysconfig.get_platform() != ''win-arm64'' and not sysconfig.get_config_var(''Py_GIL_DISABLED'') else sys.exit(1)'
 
     function Say([string]$message) { Write-Host "==> $message" -ForegroundColor Cyan }
 
@@ -182,11 +184,17 @@
         if (Test-Path $venv) { Remove-Item -Recurse -Force $venv }
         Invoke-Checked 'Creating the Python environment' { & $python -m venv $venv }
     }
-    Say 'Installing PhysPlot and its dependencies (about 1 GB the first time; this can take a few minutes)'
+    Say 'Installing PhysPlot and its dependencies (about 170 MB to download and 600 MB on disk the first time; an update only fetches what changed)'
+    $env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
     Invoke-Checked 'Updating pip' { & $venvPython -m pip install --quiet --upgrade pip }
     # Editable install, so the bundled config\ folder (transformations, loaders,
     # templates) stays next to the code where PhysPlot looks for it.
-    Invoke-Checked 'Installing PhysPlot' { & $venvPython -m pip install --quiet --upgrade -e $source }
+    # Not --quiet: pip shows each download, so a slow connection is visible, not a frozen window.
+    # --prefer-binary: pick an older ready-made wheel over compiling a newer release from source.
+    # --no-compile: skip writing .pyc files for all ~4,500 .py files of the dependencies
+    # (most never imported); Python writes them on first import instead. This was ~70 %
+    # of pip's install time in a local test, and each file is also scanned by antivirus.
+    Invoke-Checked 'Installing PhysPlot' { & $venvPython -m pip install --upgrade --prefer-binary --no-compile -e $source }
     Invoke-Checked 'Checking the installation' { & $venvPython -c 'import physplot, physplot_gui' }
 
     # The install is complete here; a shortcut problem is only a warning.

@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from .core.units import apply_text_overrides, format_figure_units
 from .core.formula import evaluate_formula
 from .execution import STATUS_OK, SnapshotStore, StepResult, execute_steps
 from .core.data_warnings import warn_new_nonfinite
@@ -212,9 +213,15 @@ class PhysPlot:
         self._require_dataset()
         registry = PlotterRegistry.default()
         plotter = registry.get(plotter_id)
-        base_plot_type, plot_config = registry.resolve_plot_type(plotter_id, plot_type, config)
+        # "text" holds titles and axis labels edited in the plot window; it is applied after
+        # drawing and is not passed to the plotter.
+        text_overrides = config.get("text") or {}
+        plotter_config = {key: value for key, value in config.items() if key != "text"}
+        base_plot_type, plot_config = registry.resolve_plot_type(plotter_id, plot_type, plotter_config)
         figure = plotter.plot(self.dataset, plot_type=base_plot_type, config=plot_config)
+        format_figure_units(figure)  # units in axis labels: "(\mu A)" shows as μA
         fit_result = apply_lsq_fit_overlay(figure, self.dataset, config.get("lsq_fit"))
+        apply_text_overrides(figure, text_overrides)
         if fit_result is not None:
             self.fit_result = {
                 "method": "lsq",
@@ -260,6 +267,7 @@ class PhysPlot:
             "from __future__ import annotations\n\n"
             "from physplot import PhysPlot\n"
             "from physplot.steps import (\n"
+            "    AssignGroupsStep,\n"
             "    CalculateColumnStep,\n"
             "    DeleteColumnsStep,\n"
             "    DeleteRowsStep,\n"

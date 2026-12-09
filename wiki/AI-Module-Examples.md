@@ -41,7 +41,7 @@ Loader** uses it. Try it on `methylene_blue.uvs` and `methylene_blue_single_scan
 
 ## Wavenumber to wavelength
 
-`20_wavenumber_to_wavelength.py` adds **cm^-1 to nm** to the **Function** list:
+`20_wavenumber_to_wavelength.py` adds a **cm^-1 to nm** button to **2. Mathematical Transformation**:
 `10^7 / wavenumber`. Zero, negative and blank cells become empty cells, and a column
 with no positive value stops with a clear message. On `ftir_wavenumber.csv`, 4000,
 2000 and 1000 cm⁻¹ become 2500, 5000 and 10000 nm.
@@ -69,8 +69,8 @@ The data is `anneal_01.csv`, a heating ramp.
 
 ## Calibration and I–V presets
 
-`calibration_curve.json` adds a **calibration_curve** entry to the Example XY Plotter's
-**Plot Type** menu, with fixed axis labels, legend text and a 5 × 4 inch figure.
+`calibration_curve.json` adds a **calibration curve** picture to the Example XY Plotter's
+tab in the plot gallery, with fixed axis labels, legend text and a 5 × 4 inch figure.
 `iv_presets.json` shows the list form: two presets in one file, one of them only a lab
 name for a Basic Plotter type (built-in plotters read no preset options).
 
@@ -112,15 +112,15 @@ Sequence**.
 
 `journal_single_column.json` restyles a Basic Plotter scatter plot with an LSQ fit for a
 single-column journal figure: 3.35 × 2.6 inches, 9 pt labels and 8 pt tick labels, thin
-black axes on all sides, open black circles, a red fit line and a legend without a frame. Choose it in **Template**
-(after **Reload**) and click **Generate Plot** on `voltage_ramp.csv`. Before and after:
+black axes on all sides, open black circles, a red fit line and a legend without a frame. Choose it in **Plot → Figure Template**
+(after **Reload Templates** there) and draw the plot of `voltage_ramp.csv`. Before and after:
 
 ![The plot without a template](images/examples/template_before.png)
 ![The same plot with the journal template](images/examples/template_after.png)
 
 ## Thin dashed fit
 
-`thin_dashed_fit.json` is a **Fit Style** preset: a dashed fit line 1 pt wide, labelled
+`thin_dashed_fit.json` is a fit-line preset (**Plot → Fit Line Style**): a dashed fit line 1 pt wide, labelled
 *Linear fit*, with the legend shown. Here it is combined with the journal template, which
 colours the fit line red:
 

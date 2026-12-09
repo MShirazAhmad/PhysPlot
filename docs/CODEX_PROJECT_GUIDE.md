@@ -66,6 +66,10 @@ PhysPlot/
     widgets/
       central_table.py          Spreadsheet table, editing, copy/paste
       column_role_header.py     Role dropdown header
+      unit_header.py            Header units row (unit = bracketed end of the column name)
+      plot_gallery.py           Plotter Module plot-type gallery (click draws)
+      group_setup.py            Group Setup dialog (Set Groups protocol row)
+      inline_text_edit.py       Double-click editing of plot titles, labels, legend texts
       mode_switcher.py          Simple/Advanced switcher
       status_bar.py             Bottom status bar
     plotting_modules/
@@ -122,8 +126,11 @@ Simple Mode has exactly three panels below the table:
 3. Plotter Module
 
 It is intended for everyday use: load data, assign roles, transform columns,
-choose an optional template, generate a plot, edit it in the Figure Editor, and
-export.
+generate a plot, edit it in the Figure Editor, and export. Transformations are one
+button per operation with a value box (Factor / Divisor / Value / then add). Plots are
+chosen from a gallery of plot-type pictures (Basic Plotter categories, then one tab per
+other plotter); a click fills in the roles and draws. Figure templates and fit-line
+presets are in the main window's Plot menu (Figure Template, Fit Line Style).
 
 ### Build Protocol
 

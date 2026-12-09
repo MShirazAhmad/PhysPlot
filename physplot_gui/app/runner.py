@@ -73,6 +73,42 @@ def _command_line_files(argv) -> list[str]:
     return [arg for arg in argv[1:] if not arg.startswith("-") and Path(arg).is_file()]
 
 
+def _install_exception_hook() -> None:
+    """Report an exception from a Qt slot instead of letting PyQt6 abort PhysPlot.
+
+    PyQt6 ends the whole process when a slot raises (on Windows the window shows
+    "Not Responding" and then closes). This hook prints the traceback and shows it in a
+    warning box, and the app keeps running.
+    """
+    import traceback
+
+    showing = []
+
+    def hook(exc_type, exc, tb):
+        if issubclass(exc_type, KeyboardInterrupt):
+            sys.__excepthook__(exc_type, exc, tb)
+            return
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        if sys.stderr is not None:  # None under pythonw.exe on Windows
+            sys.stderr.write(text)
+        if showing:  # an error repeating while its box is open: print only, no box pile-up
+            return
+        showing.append(True)
+        try:
+            box = QtWidgets.QMessageBox(QtWidgets.QApplication.activeWindow())
+            box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+            box.setWindowTitle("PhysPlot error")
+            box.setText(f"{exc_type.__name__}: {exc}")
+            box.setDetailedText(text)
+            box.exec()
+        except Exception:
+            pass
+        finally:
+            showing.clear()
+
+    sys.excepthook = hook
+
+
 def run_app() -> int:
     """Start the PhysPlot GUI, show the main window, and run the Qt event loop.
 
@@ -103,6 +139,7 @@ def run_app() -> int:
         except (AttributeError, OSError):
             pass
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
+    _install_exception_hook()
     app.setApplicationName("PhysPlot")
     app.setApplicationDisplayName("PhysPlot")
     app.setOrganizationName("PhysLab")
