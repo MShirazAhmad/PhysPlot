@@ -20,12 +20,12 @@ Pictures are rendered headless on macOS.
 
 Everything loaded and plotted. Things a user would notice:
 
-1. **`EDS/eds_spectrum.msa` and `XPS/phi_c1s_scan.csv` load with unnamed columns**
-   (`Column 1`, `Column 2`) and no X/Y roles, so plots read "Column 2 vs Column 1".
-   `test_data/README.md` promises energy/counts and binding energy/counts. The `.msa`
-   header names its axes (`#XUNITS: Energy (EV)`, `#YUNITS: Intensity`), and the XPS file
-   holds several regions (C1s, V2p3, Nb3d …), of which only the first is shown. This is how
-   the existing loaders behave; it was not changed here.
+1. **Fixed:** `EDS/eds_spectrum.msa` and `XPS/phi_c1s_scan.csv` first loaded with unnamed
+   columns (`Column 1`, `Column 2`) and no X/Y roles. The loaders now read these formats
+   themselves: the EMSA file gives `Energy (eV)` (X) and `Intensity` (Y) from its header;
+   the PHI file gives two columns per region (`C1s Binding Energy (eV)` (X),
+   `C1s Intensity (counts)` (Y), then V2p3, Nb3d, Ta4f, Mo3d and W4f). The pictures here
+   are from after the fix.
 2. **`EDS/edax_map.csv`** is a map (one column per map column); the default line plot of
    it is not meaningful. *Images & contours › imshow* is the right picture for it.
 3. When a file is loaded with a chosen plugin loader, the **Data Loader** menu in panel 1

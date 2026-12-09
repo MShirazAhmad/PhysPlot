@@ -215,7 +215,13 @@ def build_column_metadata(df: pd.DataFrame) -> dict[str, dict]:
             "column_number": index,
             "unit": unit,
             "dtype": str(df[column_name].dtype),
-            "suggested_role": infer_suggested_role(parsed["title"], unit),
+            # A format reader that knows the roles (an EMSA energy axis, the first XPS
+            # region) gives them for every column; else the role is guessed from the name.
+            "suggested_role": (
+                df.attrs["suggested_roles"].get(column_name, "Ignore")
+                if df.attrs.get("suggested_roles")
+                else infer_suggested_role(parsed["title"], unit)
+            ),
             "derived": False,
         }
     return metadata

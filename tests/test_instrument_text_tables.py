@@ -116,8 +116,9 @@ def test_phi_xps_spectrum_stored_as_rows_is_transposed(tmp_path):
     frame = load(path).dataframe
 
     assert frame.shape == (30, 2)
-    assert frame["Column 1"].iloc[0] == 1200.0
-    assert frame["Column 2"].iloc[-1] == 14029.0
+    # Named from the region line (was "Column 1" / "Column 2").
+    assert frame["Su1s Binding Energy (eV)"].iloc[0] == 1200.0
+    assert frame["Su1s Intensity (counts)"].iloc[-1] == 14029.0
 
 
 def test_quoted_eds_quant_table(tmp_path):

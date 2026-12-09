@@ -25,8 +25,8 @@ projects, dates) is replaced with placeholders.
 | `XRD/origin_peak_fit.csv` | Origin peak-fit table, tab-separated with row labels | Auto Loader | Fit parameters per peak |
 | `EDS/edax_map.csv` | EDAX EDS map with metadata header | Auto Loader | `X/Y` row index and one column per map column |
 | `EDS/smartquant_spot.csv` | EDAX eZAF SmartQuant table (quoted values) | Auto Loader | `Element`, `Weight %`, `Atomic %`, … |
-| `EDS/eds_spectrum.msa` | EMSA/MAS EDS spectrum | Auto Loader | Energy, counts (4096 channels) |
-| `XPS/phi_c1s_scan.csv` | PHI XPS C 1s scan stored as rows | Auto Loader | Binding energy, counts |
+| `EDS/eds_spectrum.msa` | EMSA/MAS EDS spectrum | Auto Loader (or TXT Loader) | `Energy (eV)` (X), `Intensity` (Y), 4096 channels; names come from the file's `#XUNITS`/`#YUNITS` header |
+| `XPS/phi_c1s_scan.csv` | PHI MultiPak XPS export, 6 regions stored as rows | Auto Loader | Two columns per region: `C1s Binding Energy (eV)` (X), `C1s Intensity (counts)` (Y), then V2p3, Nb3d, Ta4f, Mo3d, W4f |
 | `OES/spectrum_1.HRF`–`spectrum_3.HRF` | Optical emission spectra (N₂, CN, Hβ, Hα lines) | Auto Loader or OES HRF Loader; bulk run a sequence recorded on one of them | `Wavelength`, `Intensity` |
 
 `AI_Examples/` holds the sample data for the tested examples of the AI guides

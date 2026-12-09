@@ -10,8 +10,8 @@ below lists what it reads. Every example is in `test_data/`.
 | Origin peak-fit table | `.csv` (tab-separated) | `XRD/origin_peak_fit.csv` | Row label, fit parameters per peak |
 | EDAX EDS map | `.csv` | `EDS/edax_map.csv` | `X/Y` row index, one column per map column |
 | EDAX eZAF SmartQuant | `.csv` (quoted) | `EDS/smartquant_spot.csv` | `Element`, `Weight %`, `Atomic %`, … |
-| EMSA/MAS spectrum | `.msa` | `EDS/eds_spectrum.msa` | Energy, counts |
-| PHI XPS scan | `.csv` (spectrum stored as rows) | `XPS/phi_c1s_scan.csv` | Binding energy, counts |
+| EMSA/MAS spectrum | `.msa` | `EDS/eds_spectrum.msa` | `Energy (eV)` (X), `Intensity` (Y), named from the `#XUNITS`/`#YUNITS` header; Y-only files get the energy axis from `#OFFSET` and `#XPERCHAN` |
+| PHI XPS scan | `.csv` (spectra stored as rows) | `XPS/phi_c1s_scan.csv` | Two columns per region, e.g. `C1s Binding Energy (eV)` (X) and `C1s Intensity (counts)` (Y), for every region in the file |
 | Rigaku SmartLab XRD | `.ras` | `XRD/smartlab_si_powder.ras`, `XRD/anneal_series/` | `2Theta` (X), `Intensity` (Y), attenuator-corrected |
 | JCAMP-DX spectrum (FTIR, Raman, UV-Vis) | `.jdx`, `.dx` | `FTIR/polystyrene_film.jdx` | e.g. `Wavenumber (1/cm)` (X), `Transmittance` (Y) |
 | TA Instruments TGA/DSC export | `.txt` (choose **TA Instruments TGA/DSC Loader**) | `Thermal/tga_calcium_oxalate.txt` | Signals named from the file, plus `Weight (%)` |

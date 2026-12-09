@@ -10,6 +10,7 @@ otherwise locates the numeric block itself.
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -42,6 +43,13 @@ def read_text_table(path: Path, read_plain: Callable[[Path], pd.DataFrame]) -> p
         )
     if b"\x00" in raw[:8192]:
         raise ValueError(f"'{path.name}' is a binary file, not a text table; PhysPlot cannot read this format.")
+    text = _decode(raw)
+    # Instrument formats with a known layout are read by their own reader, which names
+    # the columns from the file instead of "Column 1", "Column 2".
+    for reader in (read_emsa, read_phi_xps):
+        table = reader(text)
+        if table is not None:
+            return table
     plain, plain_error = None, None
     try:
         plain = read_plain(path)
@@ -49,12 +57,148 @@ def read_text_table(path: Path, read_plain: Callable[[Path], pd.DataFrame]) -> p
             return plain
     except Exception as exc:  # fall through to the tolerant reader
         plain_error = exc
-    table = find_numeric_table(_decode(raw))
+    table = find_numeric_table(text)
     if table is not None:
         return table
     if plain is not None:
         return plain
     raise ValueError(f"Could not find a numeric table in '{path.name}': {plain_error}") from plain_error
+
+
+_UNIT_CASE = {"ev": "eV", "kev": "keV", "mev": "meV", "nm": "nm", "um": "µm", "s": "s", "counts": "counts"}
+
+
+def _unit(text: str) -> str:
+    return _UNIT_CASE.get(text.strip().lower(), text.strip())
+
+
+def read_emsa(text: str) -> pd.DataFrame | None:
+    """Read an EMSA/MAS spectral data file (``.msa``, ``.emsa``), or return None.
+
+    The keyword header (``#XUNITS``, ``#YUNITS``, ``#XLABEL``, ``#XPERCHAN``, ``#OFFSET``,
+    ``#DATATYPE``) names the columns, for example ``Energy (eV)`` and ``Intensity``.
+    ``#DATATYPE: XY`` files hold x,y pairs; ``Y`` files hold only y values and the x axis is
+    ``OFFSET + channel × XPERCHAN``. The energy axis gets the X role and the intensity the Y role.
+    """
+    lines = text.splitlines()
+    first = next((line for line in lines if line.strip()), "")
+    if not (first.lstrip().upper().startswith("#FORMAT") and "EMSA" in first.upper()):
+        return None
+    keys, header, values, in_data = {}, [], [], False
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            key, _, value = stripped.lstrip("#").partition(":")
+            key = key.split("-")[0].strip().upper()
+            if key == "SPECTRUM":
+                in_data = True
+            elif key == "ENDOFDATA":
+                break
+            else:
+                keys.setdefault(key, value.strip())
+            header.append(stripped)
+            continue
+        if in_data:
+            values.extend(field for field in stripped.replace(",", " ").split() if field)
+    try:
+        numbers = [float(value) for value in values]
+    except ValueError:
+        return None
+    if not numbers:
+        return None
+
+    def name(label_key: str, unit_key: str, fallback: str) -> str:
+        units = keys.get(unit_key, "")
+        parsed = parse_label(units)
+        if parsed[1]:  # "#XUNITS: Energy (EV)"
+            return f"{parsed[0] or fallback} ({_unit(parsed[1])})"
+        label = keys.get(label_key, "") or fallback
+        label = label.replace("X-RAY", "").replace("X-Ray", "").strip() or fallback
+        if units and units.lower() not in {label.lower(), "intensity", "counts"} or units.lower() == "counts":
+            return f"{label} ({_unit(units)})"
+        return units if units and units.lower() == "intensity" else label
+
+    x_name = name("XLABEL", "XUNITS", "Energy")
+    y_name = name("YLABEL", "YUNITS", "Intensity")
+    if x_name == y_name:
+        y_name = f"{y_name} (y)"
+    if keys.get("DATATYPE", "XY").upper().startswith("XY"):
+        if len(numbers) % 2:
+            numbers = numbers[:-1]
+        x, y = numbers[0::2], numbers[1::2]
+    else:
+        step = float(keys.get("XPERCHAN", "1") or 1)
+        offset = float(keys.get("OFFSET", "0") or 0)
+        y = numbers
+        x = [offset + index * step for index in range(len(y))]
+    frame = pd.DataFrame({x_name: x, y_name: y})
+    frame.attrs["header_lines"] = header[:MAX_HEADER_LINES]
+    frame.attrs["suggested_roles"] = {x_name: "X", y_name: "Y"}
+    return frame
+
+
+def read_phi_xps(text: str) -> pd.DataFrame | None:
+    """Read a PHI MultiPak XPS export (spectra stored as rows), or return None.
+
+    Each region is a block: a count line, a description (``no area description``), the
+    region name (``C1s``), a ``1,1`` line, then one row of binding energies and one row of
+    counts. Every region becomes two columns, ``C1s Binding Energy (eV)`` and
+    ``C1s Intensity (counts)``; the first region gets the X and Y roles. Regions of
+    different lengths are padded with blanks.
+    """
+    lines = [line.strip() for line in text.splitlines()]
+    regions = []
+    index = 0
+    while index < len(lines):
+        row = [field for field in lines[index].split(",") if field.strip()]
+        following = [field for field in lines[index + 1].split(",") if field.strip()] if index + 1 < len(lines) else []
+        phi_marker = index > 0 and re.fullmatch(r"\d+\s*,\s*\d+", lines[index - 1] or "") is not None
+        if (
+            phi_marker  # PHI writes "1,1" just above each region's two data rows
+            and len(row) >= 10
+            and len(row) == len(following)
+            and _numeric_count(row) == len(row)
+            and _numeric_count(following) == len(following)
+        ):
+            # The region name is the last non-numeric line above the two data rows.
+            name = next(
+                (lines[back] for back in range(index - 1, max(-1, index - 5), -1)
+                 if lines[back] and _numeric_count(lines[back].split(",")) == 0 and lines[back].lower() != "no area description"),
+                f"Region {len(regions) + 1}",
+            )
+            regions.append((name, [float(v) for v in row], [float(v) for v in following]))
+            index += 2
+            continue
+        index += 1
+    if not regions:
+        return None
+    # Only a PHI-style file: the region rows must make up the data (not a wide normal table).
+    if sum(1 for line in lines if line) > 6 * len(regions) + 2:
+        return None
+    columns, roles, seen = {}, {}, set()
+    for number, (name, energies, counts) in enumerate(regions):
+        base = name if name not in seen else f"{name} {number + 1}"
+        seen.add(name)
+        x_name, y_name = f"{base} Binding Energy (eV)", f"{base} Intensity (counts)"
+        columns[x_name] = pd.Series(energies)
+        columns[y_name] = pd.Series(counts)
+        if number == 0:
+            roles = {x_name: "X", y_name: "Y"}
+    frame = pd.DataFrame(columns)
+    frame.attrs["header_lines"] = [f"PHI XPS regions: {', '.join(name for name, _, _ in regions)}"]
+    frame.attrs["suggested_roles"] = roles
+    return frame
+
+
+def parse_label(text: str) -> tuple[str, str]:
+    """``"Energy (EV)"`` -> ``("Energy", "EV")``; text without brackets -> ``(text, "")``."""
+    text = str(text).strip()
+    if text.endswith(")") and "(" in text:
+        title, _, unit = text[:-1].rpartition("(")
+        return title.strip(), unit.strip()
+    return text, ""
 
 
 def find_numeric_table(text: str) -> pd.DataFrame | None:
