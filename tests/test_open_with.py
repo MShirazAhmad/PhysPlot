@@ -16,7 +16,7 @@ APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 def _window(monkeypatch):
     window = MainWindow()
-    monkeypatch.setattr(window, "_open_figure_editor", lambda figure, canvas=None: None)
+    monkeypatch.setattr(window, "_open_figure_editor", lambda figure, canvas=None, title=None: None)
     errors = []
     monkeypatch.setattr(window, "_error", lambda title, exc: errors.append((title, exc)))
     return window, errors
@@ -56,20 +56,21 @@ def test_data_file_extensions_include_plugins():
     assert ".ras" in extensions and ".jdx" in extensions
 
 
-def test_plots_open_in_plot_window_with_advanced_styling_button(tmp_path, monkeypatch):
+def test_plots_open_as_tabs_of_the_figure_editor(tmp_path, monkeypatch):
     data = tmp_path / "scan.csv"
     data.write_text("x,y\n1,2\n2,4\n3,6\n")
     window, errors = _window(monkeypatch)
-    sent = []
-    monkeypatch.setattr(window, "_open_figure_editor", lambda figure, canvas=None: sent.append(figure))
-
+    monkeypatch.undo()  # the real Figure Editor
     window.open_and_plot(data)
-
+    window.open_and_plot(data)
     assert not errors
-    dialog = window._module_plot_dialogs[-1]
-    button = next(b for b in dialog.findChildren(QtWidgets.QPushButton) if "Advanced Styling" in b.text())
-    button.click()
-    assert len(sent) == 1
+    editor = window._plot_editor
+    assert editor.tab_widget.count() == 2  # one window, a tab per plot
+    assert editor.fm.figure is window.state.pp.last_figure  # the newest tab is selected
+    assert window.plot_canvas() is editor.fm.canvas
+    assert window.plot_canvas().inline_text_editor is not None
+    editor.close()
+    APP.processEvents()
 
 
 def test_figure_editor_is_the_bundled_copy_and_loads_physplot_plugins_in_place(monkeypatch):
@@ -97,41 +98,34 @@ def test_figure_editor_is_the_bundled_copy_and_loads_physplot_plugins_in_place(m
     editor.close()
 
 
-def test_figure_editor_edits_the_plot_window_figure_live_and_gives_it_back(tmp_path, monkeypatch):
-    data = tmp_path / "scan.csv"
-    data.write_text("x,y\n1,2\n2,4\n3,6\n")
-    window, errors = _window(monkeypatch)
-    monkeypatch.undo()
-    window.open_and_plot(data)
-    assert not errors
-    dialog = window._module_plot_dialogs[-1]
+def test_figure_editor_edits_a_shared_figure_live_and_gives_it_back(monkeypatch):
+    import matplotlib.pyplot as plt
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
-    plot_canvas = dialog.findChildren(FigureCanvasQTAgg)[0]
-    figure = plot_canvas.figure
-    button = next(b for b in dialog.findChildren(QtWidgets.QPushButton) if "Advanced Styling" in b.text())
-
-    button.click()
-    editor = window._figure_editors[id(figure)]
+    window, _ = _window(monkeypatch)
+    monkeypatch.undo()
+    figure, ax = plt.subplots()
+    ax.plot([1, 2, 3])
+    other_canvas = FigureCanvasQTAgg(figure)  # e.g. an embedded preview showing the figure
+    editor = window._open_figure_editor(figure, other_canvas)
     assert editor.fm.figure is figure  # same object, not a copy
-    assert editor.tab_widget.tabBarAutoHide()  # no "New Figure" tab for a single figure
-    button.click()
-    assert len(window._figure_editors) == 1  # second click raises the same editor
+    assert window._open_figure_editor(figure) is editor  # opening again selects its tab
+    assert editor.tab_widget.count() == 1
 
     redraws = []
-    original_draw = plot_canvas.draw
-    monkeypatch.setattr(plot_canvas, "draw", lambda: (redraws.append(1), original_draw()))
-    figure.axes[0].set_title("Edited in the Figure Editor")
+    original_draw = other_canvas.draw
+    monkeypatch.setattr(other_canvas, "draw", lambda: (redraws.append(1), original_draw()))
+    ax.set_title("Edited in the Figure Editor")
     editor.fm.canvas.draw()
-    assert len(redraws) == 1  # the plot window followed the edit, once (no redraw loop)
-    assert figure.axes[0].get_title() == "Edited in the Figure Editor"
+    assert len(redraws) == 1  # the other canvas followed the edit, once (no redraw loop)
 
     editor.close()
     APP.processEvents()
     QtWidgets.QApplication.sendPostedEvents(None, 0)
     APP.processEvents()
-    assert figure.canvas is plot_canvas
+    assert figure.canvas is other_canvas
     assert id(figure) not in window._figure_editors
+    plt.close(figure)
 
 
 def test_right_click_on_the_figure_opens_the_part_under_the_mouse(monkeypatch):
@@ -261,30 +255,12 @@ def test_editor_has_physplot_identity_readable_names_and_export_options(tmp_path
     plt.close(figure)
 
 
-def test_advanced_figure_editor_tick_box_opens_plots_straight_in_the_editor(tmp_path, monkeypatch):
-    from physplot.qt_compat import QtCore
-
-    data = tmp_path / "scan.csv"
-    data.write_text("x,y\n1,2\n2,4\n3,6\n")
-    window, errors = _window(monkeypatch)
-    monkeypatch.undo()
-    saved = {}
-    monkeypatch.setattr(QtCore.QSettings, "setValue", lambda self, key, value: saved.__setitem__(key, value))
-    checkbox = window.mode_manager.panels["Simple"].advanced_editor
-    assert not checkbox.isChecked() and not window.open_in_figure_editor
-
-    checkbox.setChecked(True)
-    assert window.open_in_figure_editor and saved["plot/open_in_figure_editor"] is True
-    window.open_and_plot(data)
-    assert not errors
-    assert len(window._figure_editors) == 1  # opened straight in the editor
-    assert not getattr(window, "_module_plot_dialogs", [])  # no simple plot window
-
-    checkbox.setChecked(False)
-    window.open_and_plot(data)
-    assert len(window._module_plot_dialogs) == 1  # simple plot window again
-    for editor in list(window._figure_editors.values()):
-        editor.close()
+def test_old_plot_window_options_are_gone(monkeypatch):
+    window, _ = _window(monkeypatch)
+    panel = window.mode_manager.panels["Simple"]
+    assert not hasattr(panel, "advanced_editor")
+    assert not hasattr(window, "open_in_figure_editor")
+    assert not hasattr(window, "set_open_in_figure_editor")
 
 
 def test_property_inspector_shows_current_numbers(monkeypatch):

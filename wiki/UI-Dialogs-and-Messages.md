@@ -45,7 +45,7 @@ Config Folder** opens it.
 | *About PhysPlot* | **Help → About PhysPlot** | [Main Window](UI-Main-Window#help) |
 | *Save as Template*, *PhysPlot Template* | Figure Editor → **PhysPlot → Save as Template** | [Figure Editor](UI-Figure-Editor#save-as-template) |
 | *Add Fit Function* | Figure Editor → **Fitting → Add Fit Function** | [Figure Editor](UI-Figure-Editor#add-fit-function) |
-| *PhysPlot - <plotter>: <plot type>* | **Generate Plot** with a plotter other than Basic | [Plot windows](UI-Figure-Editor#plot-windows) |
+| *PhysPlot Plots - …* (one tab per plot) | **Generate Plot** | [Figure Editor](UI-Figure-Editor) |
 
 ## Error dialogs
 

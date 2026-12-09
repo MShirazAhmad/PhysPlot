@@ -1,5 +1,7 @@
 import os
 import pickle
+
+import matplotlib
 import json
 
 from PyQt6.QtWidgets import (
@@ -101,6 +103,16 @@ class FigureManager(QWidget):
         self.new_figure()
         with open(file_name, "rb") as f:
             data = pickle.load(f)
+        # PhysPlot: files saved here record the Matplotlib version; a figure pickled by
+        # another version may not load or draw correctly, so say which one made it.
+        if isinstance(data, dict) and "figure" in data:
+            saved_with = data.get("matplotlib")
+            data = data["figure"]
+            if saved_with and saved_with != matplotlib.__version__:
+                self.editError.emit(
+                    f"Saved with Matplotlib {saved_with}; PhysPlot uses {matplotlib.__version__}. "
+                    "Check the figure, or redraw it in PhysPlot."
+                )
         self.figure.__dict__.update(data.__dict__)
         self.canvas.draw()
         self.unsaved_changes = False
@@ -121,7 +133,7 @@ class FigureManager(QWidget):
             file_name (str): The name of the file to save the figure to.
         """
         with open(file_name, "wb") as f:
-            pickle.dump(self.figure, f)
+            pickle.dump({"matplotlib": matplotlib.__version__, "figure": self.figure}, f)
         self.unsaved_changes = False
         self.updateLabel.emit(file_name.split("/")[-1])
         if self.preferences.get("debug"):
@@ -189,6 +201,11 @@ class FigureManager(QWidget):
         """
         if event.button not in (1, 3):
             return
+        if getattr(event, "dblclick", False):
+            return  # PhysPlot: a double-click edits text in place (InlineTextEditor)
+        toolbar = getattr(self.canvas, "toolbar", None)
+        if toolbar is not None and getattr(toolbar, "mode", ""):
+            return  # PhysPlot: pan or zoom is on; the click belongs to it
         artists = self.artists_at(event)
         if not artists:
             return

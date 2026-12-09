@@ -136,7 +136,8 @@ menu name you want. For example:
    "Guides". With an Axes selected, it asks me for a y value and draws a thin grey
    dashed horizontal line there.
 
-Save the reply in ``Documents/PhysPlot/config/figureforge_plugins/``, generate a plot
-and click **Advanced Styling…** to open a fresh Figure Editor. If the command is missing,
+Save the reply in ``Documents/PhysPlot/config/figureforge_plugins/``, then choose
+**Figure Editor > Reload Plugins** in the plot window (or close it and generate a plot,
+which opens a fresh Figure Editor). If the command is missing,
 the editor's status bar names the plugin and its error; paste that error into the chat
 for a corrected file.

@@ -43,14 +43,14 @@ def new_window(app):
     from physplot_gui.app.main_window import MainWindow
 
     window = MainWindow()
-    window.open_in_figure_editor = False
     window.last_error = None
     return window
 
 
 def close(window, app):
-    for dialog in getattr(window, "_module_plot_dialogs", []):
-        dialog.close()
+    editor = getattr(window, "_plot_editor", None)
+    if editor is not None:
+        editor.close()
     window.close()
     plt.close("all")
     app.processEvents()

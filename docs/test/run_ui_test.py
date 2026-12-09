@@ -93,7 +93,6 @@ def slug(relative: str) -> str:
 
 def new_window() -> MainWindow:
     window = MainWindow()
-    window.open_in_figure_editor = False
     window.last_error = None
     window.resize(W, H)
     window.show()
@@ -102,9 +101,8 @@ def new_window() -> MainWindow:
 
 
 def close(window) -> None:
-    for dialog in getattr(window, "_module_plot_dialogs", []):
-        dialog.close()
-    for editor in getattr(window, "_figure_editors", {}).values():
+    editor = getattr(window, "_plot_editor", None)
+    if editor is not None:
         editor.close()
     window.close()
     plt.close("all")
@@ -194,10 +192,10 @@ def test_file(index: int, path: Path) -> None:
             record["result"] = "FAIL (plot)"
             record["message"] = str(window.last_error[1])
             return
-        dialog = window._module_plot_dialogs[-1]
-        dialog.resize(900, 640)
-        dialog.show()
-        record["plot_png"] = shot(dialog, f"{stem}_2_plot.png")
+        editor = window._plot_editor  # the plot window: the Figure Editor, a tab per plot
+        editor.resize(1300, 800)
+        editor.show()
+        record["plot_png"] = shot(editor, f"{stem}_2_plot.png")
         record["result"] = "PASS"
     except Exception as exc:  # recorded, the run goes on
         record["result"] = "FAIL (exception)"
@@ -215,8 +213,9 @@ def test_bulk(index: int, folder: str, first: str, output_root: Path) -> None:
         loader, _name = loader_for(window, first)
         assert window.load_file(DATA / first, loader), window.last_error
         window.mode_manager.panels["Simple"].gallery.click("basic", "line")
-        for dialog in window._module_plot_dialogs:
-            dialog.close()
+        if window._plot_editor is not None:
+            window._plot_editor.close()
+            pump()
         window.mode_manager.set_mode("Advanced")
         advanced = window.mode_manager.panels["Advanced"]
         advanced.tabs.setCurrentIndex(1)

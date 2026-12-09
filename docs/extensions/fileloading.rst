@@ -197,6 +197,8 @@ extension.
    :alt: Silicon powder diffractogram
    :width: 560px
 
+*The picture shows the earlier layout, a separate plot window with the Matplotlib toolbar.*
+
 The Si (111) peak at 28.4° reaches about 61,500 counts because the attenuator is
 corrected for; the raw counts in the file stop near 5,500.
 
@@ -326,6 +328,8 @@ Loader**. Then click **Import Data** and choose the ``.txt`` export:
    :alt: Calcium oxalate TGA curve
    :width: 560px
 
+*The picture shows the earlier layout, a separate plot window with the Matplotlib toolbar.*
+
 The three mass-loss steps appear: water near 185 °C, CO near 500 °C and CO₂ near
 745 °C.
 
@@ -435,6 +439,8 @@ Keep **Auto Loader**, click **Import Data** and choose the ``.jdx`` file:
 .. image:: ../_static/loaders/loader_jdx_plot.png
    :alt: Polystyrene FTIR spectrum
    :width: 560px
+
+*The picture shows the earlier layout, a separate plot window with the Matplotlib toolbar.*
 
 The polystyrene bands appear at 3026, 2921, 1601, 1493, 1452, 757 and 698 cm⁻¹.
 

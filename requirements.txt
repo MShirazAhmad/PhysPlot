@@ -19,6 +19,5 @@ numpy>=2.5
 openpyxl>=3.1.5
 pandas>=3.0
 PyQt6>=6.11
-requests>=2.34
 scipy>=1.18
 xlrd>=2.0.2

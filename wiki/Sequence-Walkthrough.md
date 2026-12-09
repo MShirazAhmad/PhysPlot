@@ -77,14 +77,15 @@ the **line** picture. The plot is drawn at once:
 
 ![Plot window](images/sequence/seq_04_plot_window.png)
 
-At 400 °C only anatase is present, with its (101) peak at 25.3°. The plot opens in
-its own window with the Matplotlib toolbar (zoom, pan, save).
+*The picture shows the earlier layout, a separate plot window with the Matplotlib toolbar.*
+
+At 400 °C only anatase is present, with its (101) peak at 25.3°. The plot opens as a
+new tab of the Figure Editor, PhysPlot's plot window.
 
 A *Generate Plot* step is recorded, holding the plotter, plot type and any LSQ fit
 settings. Every bulk output will get this same plot.
 
-> **Advanced Styling…** in the plot window (or the **Advanced Figure Editor** tick box)
-> opens the plot in the Figure Editor. Neither Figure Editor edits nor the
+> Neither Figure Editor edits (other than titles and axis labels typed in place) nor the
 > **Plot → Figure Template** choice are recorded, so they don't appear
 > in replays or bulk outputs. See [Figure Editor](UI-Figure-Editor).
 
@@ -321,6 +322,6 @@ See [Bulk Runs and Headless Use](Bulk-Runs-and-Headless) for all options.
 **What is not:**
 
 - the figure template choice, Figure Editor edits and legend entries edited in a plot
-  window (edited titles and axis labels *are* recorded, in the plot step)
+  tab (edited titles and axis labels *are* recorded, in the plot step)
 - **Import Folder**, which only selects a folder
-- zooming or saving from a plot window
+- saving or exporting from the Figure Editor

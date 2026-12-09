@@ -94,10 +94,8 @@ Set the `Intensity_bg` role to **Y** (and `Intensity` to **Ignore**), then use
    Overlay, Subplot Grid, …, and your own modules from `config/plotter_modules/`).
 2. **Click the picture.** On **Lines & bars**, click **line** (`plot(x, y) – line`) for a
    diffractogram. The click sets the table's roles to what the plot type uses and draws
-   the plot at once, in a plot window. Its **Advanced Styling…** button opens the same
-   figure in the Figure Editor (or tick **Advanced Figure Editor** to open plots there
-   directly). Double-click a title, axis label or legend entry in the plot window to
-   edit it in place.
+   the plot at once, as a new tab of the Figure Editor, PhysPlot's plot window.
+   Double-click a title, axis label or legend entry there to edit it in place.
 3. **LSQ fit.** Tick to overlay a least-squares fit. Enter **Fit Function** (for example
    `a*x + b`), **Params / Initial** guesses and **Fit Line** (label, line style, width,
    legend); **Plot → Fit Line Style** fills the Fit Line fields from a preset.
@@ -107,7 +105,7 @@ Set the `Intensity_bg` role to **Y** (and `Intensity` to **Ignore**), then use
 A saved style (fonts, sizes, colours) is chosen in **Plot → Figure Template**;
 **Reload Templates** there re-reads `config/templates/`.
 
-The **Figure Editor** opens inside PhysPlot and edits the plot window's figure directly:
+The **Figure Editor** is PhysPlot's plot window, one tab per plot, and edits the figure directly:
 
 ![Figure Editor window](images/walkthrough/walk_10_figure_editor.png)
 
@@ -117,7 +115,8 @@ The **Figure Editor** opens inside PhysPlot and edits the plot window's figure d
 - The **Figure Editor** menu has PhysPlot actions. **Save as Template** stores the
   current styling as a template you can pick in **Plot → Figure Template** next time.
 
-> Edits made in the Figure Editor are not recorded in the protocol, and neither is the
+> Edits made in the Figure Editor are not recorded in the protocol, except titles and axis
+> labels typed in place (double-click), and neither is the
 > figure template choice. A template restyles plots you generate in the GUI. Replays and bulk
 > runs draw each plot with the plotter's own look plus any recorded LSQ fit.
 

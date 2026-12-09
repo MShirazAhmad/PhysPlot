@@ -5,27 +5,27 @@
 [UI Reference](index.md) › Figure Editor and Plot Windows
 
 **Generate Plot** (and **Plot → Generate Plot**, Ctrl+G, and opening a file with
-*Open With → PhysPlot*) opens every plot in a **plot window** with the standard
-Matplotlib toolbar. Click **Advanced Styling…** at the right of its toolbar to open the
-same figure in the **Figure Editor**, where you can restyle every part of it. To skip the
-plot window, tick **Advanced Figure Editor** under **Generate Plot** in the
-[Plotter Module](plotter_module.md): plots then open straight in the Figure Editor.
-PhysPlot remembers the choice.
+*Open With → PhysPlot*) opens every plot in the **Figure Editor**, PhysPlot's plot
+window, where you can restyle every part of it. All plots share one window, titled
+**PhysPlot Plots - …**, with one tab per plot.
 
-Nothing you change in either window is recorded in the protocol, and neither changes
-the table.
+Titles and axis labels you edit in place (double-click) are recorded in the plot's
+**Generate Plot** protocol step; nothing else you change in the window is recorded,
+and nothing changes the table.
 
 ## Figure Editor
 
 The Figure Editor is built into PhysPlot (it started from the MIT-licensed
-FigureForge project). It edits
-the plot window's figure itself, not a copy:
+FigureForge project) and uses the same Python and libraries as PhysPlot. It edits
+PhysPlot's figure itself, not a copy:
 
-- Every change you make in the editor shows in the plot window straight away.
-- Closing the editor keeps your changes in the plot window, so you can then save it
-  with the plot window's save button. The editor does not ask to save.
-- Clicking **Advanced Styling…** again brings the open editor to the front. Each
-  plot window has its own editor, so several can be open at once.
+- Each new plot opens in a new tab, titled *<plotter>: <plot type>*, for example
+  *overlay: overlay_by_group*. A plot that is already shown just has its tab selected.
+- The Figure Explorer and Property Inspector beside the figure always show the
+  selected tab.
+- Closing a tab does not ask to save; closing the last tab closes the window.
+- **Export Plot** in the main window saves the last plot with your editor changes,
+  because it is the same figure.
 
 ![Figure Editor window](../../wiki/images/walkthrough/walk_10_figure_editor.png)
 
@@ -36,7 +36,7 @@ the plot window's figure itself, not a copy:
 | **Toolbar** | **Export Figure** (PNG, PDF, SVG, EPS, TIFF or JPEG; DPI, size, transparent background; formatting *As shown* or any PhysPlot template, applied to the exported copy only; live preview), **Export Style** (saves only the formatting as a PhysPlot template, which then appears under **Plot → Figure Template**) and **Copy Figure**. |
 | **Property Inspector** (below the explorer) | The selected part's properties: text, font family and size, colours, line style and width, marker and size, limits, scale, visibility. Edits apply immediately. A value Matplotlib refuses (for example an aspect ratio of 0, or half-typed mathtext) is not applied: the figure keeps its old value and the status bar says why, for example *aspect not changed: …*. Parts with no editable properties (such as tick containers) can be selected without harm; the status bar says to select one of their parts. |
 
-A blue guide strip above the figure explains clicking: before you click it shows a tip,
+A blue guide strip above the tabs explains clicking: before you click it shows a tip,
 and after each click it names the selected part and, where parts overlap, where you are
 in the cycle.
 
@@ -59,8 +59,9 @@ names what is selected, for example *Line2D - fit (1 of 3, click again for the n
 | **Help** | **PhysPlot Documentation** and **Report an Issue** (PhysPlot's GitHub issues). |
 
 To keep an edited figure, use **File → Export** (image) or **File → Save** (editable)
-here. The main window's **Export Plot** saves PhysPlot's own copy, without your
-editor changes.
+here, or **Export Plot** in the main window, which saves the last plot including your
+editor changes. A saved `.pkl` file records the Matplotlib version; opening one made
+with another version shows a warning in the status bar.
 
 ### Save as Template
 
@@ -123,28 +124,32 @@ The fitted curve is added to the figure in the editor only. It is not recorded i
 protocol, and **Export Data** does not write it to `fit.json`. For a fit that replays
 and is exported, use the **LSQ fit** fields in the [Plotter Module](plotter_module.md).
 
-## Plot windows
+## Zoom, pan and save (navigation toolbar)
 
-Every plotter except the Basic Plotter opens its figure in a window titled
-**PhysPlot - <plotter>: <plot type>** (820 × 620 pixels, resizable), for example
-*PhysPlot - overlay: overlay_by_group*.
+Each plot tab has Matplotlib's navigation toolbar above the figure, as the old plot
+window had:
 
-The toolbar above the figure is Matplotlib's standard toolbar:
-
-| Button | Use |
+| Button | What it does |
 | --- | --- |
-| **Home** / **Back** / **Forward** | Reset the view, or step through earlier zoom and pan views. |
-| **Pan** | Drag to move; right-drag to zoom along an axis. |
+| **Home** | Back to the first view. |
+| **Back** / **Forward** | Step through earlier views. |
+| **Pan** | Drag to move the view; right-drag to zoom on an axis. |
 | **Zoom** | Drag a rectangle to zoom in. |
-| **Subplots** | Adjust margins and spacing. |
-| **Customize** | Edit axis limits, labels, scales and line styles (when available). |
-| **Save** | Save the figure as it looks now, including zoom and changes made with the toolbar. |
+| **Subplots** | Adjust the margins and spacing. |
+| **Customize** | Matplotlib's own axes and curve options. |
+| **Save** | Save the figure as it is shown (PNG, PDF, SVG, …). |
 
-**Double-click a title, an axis label or a legend entry** to edit it in place (a line
-above the figure says so). **Enter**, or clicking elsewhere, keeps the new text; **Esc**
-cancels. Double-clicking the empty space above the axes, below them or to their left
+While **Pan** or **Zoom** is on, clicks drive it and do not select parts or start text
+editing; click the button again to switch it off.
+
+## Editing text in place
+
+**Double-click a title, an axis label or a legend entry** to type new text in place (the
+guide strip above the tabs says so). **Enter**, or clicking elsewhere, keeps the new
+text; **Esc** cancels. Mathtext Matplotlib cannot draw is refused, and the status bar
+says why. Double-clicking the empty space above the axes, below them or to their left
 adds a missing title, x label or y label. Units in column names already show the
 mathematical way on the axes (`Current (\mu A)` → *Current (μA)*).
 
-Each plot drawn opens a new window. The windows are independent of each other, and
-closing them loses nothing.
+Edited titles and axis labels are recorded in the plot's **Generate Plot** protocol
+step, so replays draw the same text. Edited legend entries change on screen only.

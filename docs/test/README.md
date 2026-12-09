@@ -3,7 +3,8 @@
 Every file in `test_data/` (36 files) was opened in the PhysPlot window and plotted by
 one click in the new plot gallery, and the three folder series were bulk-run from
 **Advanced > Run Sequence**: **39 of 39 steps passed**. Each step has two pictures in
-`screenshots/`: the main window after import (table with its units row) and the plot.
+`screenshots/`: the main window after import (table with its units row) and the plot,
+which opens as a tab of the Figure Editor (PhysPlot's plot window).
 
 - `RESULTS.md`: one row per file (loader, rows, columns, roles, plot clicked, result,
   links to both pictures), then every picture inline.

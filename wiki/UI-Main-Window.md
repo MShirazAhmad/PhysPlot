@@ -58,7 +58,7 @@ of the window on Windows and Linux.
 
 | Item | Shortcut | What it does |
 | --- | --- | --- |
-| **Generate Plot** | Ctrl+G | Plots the **X** and **Y** columns with the Basic Plotter as a scatter plot, applies the template chosen in **Figure Template**, and opens the result in a plot window (or straight in the [Figure Editor](UI-Figure-Editor) when **Advanced Figure Editor** is ticked). It records a *Generate Plot* step. For another plotter or plot type, use the [Plotter Module](UI-Plotter-Module) panel. |
+| **Generate Plot** | Ctrl+G | Plots the **X** and **Y** columns with the Basic Plotter as a scatter plot, applies the template chosen in **Figure Template**, and opens the result in a new tab of the [Figure Editor](UI-Figure-Editor), PhysPlot's plot window. It records a *Generate Plot* step. For another plotter or plot type, use the [Plotter Module](UI-Plotter-Module) panel. |
 | **Update Integrated Preview** | — | Refreshes the plot gallery for the current data and adds a note row to the protocol table. It does not create a replayable step. |
 | **Figure Template ▸** | — | **None** (default), then every template in `config/templates/`, then **Reload Templates** (re-scans the folder). The checked template restyles every plot drawn afterwards, in the GUI only; it is not recorded in the protocol. See [Plotter Module](UI-Plotter-Module#figure-templates-and-fit-line-presets). |
 | **Fit Line Style ▸** | — | The fit-line presets in `config/figureforge_fit_styles/`, then **Reload Fit Line Styles**. Choosing one fills the **Fit Line** fields of the Plotter Module panel. |

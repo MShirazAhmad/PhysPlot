@@ -31,10 +31,9 @@ Generate plot flow
    no column has the Group role yet).
 4. **Generate Plot** draws the selected plot again, for example after changing
    the fit.
-5. The plot opens in a PhysPlot plot window with zoom, pan and save. Double-click
-   a title, axis label or legend entry to edit it in place (**Enter** keeps,
-   **Esc** cancels). Click **Advanced Styling…** in its toolbar to open the same
-   figure in the Figure Editor.
+5. The plot opens as a new tab of the Figure Editor, PhysPlot's plot window.
+   Click a part to edit it in the Property Inspector; double-click a title, axis
+   label or legend entry to edit it in place (**Enter** keeps, **Esc** cancels).
 
 Units written in brackets at the end of a column name (``Current (\mu A)``) show
 the mathematical way on axis labels and titles (*Current (μA)*), as in the
@@ -91,7 +90,7 @@ that recorded step instead of using a separate bulk plotting choice.
 Figure Editor
 -------------
 
-Click **Advanced Styling…** in any plot window to open the Figure Editor with the generated Matplotlib figure and lets you inspect and edit the figure tree. It draws:
+Every plot opens in the Figure Editor, which shows the generated Matplotlib figure and lets you inspect and edit the figure tree. It draws:
 
 - Main data series
 - Optional error bars (if **X Error** or **Y Error** columns are assigned)

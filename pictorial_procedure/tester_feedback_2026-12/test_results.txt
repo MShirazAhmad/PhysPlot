@@ -150,4 +150,4 @@ PASSED tests/test_figure_editor_robustness.py::test_half_typed_mathtext_does_not
 PASSED tests/test_figure_editor_robustness.py::test_editing_after_delete_does_not_raise
 148 passed (the three files above)
 Full suite:
-496 passed in 364.41s (0:06:04)
+523 passed (full suite, after the Figure Editor became the plot window)

@@ -41,9 +41,9 @@ dependencies = [
     "numpy>=2.5",
     "openpyxl>=3.1.5",
     "pandas>=3.0",
+    # Also the Figure Editor's toolkit: physplot_gui/figure_editor (PhysPlot's copy of
+    # FigureForge 0.3.3) uses only PyQt6, Matplotlib, NumPy and appdirs from this list.
     "PyQt6>=6.11",
-    # Figure Editor (physplot_gui/figure_editor, PhysPlot's PyQt6 copy of FigureForge 0.3.3).
-    "requests>=2.34",
     "scipy>=1.18",
     "xlrd>=2.0.2",
 ]

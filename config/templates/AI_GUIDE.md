@@ -18,7 +18,7 @@ Some common journal requests cannot be done with a template. Say so before you w
 
 Make sure you have the items below. Ask for the missing ones in one short list.
 
-1. A template saved from the Figure Editor, attached. If the user has none, suggest: generate a plot, click **Advanced Styling…** in the plot window, select **Figure** in the Figure Explorer of the Figure Editor, choose **Figure Editor → PhysPlot → Save as Template**, and attach the saved file. Without one, write a complete file with the layout below.
+1. A template saved from the Figure Editor, attached. If the user has none, suggest: generate a plot (it opens in the Figure Editor), select **Figure** in the Figure Explorer, choose **Figure Editor → PhysPlot → Save as Template**, and attach the saved file. Without one, write a complete file with the layout below.
 2. The plotter and plot type the template is for (for example Basic Plotter, `scatter`), whether **LSQ fit** is ticked, and how many data series or subplots the plots have.
 3. The target: the journal's figure guidelines (width, font, font sizes, minimum line width), or a picture of a figure to copy.
 4. Colours for points, lines and the fit line, or "keep the plotter's colours".
@@ -151,7 +151,7 @@ If you change the file after the user reports an error, send the complete correc
 1. Save the file in `Documents/PhysPlot/config/templates/` (**File → Open Config Folder** opens `Documents/PhysPlot/config/`). The name must end in `.json`, not `.json.txt`.
 2. Choose **Plot → Figure Template → Reload Templates** (or choose **File → Reload Config Modules**), then choose the template by its `name`.
 3. Load data, set the X and Y columns, choose the plotter and plot type the template was made for, tick **LSQ fit** if it is used, and click **Generate Plot**.
-4. Check size, fonts, colours, line styles and the legend. **Export Plot** saves PhysPlot's copy of the figure at 300 dpi with the template's size.
+4. Check size, fonts, colours, line styles and the legend. **Export Plot** saves the last plot at 300 dpi with the template's size.
 
 Optional check in Python, in the environment where PhysPlot is installed (for example a Jupyter notebook). It lists the templates PhysPlot finds, applies this one to a small test figure and saves `template_check.png`, and shows the full error message if something fails. Replace the file name with the real one:
 

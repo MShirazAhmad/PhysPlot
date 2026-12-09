@@ -1,7 +1,6 @@
 import re
 import sys
 import os
-import subprocess
 import importlib
 import importlib.util
 import inspect
@@ -47,8 +46,27 @@ from physplot_gui.figure_editor.preferences import Preferences, PreferencesDialo
 CLICK_GUIDE = (
     "<b>Tip:</b> click any part of the figure (title, axis label, data, legend…) to edit "
     "it in the Property Inspector. Where parts overlap, click the same spot again to "
-    "cycle through them: top part first, then the ones underneath, then back to the top."
+    "cycle through them: top part first, then the ones underneath, then back to the top. "
+    "<b>Double-click</b> a title, axis label or legend entry to type new text."
 )
+
+
+def missing_requirements(path) -> list[str]:
+    """PhysPlot: requirement names in ``path`` that are not installed (no installing)."""
+    from importlib import metadata
+
+    missing = []
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            requirement = line.split("#", 1)[0].strip()
+            if not requirement or requirement.startswith("-"):
+                continue
+            name = re.split(r"[<>=!~;\[\s]", requirement, maxsplit=1)[0]
+            try:
+                metadata.version(name)
+            except metadata.PackageNotFoundError:
+                missing.append(name)
+    return missing
 
 
 class MainWindow(QMainWindow):
@@ -221,13 +239,13 @@ class MainWindow(QMainWindow):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setContentsMargins(0, 0, 0, 0)
 
-        self.fm = FigureManager(self.preferences, figure)
-        self.fm.selectionMessage.connect(lambda text: self.statusBar().showMessage(text))
-        self.fm.editError.connect(lambda text: self.statusBar().showMessage(text, 8000))
+        self.fm = self._new_manager(figure)
         self.figure_managers = [self.fm]
         self.tab_widget = QTabWidget(tabsClosable=True)
+        self.tab_widget.setDocumentMode(True)
         self.tab_widget.currentChanged.connect(self.change_tab)
         self.tab_widget.tabCloseRequested.connect(self.close_tab)
+        # PhysPlot: the click guide sits above the tabs and serves every plot tab.
         figure_widget = QWidget()
         figure_layout = QVBoxLayout(figure_widget)
         figure_layout.setContentsMargins(5, 0, 0, 0)
@@ -243,8 +261,8 @@ class MainWindow(QMainWindow):
         )
         self.fm.selectionMessage.connect(self.show_click_guide)
         figure_layout.addWidget(self.click_guide, 0)
-        figure_layout.addWidget(self.fm.canvas, 1)  # the figure takes all spare height
-        self.tab_widget.addTab(figure_widget, "New Figure")
+        figure_layout.addWidget(self.tab_widget, 1)  # the figure takes all spare height
+        self.tab_widget.addTab(self._tab_page(self.fm), "New Figure")
 
         self.fe = self.fm.fe
         self.pi = self.fm.pi
@@ -255,7 +273,7 @@ class MainWindow(QMainWindow):
 
         self.left_splitter.addWidget(self.pi)
         splitter.addWidget(self.left_splitter)
-        splitter.addWidget(self.tab_widget)
+        splitter.addWidget(figure_widget)
         # PhysPlot: a side panel wide enough for property names and values, with more
         # room for the Property Inspector than for the tree.
         self.left_splitter.setMinimumWidth(320)
@@ -269,13 +287,57 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(splitter)
         self.setCentralWidget(main_widget)
 
+    def _new_manager(self, figure) -> FigureManager:
+        """A FigureManager for ``figure`` wired to the status bar and the click guide."""
+        manager = FigureManager(self.preferences, figure)
+        manager.selectionMessage.connect(lambda text: self.statusBar().showMessage(text))
+        manager.editError.connect(lambda text: self.statusBar().showMessage(text, 8000))
+        if getattr(self, "click_guide", None) is not None:
+            manager.selectionMessage.connect(self.show_click_guide)
+        return manager
+
+    def add_figure_tab(self, figure, title: str, linked: bool = True) -> FigureManager:
+        """PhysPlot: show ``figure`` (edited in place) in a new tab and select it.
+
+        PhysPlot opens every plot this way, so one Figure Editor window holds all plots,
+        one tab each. ``linked`` figures live in PhysPlot: closing their tab never asks to
+        save.
+        """
+        manager = self._new_manager(figure)
+        self.figure_managers.append(manager)
+        if linked:
+            self.linked_managers.add(manager)
+        self.tab_widget.addTab(self._tab_page(manager), title)
+        self.tab_widget.setCurrentIndex(self.tab_widget.count() - 1)
+        return manager
+
+    @staticmethod
+    def _tab_page(manager) -> QWidget:
+        """PhysPlot: a tab with Matplotlib's navigation toolbar (home, back/forward, pan,
+        zoom, subplots, save) above the figure, as PhysPlot's old plot window had.
+
+        While pan or zoom is on, clicks drive it instead of selecting parts.
+        """
+        from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        manager.navigation_toolbar = NavigationToolbar2QT(manager.canvas, page)
+        layout.addWidget(manager.navigation_toolbar, 0)
+        layout.addWidget(manager.canvas, 1)
+        return page
+
+    def manager_for(self, figure) -> FigureManager | None:
+        """PhysPlot: the tab's FigureManager that edits ``figure``, or None."""
+        return next((manager for manager in self.figure_managers if manager.figure is figure), None)
+
     def new_file(self):
-        new_fm = FigureManager(self.preferences, None)
-        new_fm.selectionMessage.connect(lambda text: self.statusBar().showMessage(text))
-        new_fm.editError.connect(lambda text: self.statusBar().showMessage(text, 8000))
+        new_fm = self._new_manager(None)
         self.figure_managers.append(new_fm)
 
-        self.tab_widget.addTab(new_fm.canvas, "New Figure")
+        self.tab_widget.addTab(self._tab_page(new_fm), "New Figure")
         self.tab_widget.setCurrentIndex(self.tab_widget.count() - 1)
         new_fm.updateLabel.connect(
             lambda label: self.tab_widget.setTabText(
@@ -368,25 +430,16 @@ class MainWindow(QMainWindow):
         self.plugin_errors = []
         plugin_dir = self.preferences.get("plugin_directory")
         plugin_requirements_filepath = self.preferences.get("plugin_requirements")
-        if os.path.exists(plugin_requirements_filepath):
-            try:
-                subprocess.check_call(
-                    [
-                        sys.executable,
-                        "-m",
-                        "pip",
-                        "install",
-                        "-r",
-                        plugin_requirements_filepath,
-                    ]
+        # PhysPlot: plugins run on PhysPlot's own Python and libraries. Nothing is
+        # installed at run time (upstream ran "pip install -r" here on every start, which
+        # could change the versions PhysPlot is tested with); a plugin whose requirement is
+        # missing is reported instead.
+        if plugin_requirements_filepath and os.path.exists(plugin_requirements_filepath):
+            missing = missing_requirements(plugin_requirements_filepath)
+            if missing:
+                self.plugin_errors.append(
+                    "plugin requirements not installed in PhysPlot's Python: " + ", ".join(missing)
                 )
-            except Exception as e:
-                msgbox = QMessageBox()
-                msgbox.setIcon(QMessageBox.Icon.Critical)
-                msgbox.setWindowTitle("Plugin Error")
-                msgbox.setText("Failed to install plugin requirements.")
-                msgbox.setInformativeText(str(e))
-                msgbox.exec()
 
         # PhysPlot: built-in plugins come from ``plugin_dir``; PhysPlot's own plugins are
         # loaded in place from the folders in PHYSPLOT_FIGURE_EDITOR_PLUGIN_DIRS (a later
@@ -578,16 +631,21 @@ class MainWindow(QMainWindow):
             self.fm = self.figure_managers[index]
             self.fe = self.fm.fe
             self.pi = self.fm.pi
-            self.left_splitter.replaceWidget(0, self.fe)
-            self.left_splitter.replaceWidget(1, self.pi)
+            if self.left_splitter.widget(0) is not self.fe:
+                self.left_splitter.replaceWidget(0, self.fe)
+            if self.left_splitter.widget(1) is not self.pi:
+                self.left_splitter.replaceWidget(1, self.pi)
         except AttributeError:
             pass
 
     def close_tab(self, index):
         if not self.check_for_save(self.figure_managers[index]):
             return
-        self.figure_managers.pop(index)
+        manager = self.figure_managers.pop(index)
+        self.linked_managers.discard(manager)
         self.tab_widget.removeTab(index)
+        if not self.figure_managers:  # PhysPlot: the last plot closed closes the window
+            self.close()
 
     def quit(self):
         if not self.check_for_save(self.fm):

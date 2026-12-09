@@ -22,13 +22,15 @@ def window():
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     win = MainWindow()
-    win.open_in_figure_editor = False
     win.state.load_dataframe(pd.DataFrame({"Time (s)": [1, 2, 3, 4], "Current (\\mu A)": [2.0, 4.0, 6.0, 8.0]}), name="d")
     win.central_table.set_dataframe(win.state.dataframe, win.state.roles)
     win._refresh_all()
     win.set_column_role("Time (s)", "X")
     win.set_column_role("Current (\\mu A)", "Y")
     yield win
+    editor = getattr(win, "_plot_editor", None)
+    if editor is not None:
+        editor.close()
     win.close()
     app.processEvents()
 
@@ -70,7 +72,7 @@ def test_plot_window_edits_titles_in_place(window):
 
     panel = window.mode_manager.panels["Simple"]
     panel.gallery.click("basic", "scatter")
-    canvas = window._module_plot_dialogs[-1].findChild(FigureCanvasQTAgg)
+    canvas = window.plot_canvas()
     canvas.draw()
     ax = canvas.figure.axes[0]
     box = ax.xaxis.label.get_window_extent(canvas.get_renderer())
@@ -159,7 +161,7 @@ def _plot_canvas(window, plotter="basic", plot_type="scatter"):
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
     window.mode_manager.panels["Simple"].gallery.click(plotter, plot_type)
-    canvas = window._module_plot_dialogs[-1].findChild(FigureCanvasQTAgg)
+    canvas = window.plot_canvas()
     canvas.draw()
     return canvas
 

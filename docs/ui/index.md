@@ -20,7 +20,7 @@ the [GUI Walkthrough](../getting_started.rst); for saving and bulk-running a pro
 | 8 | Status bar | [Main Window, Menus and Status Bar](main_window.md#status-bar) |
 | – | **Build Protocol** tab (Advanced Mode) | [Build Protocol](build_protocol.md) |
 | – | **Run Sequence** tab (Advanced Mode) | [Run Sequence](run_sequence.md) |
-| – | Figure Editor window and plot windows | [Figure Editor and Plot Windows](figure_editor.md) |
+| – | Figure Editor window (the plot window, one tab per plot) | [Figure Editor and Plot Windows](figure_editor.md) |
 | – | Every dialog, error and status message | [Dialogs and Messages](dialogs_and_messages.md) |
 
 ## How the window is organised

@@ -6,9 +6,8 @@ For a full step-by-step flow, see :ref:`GUI Walkthrough — Generating and Forma
 Figure Editor options
 ---------------------
 
-Every plot opens in a plot window; click **Advanced Styling…** in its toolbar (or tick
-**Advanced Figure Editor** under **Generate Plot**) to open it in the Figure Editor, which
-edits the same figure. Click any part of the figure to select it; click the same spot
+Every plot opens as a tab of the Figure Editor, PhysPlot's plot window, which edits
+the figure itself. Click any part of the figure to select it; click the same spot
 again to cycle through overlapping parts. The property inspector lets you control:
 
 - Figure size, DPI, face color, and layout.

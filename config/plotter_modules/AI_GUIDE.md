@@ -56,9 +56,8 @@ it. Use this form: four module-level names and one function.
   the user ticks **LSQ fit**, it also holds `"lsq_fit"`; ignore that key. Simple Mode has
   no fields for your options, so the defaults must give a finished plot.
 
-PhysPlot shows the returned figure in a window titled
-`PhysPlot - <plotter_id>: <plot type>` with the Matplotlib toolbar and an
-**Advanced Styling…** button that opens the figure in the Figure Editor (as for every plotter). A selected **Template** restyles each axes by
+PhysPlot shows the returned figure in a new tab, titled
+`<plotter_id>: <plot type>`, of the Figure Editor, PhysPlot's plot window (as for every plotter). A selected **Template** restyles each axes by
 position. **LSQ fit** fits the raw Y role column against the X role column and draws the
 line on `fig.axes[0]`. Headless and bulk runs save the figure as `plot.png`, without the
 Template.
@@ -254,7 +253,7 @@ The user pastes the message. Find the cause below, fix it, and send the complete
 | `Plot failed: 'Temperature'` (only a quoted name) | A `KeyError`: the code uses a column name that is not in the table. Use roles (rule 5). |
 | `could not convert string to float` or `unsupported operand type` | Text cells reached the maths. Use `pd.to_numeric(..., errors="coerce")` and `dropna()`. |
 | `'Axes' object has no attribute 'set_canvas'` | `plot()` returned an `Axes`. Return the `Figure`. |
-| An empty plot window, no `plot.png` after a bulk run, or `No plot axes are available for the fitted line.` | `plot()` returned `None` or a figure without axes. End with `return fig`. |
+| An empty plot tab, no `plot.png` after a bulk run, or `No plot axes are available for the fitted line.` | `plot()` returned `None` or a figure without axes. End with `return fig`. |
 | The LSQ fit line does not match the curve | LSQ fit always uses the raw Y and X columns. Untick it for transformed plots such as derivatives. |
 | `Unknown plotter module '<id>'.` in a sequence or bulk run | The file is missing on this computer or its `PLOTTER_ID` changed. Restore the file or the old id. |
 | `... has no plot type '<name>'` in a sequence | A plot type was renamed or removed. Restore the old name in `PLOT_TYPES`. |

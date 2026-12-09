@@ -64,7 +64,7 @@ by **Apply Code to Table** or added by **Protocol → Insert Protocol Module**. 
 rows are notes only and never run, for example the one added by **Plot → Update
 Integrated Preview**; their Status stays blank.
 
-> **Not recorded:** the **Plot → Figure Template** choice, text edited in place in a plot window, and anything you do in the Figure Editor.
+> **Not recorded:** the **Plot → Figure Template** choice, legend entries edited in place, and anything else you do in the Figure Editor. Titles and axis labels edited in place (double-click) are recorded in the plot's *Generate Plot* step.
 > Replays, `Sequence.py` files and bulk runs draw plots with the plotter's own look,
 > plus the recorded LSQ fit.
 

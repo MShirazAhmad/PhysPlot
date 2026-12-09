@@ -18,7 +18,7 @@ the [GUI Walkthrough](GUI-Walkthrough); for saving and bulk-running a protocol, 
 | 8 | Status bar | [Main Window, Menus and Status Bar](UI-Main-Window#status-bar) |
 | – | **Build Protocol** tab (Advanced Mode) | [Build Protocol](UI-Build-Protocol) |
 | – | **Run Sequence** tab (Advanced Mode) | [Run Sequence](UI-Run-Sequence) |
-| – | Figure Editor window and plot windows | [Figure Editor and Plot Windows](UI-Figure-Editor) |
+| – | Figure Editor window (the plot window, one tab per plot) | [Figure Editor and Plot Windows](UI-Figure-Editor) |
 | – | Every dialog, error and status message | [Dialogs and Messages](UI-Dialogs-and-Messages) |
 
 ## How the window is organised

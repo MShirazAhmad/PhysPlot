@@ -165,7 +165,8 @@ describes the current panel.
    **Pie & polar**, **3D**, **Specialty**, **Presets**), then one tab per other
    plotter (Histogram, Scatter, Line, Error Bar, Overlay, Subplot Grid, …, and
    modules from ``config/plotter_modules/``). Clicking a picture fills in the
-   column roles it needs and draws the plot at once, in a plot window.
+   column roles it needs and draws the plot at once, in a new tab of the Figure
+   Editor, PhysPlot's plot window.
 2. **Groups…** (shown for plot types that use the **Group** role) opens Group
    Setup: group rows by an existing column, or by row ranges.
 3. **LSQ fit**: overlay a least-squares fit, with **Fit Function** (for example
@@ -176,20 +177,20 @@ describes the current panel.
 5. **Export Plot** saves the figure to an image file.
 
 A saved appearance from ``config/templates/`` is chosen in **Plot > Figure
-Template**; **Reload Templates** there re-reads the folder. In the plot window,
+Template**; **Reload Templates** there re-reads the folder. In the plot tab,
 double-click a title, axis label or legend entry to edit it in place.
 
 .. image:: _static/gui_walkthrough/walk_10_figure_editor.png
    :alt: Figure Editor
    :width: 900px
 
-**Figure 8. The Figure Editor.** Open it with **Advanced Styling…** in a plot window;
+**Figure 8. The Figure Editor.** Every plot opens here, one tab per plot;
 click any part of the figure to edit it. **Figure Explorer** lists the
 figure's parts. **Property Inspector** edits titles, labels, legends, axes,
 spines, markers, lines, and fonts. Save the styling with
 **Figure Editor > PhysPlot > Save as Template**, then choose it in **Plot > Figure Template**
-for the next plot. Neither Figure Editor edits nor the
-template choice are recorded in the protocol: a template restyles plots you generate
+for the next plot. Neither Figure Editor edits (other than titles and axis labels
+typed in place) nor the template choice are recorded in the protocol: a template restyles plots you generate
 in the GUI, while replays and bulk runs draw each plot with the plotter's own look
 plus any recorded LSQ fit.
 

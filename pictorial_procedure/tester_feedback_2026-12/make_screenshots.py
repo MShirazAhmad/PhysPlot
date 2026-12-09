@@ -49,7 +49,6 @@ def save(widget, name: str) -> None:
 
 def window() -> MainWindow:
     win = MainWindow()
-    win.open_in_figure_editor = False
     win.resize(W, H)
     win.show()
     pump()
@@ -57,12 +56,11 @@ def window() -> MainWindow:
 
 
 def last_plot(win):
-    from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
-    dialog = win._module_plot_dialogs[-1]
-    dialog.resize(900, 660)
+    dialog = win._plot_editor  # plots open as tabs of the Figure Editor
+    dialog.resize(1300, 800)
     dialog.show()
-    canvas = dialog.findChild(FigureCanvasQTAgg)
+    canvas = win.plot_canvas()
     canvas.draw()
     pump()
     return dialog, canvas
@@ -206,11 +204,8 @@ win9 = window()
 win9.mode_manager.set_mode("Advanced")
 assert win9.load_file(ROOT / "test_data/sample_linear.csv", "auto")
 win9.generate_plot()
-plot = win9._module_plot_dialogs[-1]
-button = [b for b in plot.findChildren(QtWidgets.QPushButton) if "Advanced" in b.text()][0]
-button.click()
 pump()
-editor = list(win9._figure_editors.values())[0]
+editor = win9._plot_editor  # the plot opened straight in the Figure Editor
 editor.resize(1300, 820)
 fm = editor.fm
 stack, items = [fm.fe.tree.topLevelItem(0)], []

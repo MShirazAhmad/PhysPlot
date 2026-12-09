@@ -38,6 +38,22 @@ Changes from upstream 0.3.3:
 - Figure Explorer uses readable names (`friendly_name`) and hides helpers
   (`is_hidden_part`); the Property Inspector is Property | Value, fitting the panel.
 - Number fields show the current value (upstream showed 0.0).
+- **PhysPlot's plot window** (December 2026): every plot PhysPlot draws opens here, one
+  tab per plot (`MainWindow.add_figure_tab`, `manager_for`) in a single *PhysPlot Plots*
+  window; the separate simple plot window, its *Advanced Styling…* button and the
+  *Advanced Figure Editor* tick box are gone. The click guide sits above the tabs;
+  closing the last tab closes the window.
+- Double-click a title, axis label or legend entry to type new text in place (PhysPlot's
+  `InlineTextEditor`); `on_canvas_press` ignores double-clicks so they do not change the
+  selection. Edited titles and axis labels are recorded in the plot's protocol step.
+- Same libraries as PhysPlot: the editor imports only PyQt6, Matplotlib, NumPy and
+  appdirs from PhysPlot's dependency list and runs on PhysPlot's Python (3.12–3.14).
+  Upstream ran `pip install -r <plugin requirements>` on every start; here nothing is
+  installed at run time, and requirements a plugin lists but PhysPlot's Python lacks are
+  reported (`missing_requirements`). The `requests` dependency, listed for the editor but
+  never used, is removed.
+- Saved figures (`.pkl`) record the Matplotlib version; opening one made with another
+  version shows a warning in the status bar (old files without it still open).
 
 PhysPlot opens the editor with `MainWindow._open_figure_editor(figure, plot_canvas)`
 in `physplot_gui/app/main_window.py`.

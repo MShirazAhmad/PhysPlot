@@ -232,9 +232,9 @@ a state snapshot saved by an earlier run. *Import Sequence.py*, *Apply Code to T
   Cancelling a dialog leaves the data and the protocol unchanged.
 * Message boxes: *About PhysPlot*, *Fit Results*, *Sequence Manager* and the error warnings
   described below.
-* Plot windows: every plot opens in a non-modal PhysPlot dialog titled
-  ``PhysPlot - <plotter>: <plot type>`` with the Matplotlib navigation toolbar and an
-  *Advanced Styling…* button that opens the figure in the Figure Editor (same process).
+* Plot window: every plot opens as a tab (``<plotter>: <plot type>``) of the Figure Editor
+  window, *PhysPlot Plots*, with the Figure Explorer, Property Inspector, plugins and
+  export (same process, same figure).
 * Status messages set by this module include ``Ready``, ``Transformation applied``,
   ``Enter or import data before applying a transformation``, ``Plot generated``,
   ``Plot preview updated``, ``Plot exported``, ``Exported``, ``Fit complete``,
@@ -248,8 +248,8 @@ a state snapshot saved by an earlier run. *Import Sequence.py*, *Apply Code to T
 
 .. rubric:: Figure Editor (FigureForge)
 
-A plot window's *Advanced Styling…* button opens its figure in FigureForge, which the UI
-calls the "Figure Editor". PhysPlot ships its own editable copy in
+Every plot opens in FigureForge, which the UI calls the "Figure Editor": it is PhysPlot's
+plot window, one tab per plot. PhysPlot ships its own editable copy in
 ``physplot_gui/figure_editor`` (FigureForge 0.3.3, MIT License); the PyPI package is not used.
 :meth:`MainWindow._open_figure_editor`:
 
@@ -628,7 +628,7 @@ class MainWindow(QtWidgets.QMainWindow):
         :meth:`plotter_entries`.
 
     Attributes created on first use: ``_figure_editors`` (open Figure Editor windows by
-    figure), ``_module_plot_dialogs`` (open plot dialogs) and, for
+    figure), ``_plot_editor`` (the plot window), ``_plot_canvases`` (plot tab canvases) and, for
     the legacy plot windows, ``plot_config_window``, ``plot_config_ui``, ``plot_window`` and
     ``_main_window``.
 
@@ -664,9 +664,6 @@ class MainWindow(QtWidgets.QMainWindow):
         super().__init__(parent)
         self.state = GuiState()
         self._active_loader_entry = None
-        #: When true, plots open straight in the Figure Editor instead of a plot window
-        #: (Simple Mode's *Advanced Figure Editor* tick box; remembered by ``run_app``).
-        self.open_in_figure_editor = False
         self._custom_plotters: dict[str, dict] = {}
         self.last_error: tuple[str, Exception] | None = None
         self.data_warnings: list[str] = []
@@ -1862,8 +1859,7 @@ class MainWindow(QtWidgets.QMainWindow):
         then :meth:`physplot.PhysPlot.plot_with_module` draws ``("basic", "scatter")`` from the
         X and Y role columns and records a ``PlotModuleStep``. The Template selected in Simple
         Mode (:meth:`_selected_style_module`) is applied to the figure, which then opens in a
-        PhysPlot plot window (:meth:`_show_module_figure`); its *Advanced Styling…* button
-        opens the figure in the Figure Editor. A *Generate Plot* row with the
+        new tab of the Figure Editor plot window (:meth:`_show_module_figure`). A *Generate Plot* row with the
         details ``Create <mode> plot`` (``Single`` in Simple Mode, ``Sequence`` in Advanced
         Mode; see :meth:`_current_plot_mode`) and the target ``X vs Y`` is linked to the
         recorded step, the status reads ``Plot generated`` and the window is refreshed.
@@ -2005,83 +2001,99 @@ class MainWindow(QtWidgets.QMainWindow):
                 "Select exactly one X column and one Y column from the column dropdowns before generating a plot."
             )
 
-    def _open_figure_editor(self, figure, plot_canvas=None):
-        """Open a Matplotlib figure in the Figure Editor, inside PhysPlot, on the same figure.
+    def _open_figure_editor(self, figure, plot_canvas=None, title=None):
+        """Show a Matplotlib figure in PhysPlot's Figure Editor window, one tab per figure.
 
-        The Figure Editor is PhysPlot's own copy of FigureForge (``physplot_gui.figure_editor``),
-        running on the same PyQt6 and Matplotlib as the rest of PhysPlot. It edits the
-        figure object itself, not a copy:
+        The Figure Editor (``physplot_gui.figure_editor``, PhysPlot's copy of FigureForge on
+        the same Python, PyQt6 and Matplotlib) is PhysPlot's plot window: every plot opens
+        here, with the Figure Explorer and Property Inspector beside it, the plugins in the
+        *Figure Editor* menu and *Export Figure* / *Export Style* in the toolbar. It edits
+        the figure object itself, so *Export Plot*, templates and the protocol see the edits.
 
-        1. PhysPlot's Figure Editor plugins are made available
-           (:meth:`_install_figure_editor_plugins`, which sets
-           ``PHYSPLOT_FIGURE_EDITOR_PLUGIN_DIRS``) and hidden placeholder artists are added to
-           the figure (:meth:`_prepare_figure_editor_figure`).
-        2. If an editor is already open for this figure it is raised instead.
-        3. The editor window takes the figure. While it is open, every redraw in the editor
-           also redraws ``plot_canvas`` (the PhysPlot plot window), so edits show there live.
-        4. When the editor closes, ``plot_canvas`` takes the figure back and redraws it; the
-           editor does not ask to save, because the edits already live in PhysPlot.
+        1. PhysPlot's plugins are made available (:meth:`_install_figure_editor_plugins`) and
+           hidden placeholder artists added (:meth:`_prepare_figure_editor_figure`).
+        2. The first figure opens the window; later figures open as new tabs in it. A figure
+           already shown just has its tab selected.
+        3. ``plot_canvas``, when given, is another canvas showing the figure: it is redrawn
+           after each edit and takes the figure back when the tab's window closes.
 
-        :param figure: The Matplotlib figure to edit.
-        :param plot_canvas: The canvas of the PhysPlot plot window showing ``figure``, or
-            ``None``.
+        :param figure: The Matplotlib figure to show and edit.
+        :param plot_canvas: Another canvas showing ``figure``, or ``None``.
+        :param title: Tab title, for example ``"basic: scatter"``.
         :returns: The editor window.
         """
         from physplot_gui.figure_editor.gui import MainWindow as FigureEditorWindow
         from physplot_gui.figure_editor.main import create_splash
 
         self._figure_editors = getattr(self, "_figure_editors", {})
-        editor = self._figure_editors.get(id(figure))
-        if editor is not None:
-            editor.showNormal()
-            editor.raise_()
-            editor.activateWindow()
-            return editor
-
+        editor = getattr(self, "_plot_editor", None)
+        try:
+            alive = editor is not None and editor.isVisible() is not None
+        except RuntimeError:  # the window was deleted
+            alive = False
         self._install_figure_editor_plugins()
         self._prepare_figure_editor_figure(figure)
-        splash = create_splash()
-        editor = FigureEditorWindow(splash, figure)
-        splash.finish(editor)
-        editor.linked_managers.add(editor.fm)
-        editor.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
-        editor.plugin_menu.setTitle("Figure Editor")
-        editor.setStyleSheet(APP_STYLESHEET)  # same light look as the plot window
-        # One figure per editor: no "New Figure" tab unless the user adds another figure.
-        editor.tab_widget.setTabBarAutoHide(True)
-        editor.setWindowTitle(f"Figure Editor - {self.windowTitle() or 'PhysPlot'}")
-        if LOGO_ICON.exists():
-            editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
+        title = title or "Figure"
+        if alive:
+            manager = editor.manager_for(figure)
+            if manager is None:
+                manager = editor.add_figure_tab(figure, title)
+            else:
+                editor.tab_widget.setCurrentIndex(editor.figure_managers.index(manager))
+        else:
+            splash = create_splash()
+            editor = FigureEditorWindow(splash, figure)
+            splash.finish(editor)
+            manager = editor.fm
+            editor.linked_managers.add(manager)
+            editor.tab_widget.setTabText(0, title)
+            editor.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+            editor.plugin_menu.setTitle("Figure Editor")
+            editor.setStyleSheet(APP_STYLESHEET)
+            editor.setWindowTitle(f"PhysPlot Plots - {self.windowTitle() or 'PhysPlot'}")
+            if LOGO_ICON.exists():
+                editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
+            editor.resize(1300, 820)
 
-        syncing = {"busy": False}
+            def forget_editor():
+                try:
+                    _forget_editor()
+                except RuntimeError:
+                    pass  # PhysPlot's own window is already gone (application exit)
+
+            def _forget_editor():
+                self._plot_editor = None
+                for figure_id, window in list(self._figure_editors.items()):
+                    if window is editor:
+                        self._figure_editors.pop(figure_id, None)
+                for other_canvas, other_figure in list(getattr(self, "_linked_canvases", {}).values()):
+                    try:
+                        other_figure.set_canvas(other_canvas)
+                        other_canvas.draw_idle()
+                    except RuntimeError:
+                        pass
+                self._linked_canvases = {}
+
+            editor.destroyed.connect(forget_editor)
+            self._plot_editor = editor
+        self._figure_editors[id(figure)] = editor
         if plot_canvas is not None:
+            self._linked_canvases = getattr(self, "_linked_canvases", {})
+            self._linked_canvases[id(figure)] = (plot_canvas, figure)
+            syncing = {"busy": False}
 
-            def redraw_plot_window(_event=None):
-                # The plot window's own draw fires draw_event again; ignore that one.
+            def redraw_other_canvas(_event=None):
                 if syncing["busy"]:
                     return
                 syncing["busy"] = True
                 try:
                     plot_canvas.draw()
                 except RuntimeError:
-                    pass  # the plot window was closed
+                    pass  # that canvas was closed
                 finally:
                     syncing["busy"] = False
 
-            editor.fm.canvas.mpl_connect("draw_event", redraw_plot_window)
-
-        def give_figure_back():
-            self._figure_editors.pop(id(figure), None)
-            if plot_canvas is None:
-                return
-            try:
-                figure.set_canvas(plot_canvas)
-                plot_canvas.draw_idle()
-            except RuntimeError:
-                pass  # the plot window was closed first
-
-        editor.destroyed.connect(give_figure_back)
-        self._figure_editors[id(figure)] = editor
+            manager.canvas.mpl_connect("draw_event", redraw_other_canvas)
         editor.show()
         editor.raise_()
         return editor
@@ -2699,7 +2711,7 @@ class MainWindow(QtWidgets.QMainWindow):
         file ``physplot_plot.png`` in the current working directory and the filters PNG, PDF,
         SVG and All Files, and the figure is saved at 300 dpi. The status then reads ``Plot
         exported``; errors are reported as "Export plot failed". Changes made in the Figure
-        Editor are not included, because they live in the editor's own process. Nothing is
+        Editor are included: it edits this same figure in PhysPlot's process. Nothing is
         recorded in the protocol.
         """
         figure = getattr(self.state.pp, "last_figure", None)
@@ -2721,58 +2733,54 @@ class MainWindow(QtWidgets.QMainWindow):
             self._error("Export plot failed", exc)
 
     def _show_module_figure(self, figure, title: str) -> None:
-        """Show a figure in a non-modal PhysPlot plot dialog.
+        """Show a plot in PhysPlot's plot window: a new tab of the Figure Editor.
 
-        Every plot PhysPlot draws opens here. The dialog is titled ``PhysPlot - <title>``,
-        opens at 820 x 620 px and holds the Matplotlib navigation toolbar (pan, zoom, save)
-        above a Qt canvas with the figure. The toolbar ends with an *Advanced Styling…*
-        button that opens the same figure in the Figure Editor. Titles, axis labels and
-        legend entries are edited in place by double-clicking them
-        (:class:`~physplot_gui.widgets.inline_text_edit.InlineTextEditor`). When
-        ``open_in_figure_editor`` is set (the *Advanced Figure Editor* tick box), the figure
-        opens straight in the Figure Editor instead and no plot window is made. A
-        reference is kept in ``self._module_plot_dialogs`` and the dialog is shown without
-        blocking, so several plots can stay open.
+        Every plot PhysPlot draws opens here (:meth:`_open_figure_editor`). In the tab the
+        user clicks a part to edit it in the Property Inspector, and double-clicks a title,
+        axis label or legend entry to type new text in place
+        (:class:`~physplot_gui.widgets.inline_text_edit.InlineTextEditor`); edited titles and
+        axis labels are recorded in the plot's protocol step (:meth:`_record_plot_text`).
+        The canvases are kept in ``self._plot_canvases`` (newest last).
 
         :param figure: The Matplotlib figure to show.
-        :param title: Text after ``PhysPlot -`` in the window title; callers pass
-            ``"<plotter id>: <plot type>"``.
+        :param title: The tab title; callers pass ``"<plotter id>: <plot type>"``.
         """
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-        from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
+        editor = self._open_figure_editor(figure)
+        if editor is None:  # replaced in tests
+            return
+        manager = editor.manager_for(figure)
+        if manager is None:
+            return
+        index = editor.figure_managers.index(manager)
+        editor.tab_widget.setTabText(index, title)
+        canvas = manager.canvas
+        if getattr(canvas, "inline_text_editor", None) is None:
+            canvas.inline_text_editor = InlineTextEditor(
+                canvas,
+                on_change=lambda text, value: self._record_plot_text(figure, text, value),
+                on_error=lambda message: editor.statusBar().showMessage(message, 8000),
+            )
+        canvas.draw_idle()
+        self._plot_canvases = getattr(self, "_plot_canvases", [])
+        self._plot_canvases.append(canvas)
 
-        if self.open_in_figure_editor:
+    def closeEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        """Close the plot window (the Figure Editor) with PhysPlot, as the plot dialogs did."""
+        editor = getattr(self, "_plot_editor", None)
+        if editor is not None:
             try:
-                self._open_figure_editor(figure)
-                return
-            except Exception as exc:  # fall back to the plot window
-                self._error("Figure Editor failed", exc)
-        dialog = QtWidgets.QDialog(self)
-        dialog.setWindowTitle(f"PhysPlot - {title}")
-        dialog.resize(820, 620)
-        layout = QtWidgets.QVBoxLayout(dialog)
-        canvas = FigureCanvas(figure)
-        toolbar = NavigationToolbar2QT(canvas, dialog)
-        styling = QtWidgets.QPushButton("Advanced Styling…")
-        styling.setToolTip("Open this plot in the Figure Editor for detailed styling.")
-        styling.clicked.connect(lambda: self._open_figure_editor_from_dialog(figure, canvas))
-        toolbar.addSeparator()
-        toolbar.addWidget(styling)
-        layout.addWidget(toolbar)
-        hint = QtWidgets.QLabel("Double-click a title, axis label or legend entry to edit it.")
-        hint.setStyleSheet("color: #64748b;")
-        layout.addWidget(hint)
-        layout.addWidget(canvas)
-        # Titles, axis labels and legend entries are edited in place (double-click).
-        canvas.inline_text_editor = InlineTextEditor(
-            canvas,
-            on_change=lambda text, value: self._record_plot_text(figure, text, value),
-            on_error=self.status.set_message,
-        )
-        canvas.draw()
-        self._module_plot_dialogs = getattr(self, "_module_plot_dialogs", [])
-        self._module_plot_dialogs.append(dialog)
-        dialog.show()
+                editor.close()
+            except RuntimeError:
+                pass
+        super().closeEvent(event)
+
+    def plot_canvas(self, index: int = -1):
+        """The canvas of an open plot tab (``-1``: the newest), or ``None``."""
+        canvases = getattr(self, "_plot_canvases", [])
+        try:
+            return canvases[index]
+        except IndexError:
+            return None
 
     def _record_plot_text(self, figure, text, value: str) -> None:
         """Store a title or axis label edited in the plot window in the figure's plot step.
@@ -2799,26 +2807,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 row["code"] = self._sequence_code_for_indices(row["workflow_indices"])
         self._schedule_timeline_refresh()
         self.status.set_message(f"Plot text changed and recorded ({key})")
-
-    def set_open_in_figure_editor(self, enabled: bool) -> None:
-        """Open new plots in the Figure Editor (``True``) or a plot window (``False``).
-
-        Set by Simple Mode's *Advanced Figure Editor* tick box and saved in the PhysPlot
-        settings, so the choice is kept between sessions.
-        """
-        self.open_in_figure_editor = bool(enabled)
-        QtCore.QSettings("PhysLab", "PhysPlot").setValue("plot/open_in_figure_editor", self.open_in_figure_editor)
-
-    def _open_figure_editor_from_dialog(self, figure, canvas=None) -> None:
-        """Open a figure shown in a PhysPlot plot dialog in the Figure Editor.
-
-        Called by the dialog's *Advanced Styling…* button. The editor works on the same
-        figure and keeps ``canvas`` redrawn; errors are reported as "Figure Editor failed".
-        """
-        try:
-            self._open_figure_editor(figure, canvas)
-        except Exception as exc:
-            self._error("Figure Editor failed", exc)
 
     def delete_pipeline_step(self, index: int) -> None:
         """Remove one entry from the display list of applied transformations.

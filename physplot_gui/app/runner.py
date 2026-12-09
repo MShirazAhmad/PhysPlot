@@ -150,12 +150,6 @@ def run_app() -> int:
     file_open_filter = _FileOpenFilter()
     app.installEventFilter(file_open_filter)
     _WINDOW = MainWindow()
-    remembered = QtCore.QSettings("PhysLab", "PhysPlot").value("plot/open_in_figure_editor", False)
-    if str(remembered).lower() in ("true", "1"):
-        _WINDOW.open_in_figure_editor = True
-        checkbox = getattr(_WINDOW.mode_manager.panels.get("Simple"), "advanced_editor", None)
-        if checkbox is not None:
-            checkbox.setChecked(True)
     _WINDOW.show()
     # Files from the command line (Windows/Linux *Open With*, or ``physplot-gui data.csv``)
     # and macOS open requests are loaded once the event loop is running.

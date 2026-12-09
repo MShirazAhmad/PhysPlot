@@ -62,7 +62,7 @@ The File
   ``PlotModuleStep(config=...)``, often empty. Simple Mode has no fields for your own
   options, so the defaults must give a finished figure.
 
-The figure opens in a plot window. A template chosen in **Plot > Figure Template** restyles it, and **LSQ fit**
+The figure opens as a tab of the Figure Editor, PhysPlot's plot window. A template chosen in **Plot > Figure Template** restyles it, and **LSQ fit**
 draws its line on the first axes. Headless and bulk runs save it as ``plot.png``.
 
 A file can instead define a ``BasePlotter`` subclass, or a ``PLOTTERS`` list for

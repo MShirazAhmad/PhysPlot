@@ -294,9 +294,9 @@ Guide: [figureforge_plugins/AI_GUIDE.md][g-plugins].
   ```
 
 - **Then:** save the reply in `Documents/PhysPlot/config/figureforge_plugins/` and
-  open a new Figure Editor (**Generate Plot**, then **Advanced Styling…**): each new editor
-  loads the plugins. If the command is missing, the editor's status bar names the plugin
-  and its error.
+  choose **Figure Editor → Reload Plugins** in the plot window (or close it and click
+  **Generate Plot**: a new plot window loads the plugins). If the command is missing,
+  the editor's status bar names the plugin and its error.
 
 More: [Figure Templates, Fit Styles and Figure Editor Plugins](https://physplot.readthedocs.io/en/latest/extensions/figure_extensions.html).
 

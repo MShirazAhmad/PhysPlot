@@ -104,6 +104,9 @@ class InlineTextEditor(QtCore.QObject):
         # it (the Figure Editor too): react only to clicks on this window's canvas.
         if getattr(event, "canvas", self.canvas) is not self.canvas:
             return
+        toolbar = getattr(self.canvas, "toolbar", None)
+        if toolbar is not None and getattr(toolbar, "mode", ""):
+            return  # pan or zoom is on
         text = self.text_at(event.x, event.y)
         if text is not None:
             self.edit(text, event.x, event.y)

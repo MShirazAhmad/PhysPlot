@@ -244,13 +244,11 @@ Step by step: [Build Modules with an AI Assistant](Build-Modules-with-AI#plotter
 
 | Plotter | Opens in | Figure template | LSQ fit |
 | --- | --- | --- | --- |
-| Built-in and user plotters (including **Basic Plotter**) | A plot window titled *PhysPlot - <plotter>: <plot type>* with the Matplotlib toolbar and **Advanced Styling…** (opens the [Figure Editor](UI-Figure-Editor)) | Applied | Yes |
-| Loader plotters | The same plot window | Applied | No: *"LSQ fit from Simple Mode is available for backend plotter modules."* |
+| Built-in and user plotters (including **Basic Plotter**) | A new tab, titled *<plotter>: <plot type>*, of the [Figure Editor](UI-Figure-Editor) window *PhysPlot Plots - …* | Applied | Yes |
+| Loader plotters | The same window, in a new tab | Applied | No: *"LSQ fit from Simple Mode is available for backend plotter modules."* |
 
-Tick **Advanced Figure Editor** (under **Generate Plot**) to open plots straight in the
-[Figure Editor](UI-Figure-Editor) instead of a plot window; PhysPlot remembers the choice.
-
-Each Generate Plot opens a new window; earlier windows stay open until you close them.
+Each Generate Plot opens a new tab; earlier tabs stay open until you close them, and
+closing the last tab closes the window.
 **Plot → Generate Plot** (Ctrl+G) is a shortcut for the Basic Plotter scatter plot with
 the selected figure template, without a fit.
 
@@ -258,10 +256,11 @@ Units in column names are written the mathematical way on the axes and in titles
 the table's units row: a Y column `Current (\mu A)` gives the axis label *Current (μA)*
 (see [Data Table](UI-Data-Table)).
 
-### Editing text in the plot window
+### Editing text in the plot tab
 
-Double-click a title, an axis label or a legend entry to edit it in place (the line
-above the plot says so). **Enter**, or clicking elsewhere, keeps the new text; **Esc**
+Double-click a title, an axis label or a legend entry to edit it in place (the guide
+strip above the tabs says so; a single click selects the part for the Property
+Inspector instead). **Enter**, or clicking elsewhere, keeps the new text; **Esc**
 cancels. Double-clicking the empty space above the axes (title), below them (x label)
 or left of them (y label) adds a title or label that is missing. Matplotlib mathtext
 such as `$\mu$A` works, and units such as `(\mu A)` are formatted as on the axes. Text
@@ -310,7 +309,7 @@ the file dialog. The default name is `physplot_plot.png`, and images are written
 
 - **No plot yet:** you get *Export plot failed: Generate a plot before exporting.*
 - **Figure Editor changes:** these are included when the edited figure is the latest
-  plot, because the editor edits the plot window's figure itself.
+  plot, because the Figure Editor shows and edits that figure itself.
 
 ## When plotting fails
 

@@ -1,12 +1,12 @@
 # Figure Editor Plugins: guide for AI assistants
 
-> **PhysPlot users:** attach this file to a chat with any AI assistant (ChatGPT, Claude, Gemini, Copilot, ...), together with a screenshot of the Figure Editor or of the figure you want to change, if that helps to explain the tool. Then describe what you want. The assistant replies with one complete file: save it in `Documents/PhysPlot/config/figureforge_plugins/` and open a new Figure Editor window (**Generate Plot**, then **Advanced Styling…** in the plot window); the new command is in the **Figure Editor** menu. Step-by-step help: https://physplot.readthedocs.io/en/latest/extensions/ai_assistant.html
+> **PhysPlot users:** attach this file to a chat with any AI assistant (ChatGPT, Claude, Gemini, Copilot, ...), together with a screenshot of the Figure Editor or of the figure you want to change, if that helps to explain the tool. Then describe what you want. The assistant replies with one complete file: save it in `Documents/PhysPlot/config/figureforge_plugins/` and open a new Figure Editor window (close the open one, then **Generate Plot**: every plot opens in the Figure Editor), or choose **Figure Editor → Reload Plugins** in the open one; the new command is in the **Figure Editor** menu. Step-by-step help: https://physplot.readthedocs.io/en/latest/extensions/ai_assistant.html
 
 ## Your task
 
-Write one Python file that adds a command to the Figure Editor. The Figure Editor is built into PhysPlot (package `physplot_gui.figure_editor`, a PyQt6 window that started from FigureForge 0.3). It opens inside PhysPlot, on the same figure as the plot window, from **Advanced Styling…** in any plot window (or straight away when **Advanced Figure Editor** is ticked). The user selects a part of the figure, by clicking it on the figure or in the **Figure Explorer** tree (the Figure, an Axes, a line, a spine, ...), then chooses the command. The editor calls the plugin's `run(obj)` with the selected Matplotlib object, the plugin changes the figure, and the editor redraws it.
+Write one Python file that adds a command to the Figure Editor. The Figure Editor is built into PhysPlot (package `physplot_gui.figure_editor`, a PyQt6 window that started from FigureForge 0.3). It is PhysPlot's plot window: every plot PhysPlot draws opens in it, one tab per plot, on the same figure PhysPlot holds. The user selects a part of the figure, by clicking it on the figure or in the **Figure Explorer** tree (the Figure, an Axes, a line, a spine, ...), then chooses the command. The editor calls the plugin's `run(obj)` with the selected Matplotlib object, the plugin changes the figure, and the editor redraws it.
 
-Good uses: one-click restyling that the Property Inspector and templates cannot do (tick direction, minor ticks), reference lines, annotations, fits, or small calculations shown in a message box. Changes apply to the plot window's figure straight away and are included in **Export Plot**, but they are not recorded in the protocol, so replays and bulk runs do not repeat them; the user can also save the result with the editor's **Export Figure**. The user is a scientist, not a programmer, so write plain, readable code with short comments.
+Good uses: one-click restyling that the Property Inspector and templates cannot do (tick direction, minor ticks), reference lines, annotations, fits, or small calculations shown in a message box. Changes apply to PhysPlot's figure straight away and are included in **Export Plot**, but they are not recorded in the protocol, so replays and bulk runs do not repeat them; the user can also save the result with the editor's **Export Figure**. The user is a scientist, not a programmer, so write plain, readable code with short comments.
 
 ## Ask the user first
 
@@ -51,7 +51,7 @@ What `run` receives, depending on the selected tree item:
 | **XAxis** / **YAxis** | `matplotlib.axis.XAxis` / `matplotlib.axis.YAxis` |
 | Legend, background patches, annotations | `Legend`, `Rectangle`, `Annotation`, ... |
 
-Most objects have `.axes` (the Axes they belong to, or `None`) and `.figure`. A `Figure` also has an `axes` attribute, but it is a list, so test for `Figure` first. After `run` returns, the editor redraws the canvas (and the plot window) and rebuilds the Figure Explorer, so `run` does not need to draw.
+Most objects have `.axes` (the Axes they belong to, or `None`) and `.figure`. A `Figure` also has an `axes` attribute, but it is a list, so test for `Figure` first. After `run` returns, the editor redraws the canvas and rebuilds the Figure Explorer, so `run` does not need to draw.
 
 Before opening the editor, PhysPlot adds hidden placeholders to each axes that lacks such an artist: an empty line labelled `_physplot_template_line`, an empty scatter `_physplot_template_scatter`, an invisible annotation `_physplot_template_annotation` and a hidden empty legend. When looping over `axes.lines` or `axes.collections`, skip artists that are not visible or whose label starts with `_`.
 
@@ -152,10 +152,10 @@ If you change the file after the user reports an error, send the complete correc
 ## How the user tests it
 
 1. Save the file in `Documents/PhysPlot/config/figureforge_plugins/` (**File → Open Config Folder** opens `Documents/PhysPlot/config/`). The name must end in `.py`, not `.py.txt`.
-2. Close any open Figure Editor window: plugins are loaded when a new one opens. **File → Reload Config Modules** is not needed.
-3. In PhysPlot, load data, set the roles and click **Generate Plot** (or **Plot → Generate Plot**, Ctrl+G), then **Advanced Styling…** in the plot window. The Figure Editor opens.
+2. Close any open Figure Editor window: plugins are loaded when a new one opens (or choose **Figure Editor → Reload Plugins** in it). **File → Reload Config Modules** is not needed.
+3. In PhysPlot, load data, set the roles and click **Generate Plot** (or **Plot → Generate Plot**, Ctrl+G). The plot opens in the Figure Editor.
 4. Select the right part (click it on the figure, or in the Figure Explorer; for the example: **Axes** or **Figure**), then choose the command in the **Figure Editor** menu.
-5. Check the figure (the plot window follows), then save it with **Export Figure** in the editor or **Export Plot** in PhysPlot.
+5. Check the figure, then save it with **Export Figure** in the editor or **Export Plot** in PhysPlot.
 
 Optional check in Python, in the environment where PhysPlot is installed (for example a Jupyter notebook). It runs the file's top-level code as the editor does and lists the menu commands it will create; an error here would also stop the Figure Editor from opening. Replace the file name with the real one:
 
