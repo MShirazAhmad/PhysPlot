@@ -17,6 +17,11 @@ below lists what it reads. Every example is in `test_data/`.
 | TA Instruments TGA/DSC export | `.txt` (choose **TA Instruments TGA/DSC Loader**) | `Thermal/tga_calcium_oxalate.txt` | Signals named from the file, plus `Weight (%)` |
 | Plain tables | `.csv`, `.txt`, `.dat`, `.tsv`, `.xls`, `.xlsx` | `sample_linear.csv` | As in the file |
 
+Spectra with a falling axis are drawn that way by every plotter: an X column named as an
+IR wavenumber (`Wavenumber (1/cm)`, `cm^-1`) or an XPS binding energy (`Binding Energy (eV)`,
+`B.E.`) gets its axis reversed, high values on the left. Raman shift and kinetic energy
+stay increasing.
+
 **Video:** [Importing Data](https://youtu.be/AzZ-AloPkW0) (0:16) · [all videos](Video-Tutorials)
 
 [![Importing Data](https://i.ytimg.com/vi/AzZ-AloPkW0/mqdefault.jpg)](https://youtu.be/AzZ-AloPkW0)

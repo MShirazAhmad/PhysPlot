@@ -63,3 +63,39 @@ def test_two_numeric_rows_without_phi_marker_are_not_taken_as_xps():
     values = ",".join(str(v) for v in range(30))
     assert read_phi_xps(f"{values}\n{values}\n") is None
     assert read_emsa("x,y\n1,2\n") is None
+
+
+@pytest.mark.parametrize("plotter,plot_type", [("basic", "line"), ("basic", "scatter"), ("line", "line"), ("scatter", "scatter")])
+def test_xps_binding_energy_axis_falls_to_the_right(plotter, plot_type):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    pp = PhysPlot()
+    pp.load(DATA / "XPS/phi_c1s_scan.csv")
+    pp.set_roles(x="C1s Binding Energy (eV)", y="C1s Intensity (counts)")
+    ax = pp.plot_with_module(plotter, plot_type, record=False).axes[0]
+    assert ax.xaxis_inverted()
+    left, right = ax.get_xlim()
+    assert left > right
+
+
+def test_overlay_of_binding_energy_is_reversed_but_histogram_is_not():
+    import pandas as pd
+
+    pp = PhysPlot()
+    frame = pd.DataFrame({"Binding Energy (eV)": [290, 289, 288, 290, 289, 288], "Counts": [1, 3, 2, 2, 4, 1], "Run": list("aaabbb")})
+    pp.load(frame, loader="dataframe", dataset_name="xps")
+    pp.set_roles(x="Binding Energy (eV)", y="Counts", group="Run")
+    assert pp.plot_with_module("overlay", "overlay_by_group", record=False).axes[0].xaxis_inverted()
+    assert not pp.plot_with_module("basic", "hist", record=False).axes[0].xaxis_inverted()
+
+
+def test_axis_direction_rules():
+    from physplot.plotting_modules.utils import is_binding_energy_axis, runs_high_to_low
+
+    assert is_binding_energy_axis("C1s Binding Energy (eV)")
+    assert is_binding_energy_axis("binding_energy")
+    assert is_binding_energy_axis("B.E. (eV)")
+    assert not is_binding_energy_axis("Kinetic Energy (eV)")
+    assert not is_binding_energy_axis("Energy (eV)")  # EDS energy rises to the right
+    assert runs_high_to_low("Wavenumber (1/cm)") and not runs_high_to_low("Raman shift (1/cm)")

@@ -47,6 +47,40 @@ def is_wavenumber_axis(label: str) -> bool:
     return bool(re.search(r"\b1\s*/\s*cm\b|\bcm\s*\^?\s*[-−]\s*1\b|cm⁻¹", lowered))
 
 
+def is_binding_energy_axis(label: str) -> bool:
+    """True for an XPS binding-energy axis, which by convention runs high to low.
+
+    Matches "Binding Energy (eV)", "C1s Binding Energy (eV)", "binding_energy" and
+    "B.E. (eV)"; a kinetic or photon energy axis is drawn increasing.
+    """
+    lowered = str(label).lower().replace("_", " ")
+    if "kinetic" in lowered:
+        return False
+    return "binding energy" in lowered or bool(re.search(r"\bb\.\s?e\.", lowered))
+
+
+def runs_high_to_low(label: str) -> bool:
+    """True for axes drawn with values falling to the right: IR wavenumber, XPS binding energy."""
+    return is_wavenumber_axis(label) or is_binding_energy_axis(label)
+
+
+def orient_reversed_axes(figure, x_column: str | None) -> None:
+    """Reverse every 2D axes whose x axis shows ``x_column`` when that column runs high to low.
+
+    Applied to every plotter's figure, so overlay, subplot, line and scatter plots of an XPS
+    binding energy or an IR wavenumber all fall to the right. An axes already reversed is
+    left alone, and so are axes whose x label is another column (a histogram of Y, ...).
+    """
+    if not x_column or not runs_high_to_low(x_column):
+        return
+    for ax in getattr(figure, "axes", []):
+        if getattr(ax, "name", "") != "rectilinear" or ax.xaxis_inverted():
+            continue
+        label = getattr(ax.xaxis.label, "_physplot_source", None) or ax.get_xlabel()
+        if label.strip() == str(x_column).strip():
+            ax.invert_xaxis()
+
+
 def first_numeric_column(dataset) -> str:
     for column in dataset.dataframe.columns:
         values = pd.to_numeric(dataset.dataframe[column], errors="coerce")

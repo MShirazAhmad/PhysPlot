@@ -15,6 +15,7 @@ from .core.data_warnings import warn_new_nonfinite
 from .core.transformations import get_transform
 from .loaders import get_loader
 from .plotting_modules import PlotterRegistry
+from .plotting_modules.utils import orient_reversed_axes
 from .plotting_modules.fit_overlay import apply_lsq_fit_overlay
 from .steps.calculate_column import CalculateColumnStep
 from .steps.delete_columns import DeleteColumnsStep
@@ -219,6 +220,10 @@ class PhysPlot:
         plotter_config = {key: value for key, value in config.items() if key != "text"}
         base_plot_type, plot_config = registry.resolve_plot_type(plotter_id, plot_type, plotter_config)
         figure = plotter.plot(self.dataset, plot_type=base_plot_type, config=plot_config)
+        # Every plotter: an IR wavenumber or XPS binding-energy x axis falls to the right.
+        orient_reversed_axes(figure, self.dataset.column_roles and next(
+            (column for column, role in self.dataset.column_roles.items() if role == "X"), None
+        ))
         format_figure_units(figure)  # units in axis labels: "(\mu A)" shows as μA
         fit_result = apply_lsq_fit_overlay(figure, self.dataset, config.get("lsq_fit"))
         apply_text_overrides(figure, text_overrides)
