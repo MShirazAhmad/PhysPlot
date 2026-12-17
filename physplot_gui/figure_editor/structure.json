@@ -614,7 +614,7 @@
         "type": "choice",
         "get": "get_label_position",
         "set": "set_label_position",
-        "value_options": ["top", "bottom"]
+        "value_options": ["left", "right"]
       },
       "Alpha": {
         "type": "float",

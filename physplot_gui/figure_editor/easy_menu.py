@@ -208,8 +208,20 @@ class _Builder:
         if tip:
             action.setToolTip(tip)
         action.setEnabled(enabled)
-        action.triggered.connect(lambda _checked=False: callback())
+        action.triggered.connect(lambda _checked=False: self._run(text, callback))
         return action
+
+    def _run(self, text, callback):
+        """Run a menu choice; a refusal is shown in the line above the plot, never raised.
+
+        PhysPlot: with PyQt6 an exception leaving a slot can end the whole application
+        (tester report: the plot window stopped responding after an edit in Advanced Mode).
+        """
+        try:
+            callback()
+        except Exception as exc:  # noqa: BLE001 - every refusal is reported, none may escape
+            message = " ".join(str(exc).split())[:160] or type(exc).__name__
+            self.manager.editError.emit(f"{text.rstrip('…')} did not work: {message}")
 
     def change(self, label, obj, getter, setter, value, after=None):
         """Set ``obj.<setter>(value)`` as one undoable step."""
@@ -287,6 +299,8 @@ class _Builder:
         self.manager.selectionMessage.emit(f"Result: {sentence}")
 
     def analysis_menu(self, line):
+        if line.axes is None:
+            return  # a legend's sample line: it has no data of its own to analyse
         fit = self.menu.addMenu("Draw the best-fit curve")
         for kind in extras.FITS:
             self.act(fit, kind, lambda k=kind: self.say(extras.fit_curve(self.history, line, k)))

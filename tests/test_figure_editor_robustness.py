@@ -93,3 +93,39 @@ def test_editing_after_delete_does_not_raise():
     assert manager.selected_obj is None
     assert _property_count(manager) == 0
     manager.on_property_changed("Line Width", 3.0)  # a stale field's late signal
+
+
+def test_right_click_menu_choices_never_raise_out_of_the_menu():
+    """Tester report (Advanced Mode): "Show the average" on a line that is not in a plot (found
+    by trying every menu choice on every part) raised AttributeError out of the menu slot, which
+    can end PhysPlot. Every choice now reports instead."""
+    from matplotlib.lines import Line2D
+
+    from physplot_gui.figure_editor.easy_menu import build_menu
+
+    manager, axes, errors = _manager()
+    loose = Line2D([1, 2], [3, 4])
+    assert loose.axes is None
+    menu = build_menu(manager, loose)
+    texts = [a.text() for a in menu.actions()]
+    assert "Show the average" not in texts  # a legend sample has no data to analyse
+
+    def boom():
+        raise RuntimeError("refused")
+
+    from physplot_gui.figure_editor.easy_menu import _Builder
+
+    builder = _Builder(manager, axes.lines[0], None, None)
+    builder.act(builder.menu, "Try", boom).trigger()  # must not raise
+    assert errors and "Try did not work: refused" in errors[-1]
+
+
+def test_y_axis_label_position_offers_only_left_and_right():
+    import json
+    from pathlib import Path
+
+    import physplot_gui.figure_editor as fe
+
+    structure = json.loads((Path(fe.__file__).parent / "structure.json").read_text())
+    assert structure["YAxis"]["attributes"]["Label Position"]["value_options"] == ["left", "right"]
+    assert structure["XAxis"]["attributes"]["Label Position"]["value_options"] == ["top", "bottom"]
