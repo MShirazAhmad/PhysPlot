@@ -131,6 +131,7 @@ class PlotPane(QtWidgets.QFrame):
     pop_out_requested = Signal()
     close_requested = Signal()
     bigger_toggled = Signal(bool)
+    live_toggled = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -145,6 +146,10 @@ class PlotPane(QtWidgets.QFrame):
         title.setObjectName("PanelTitle")
         top.addWidget(title)
         top.addStretch(1)
+        self.live_button = tool_button("Live", "Keep this plot in step with the table: when a value, a column or "
+                                       "the X/Y choice changes, the plot changes with it")
+        self.live_button.setCheckable(True)
+        self.live_button.toggled.connect(self.live_toggled.emit)
         self.parts_button = tool_button("Parts && properties",
                                         "Show the list of the plot's parts and all their settings (advanced figure editor)")
         self.parts_button.setCheckable(True)
@@ -167,7 +172,7 @@ class PlotPane(QtWidgets.QFrame):
         self.pop_button = tool_button("Pop out", "Move the plots into their own window (for example on a second "
                                       "screen); its Dock into PhysPlot button brings them back",
                                       self.pop_out_requested.emit)
-        for button in (self.parts_button, self.export_button, self.style_button, self.copy_button,
+        for button in (self.live_button, self.parts_button, self.export_button, self.style_button, self.copy_button,
                        self.menu_button, help_button, self.bigger_button, self.pop_button):
             top.addWidget(button)
         close = QtWidgets.QToolButton()

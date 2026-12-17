@@ -105,3 +105,50 @@ def test_pop_out_and_dock_back():
     assert win._plot_editor is None and not win.plot_pane.isVisible()
     win.close()
     APP.processEvents()
+
+
+def test_live_plot_follows_the_table():
+    win = _window()
+    win.generate_module_plot("basic", "scatter")
+    pane = win.plot_pane
+    figure = win._live_spec["figure"]
+    ax = figure.get_axes()[0]
+    before = [tuple(p) for p in ax.collections[0].get_offsets()] if ax.collections and len(ax.collections[0].get_offsets()) else None
+    assert not pane.live_button.isChecked()
+    pane.live_button.click()
+    assert win._live_on
+    # change a value in the table: the plot on screen follows
+    win.central_table.table.item(3, 1).setText("40")
+    win.central_table.table_edited.emit()
+    win._live_refresh()
+    data = [artist for artist in ax.lines + ax.collections if not str(artist.get_label()).startswith("_physplot")][0]
+    values = data.get_ydata() if hasattr(data, "get_ydata") else data.get_offsets()[:, 1]
+    assert 40 in list(map(float, values))
+    assert before is None or before != [tuple(p) for p in ax.collections[0].get_offsets()]
+    pane.live_button.click()
+    assert not win._live_on
+    win._plot_editor.close()
+    win.close()
+    APP.processEvents()
+
+
+def test_sidebar_buttons_press_and_release_the_tools():
+    win = _window()
+    buttons = win._rail_buttons
+    assert not any(b.isChecked() for b in buttons.values())
+    buttons["transform"].click()
+    assert win.side_stack.isVisible() and buttons["transform"].isChecked()
+    buttons["plot"].click()  # one at a time: the Plot button takes over
+    assert buttons["plot"].isChecked() and not buttons["transform"].isChecked()
+    buttons["plot"].click()
+    assert not win.side_stack.isVisible() and not buttons["plot"].isChecked()
+    buttons["import"].click()
+    assert buttons["import"].isChecked() and win.side_panel() is win._import_panel
+    win.show_transform_chooser()  # opening from a menu presses the button too
+    assert buttons["transform"].isChecked() and not buttons["import"].isChecked()
+    buttons["sequence"].click()
+    assert buttons["sequence"].isChecked() and win._pipeline_editor.isVisible()
+    buttons["sequence"].click()
+    assert not win._pipeline_editor.isVisible() and not buttons["sequence"].isChecked()
+    win.close()
+    APP.processEvents()

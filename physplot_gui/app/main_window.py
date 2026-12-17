@@ -754,6 +754,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.central_table.rows_deleted.connect(self.record_row_delete)
         self.central_table.columns_deleted.connect(self.record_column_delete)
         self.central_table.table_edited.connect(self.sync_table_to_backend)
+        self.central_table.table_edited.connect(self._schedule_live)
         # Built-in tool areas: a side area right of the table (galleries, Apply forms, guides) and
         # a build area below it (the Pipeline Builder). Both are hidden until a tool opens there.
         self.side_stack = QtWidgets.QStackedWidget()
@@ -772,8 +773,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.work_split.setStretchFactor(0, 1)
         self.work_split.splitterMoved.connect(lambda *_a: self._save_layout())
         self._pipeline_editor = None
-        layout.addWidget(self.work_split, 1)
-        layout.addWidget(self._build_step_bar(), 0)
+        body = QtWidgets.QHBoxLayout()
+        body.setSpacing(6)
+        body.addWidget(self._build_rail(), 0)
+        body.addWidget(self.work_split, 1)
+        layout.addLayout(body, 1)
         layout.addWidget(self.mode_manager.stack, 0)
         self.mode_manager.stack.hide()
         self.status = PhysPlotStatusBar()
@@ -1695,6 +1699,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if editor is not None and editor.isVisible():
             editor.fill_library()  # new columns appear in the builder's library and drop-downs
             editor.refresh()
+        self._schedule_live()
 
     def sync_table_to_backend(self) -> None:
         """Copy the visible table contents into the backend dataset.
@@ -1958,36 +1963,167 @@ class MainWindow(QtWidgets.QMainWindow):
             sizes[self.top_split.indexOf(pane)] = plot
         self.top_split.setSizes(sizes)
 
-    def _build_step_bar(self) -> QtWidgets.QWidget:
-        """The three steps in order, as buttons under the table: 1 Import, 2 Transform, 3 Plot.
-        Each opens its own gallery-style screen beside the table (Import lists the loaders)."""
-        bar = QtWidgets.QFrame()
-        bar.setObjectName("stepBar")
-        row = QtWidgets.QHBoxLayout(bar)
-        row.setContentsMargins(8, 6, 8, 6)
-        row.setSpacing(8)
+    def _build_rail(self) -> QtWidgets.QWidget:
+        """The left sidebar: one press-in button per tool. Pressed shows the tool, released hides it.
 
-        def step(text, tip, slot=None):
+        1 Import, 2 Transform and 3 Plot open in the side area beside the table (one at a time);
+        Sequence opens the Pipeline Builder below it. Opening a tool from a menu presses its button too.
+        """
+        rail = QtWidgets.QFrame()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(136)
+        rail.setStyleSheet(
+            "QFrame#rail { background: #f1f5f9; border: 1px solid #d7dee8; border-radius: 8px; }"
+            "QFrame#rail QPushButton { text-align: left; padding: 9px 8px; border: 1px solid #cbd5e1;"
+            " border-radius: 7px; background: white; color: #0f172a; font-weight: 600; }"
+            "QFrame#rail QPushButton:hover { border-color: #0b65d8; }"
+            "QFrame#rail QPushButton:checked { background: #0b65d8; border-color: #0b65d8; color: white; }"
+            "QFrame#rail QLabel { color: #64748b; font-size: 11px; }")
+        column = QtWidgets.QVBoxLayout(rail)
+        column.setContentsMargins(8, 10, 8, 10)
+        column.setSpacing(7)
+
+        def tool(key, text, tip, opener, closer):
+            button = QtWidgets.QPushButton(text)
+            button.setCheckable(True)
+            button.setToolTip(tip + " (press again to hide it)")
+            button.setAccessibleName(text)
+            button.toggled.connect(lambda checked: opener() if checked else closer())
+            self._rail_buttons[key] = button
+            column.addWidget(button)
+
+        self._rail_buttons = {}
+        caption = QtWidgets.QLabel("STEPS")
+        column.addWidget(caption)
+        tool("import", "1  Import", "Open a file or folder, or pick a loader", self.show_import_panel, self.close_side_panel)
+        tool("transform", "2  Transform", "The gallery of calculations", self.show_transform_chooser, self.close_side_panel)
+        tool("plot", "3  Plot", "The gallery of plots", self.show_plot_chooser, self.close_side_panel)
+        column.addSpacing(8)
+        column.addWidget(QtWidgets.QLabel("BUILD"))
+        tool("sequence", "Sequence", "Connect blocks into a pipeline", self.show_pipeline_builder, self.close_pipeline_builder)
+        column.addStretch(1)
+        guide = QtWidgets.QPushButton("Start here")
+        guide.setToolTip("Step-by-step help")
+        guide.clicked.connect(lambda _c=False: self.show_start_here())
+        column.addWidget(guide)
+        self.rail = rail
+        return rail
+
+    def _sync_rail(self) -> None:
+        """Press the buttons of the tools that are showing, release the others."""
+        buttons = getattr(self, "_rail_buttons", None)
+        if not buttons:
+            return
+        panel = self._side_current
+        keys = {id(getattr(self, "_import_panel", None)): "import",
+                id(getattr(self, "_transform_chooser", None)): "transform",
+                id(getattr(self, "_plot_chooser", None)): "plot"}
+        owner = keys.get(id(panel)) or keys.get(id(getattr(panel, "back", None)))
+        if panel is None:
+            owner = None
+        editor = self._pipeline_editor
+        builder = editor is not None and not editor.isHidden()
+        for key, button in buttons.items():
+            button.blockSignals(True)  # only a press by the user opens or closes a tool
+            button.setChecked(builder if key == "sequence" else key == owner)
+            button.blockSignals(False)
+
+    def show_import_panel(self) -> None:
+        """Step 1 beside the table: open a file or folder, save the table, or choose a loader."""
+        from physplot_gui.widgets.side_panel import SidePanel
+
+        panel = SidePanel(self, "1  Import data")
+        self._import_panel = panel
+
+        def big(text, tip, slot):
             button = QtWidgets.QPushButton(text)
             button.setToolTip(tip)
-            button.setMinimumHeight(40)
-            button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
-            if slot is not None:
-                button.clicked.connect(lambda _checked=False: slot())
-            return button
+            button.setMinimumHeight(38)
+            button.clicked.connect(lambda _c=False: slot())
+            panel.body.addWidget(button)
 
-        self.step_import = step("1   Import data  \u25be", "Open a file or folder, or pick a loader")
-        self.step_import.setMenu(self.data_menu)
-        self.step_transform = step("2   Transform  \u2192", "Open the gallery of calculations", self.show_transform_chooser)
-        self.step_plot = step("3   Plot  \u2192", "Open the gallery of plots", self.show_plot_chooser)
-        self.step_pipeline = step("Build a sequence", "Connect blocks into a pipeline", self.show_pipeline_builder)
-        self.step_guide = step("Start here (guided)", "Step-by-step help", self.show_start_here)
-        for index, button in enumerate((self.step_import, self.step_transform, self.step_plot)):
-            row.addWidget(button, 3)
-        row.addSpacing(16)
-        row.addWidget(self.step_pipeline, 2)
-        row.addWidget(self.step_guide, 2)
-        return bar
+        big("Open a data file…", "Pick a file; the loader is chosen for you", lambda: self.import_data("auto"))
+        big("Open a whole folder…", "Load every file in a folder", self.import_folder)
+        big("Save the table as a file…", "Export the current table", self.export_data)
+        hint = QtWidgets.QLabel("Or choose how the file is read:")
+        panel.body.addSpacing(6)
+        panel.body.addWidget(hint)
+        for entry in self.backend_loader_entries():
+            button = QtWidgets.QPushButton(entry["display_name"])
+            button.setEnabled(entry.get("enabled", True))
+            button.clicked.connect(lambda _c=False, e=entry: self.import_data(e))
+            panel.body.addWidget(button)
+        panel.body.addStretch(1)
+        self.show_side_panel(panel)
+
+    # live plot --------------------------------------------------------------------------------------
+
+    def _remember_live(self, figure, plotter_id: str, plot_type: str, config: dict) -> None:
+        """Note how the newest plot was drawn, so *Live* can draw it again when the table changes."""
+        self._live_spec = {"figure": figure, "plotter": plotter_id, "plot_type": plot_type, "config": dict(config or {})}
+        self._schedule_live()
+
+    def set_live_plot(self, on: bool) -> None:
+        """*Live* in the plot's title row: the plot follows the table while this is on."""
+        self._live_on = bool(on)
+        pane = getattr(self, "plot_pane", None)
+        if pane is not None and pane.live_button.isChecked() != self._live_on:
+            pane.live_button.blockSignals(True)
+            pane.live_button.setChecked(self._live_on)
+            pane.live_button.blockSignals(False)
+        if self._live_on:
+            self.status.set_message("Live plot on: the plot follows the table")
+            self._schedule_live()
+        else:
+            self.status.set_message("Live plot off")
+
+    def _schedule_live(self, *_args) -> None:
+        if not getattr(self, "_live_on", False) or getattr(self, "_live_spec", None) is None:
+            return
+        timer = getattr(self, "_live_timer", None)
+        if timer is None:
+            timer = self._live_timer = QtCore.QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._live_refresh)
+        timer.start(250)  # typing fast gives one redraw, not one per key
+
+    def _live_refresh(self) -> None:
+        """Draw the plot again from the table and move the new numbers into the plot on screen."""
+        spec = getattr(self, "_live_spec", None)
+        if spec is None or getattr(self, "_live_busy", False) or not getattr(self, "_live_on", False):
+            return
+        editor = getattr(self, "_plot_editor", None)
+        figure = spec["figure"]
+        try:
+            manager = editor.manager_for(figure) if editor is not None else None
+        except RuntimeError:
+            manager = None
+        if manager is None:  # the plot was closed
+            self._live_spec = None
+            return
+        from physplot_gui.app.live_plot import copy_plot_data
+
+        self._live_busy = True
+        pp = self.state.pp
+        last = getattr(pp, "last_figure", None)
+        fresh = None
+        try:
+            self.state.refresh_dataset_values(self.central_table.to_dataframe())
+            fresh = pp.plot_with_module(spec["plotter"], spec["plot_type"], record=False, **spec["config"])
+            if copy_plot_data(figure, fresh):
+                manager.canvas.draw_idle()
+                self.status.set_message("Live plot updated")
+            else:
+                self.status.set_message("Live plot: this plot changed shape. Choose the plot again to redraw it.")
+        except Exception as exc:
+            self.status.set_message(f"Live plot waits: {exc}")
+        finally:
+            pp.last_figure = last
+            if fresh is not None:
+                import matplotlib.pyplot as plt
+
+                plt.close(fresh)
+            self._live_busy = False
 
     def _set_panels_wanted(self, on: bool) -> None:
         """The three working panels stay hidden unless View > Show the bottom panels asks for them;
@@ -2004,6 +2140,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mode_manager.stack.setVisible(wanted and not builder_open and not bigger)
         if builder_open and bigger:
             editor.hide()  # the bigger plot takes the builder's place too; reopening it brings it back
+        self._sync_rail()
 
     # built-in plots ---------------------------------------------------------------------------------
 
@@ -2022,6 +2159,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.plot_pane.pop_out_requested.connect(self.pop_out_plots)
             self.plot_pane.close_requested.connect(self.close_plots)
             self.plot_pane.bigger_toggled.connect(self.set_plot_bigger)
+            self.plot_pane.live_toggled.connect(self.set_live_plot)
         return self.plot_pane
 
     def dock_plots(self, editor=None) -> None:
@@ -2091,6 +2229,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 pass
 
     def _plots_closed(self) -> None:
+        self._live_spec = None
         pane = getattr(self, "plot_pane", None)
         if pane is not None:
             try:
@@ -2140,6 +2279,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._fit_top_split()
         focus = getattr(panel, "search", None) or panel
         focus.setFocus()
+        self._sync_rail()
 
     def close_side_panel(self) -> None:
         """Close the side area and every panel in it; the table gets the room back."""
@@ -2152,6 +2292,7 @@ class MainWindow(QtWidgets.QMainWindow):
             widget.deleteLater()
         self.side_stack.hide()
         self.central_table.setFocus()
+        self._sync_rail()
 
     def show_pipeline_builder(self) -> None:
         """Open the Pipeline Builder below the table, in place of the lower panels.
@@ -2179,6 +2320,7 @@ class MainWindow(QtWidgets.QMainWindow):
             height = max(260, min(height, total - 140))
             self.work_split.setSizes([max(1, total - height), height])
         editor.search.setFocus()
+        self._sync_rail()
 
     def close_pipeline_builder(self) -> None:
         """Hide the Pipeline Builder (its diagram is kept) and bring back the lower panels."""
@@ -2188,6 +2330,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._save_layout()
         editor.hide()
         self._update_lower_area()
+        self._sync_rail()
 
     def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str] | None:
         """Run a wired pipeline: import, calculate, then plot and export if the diagram has those blocks.
@@ -2577,6 +2720,7 @@ class MainWindow(QtWidgets.QMainWindow):
             workflow_index = len(self.state.pp.workflow) - 1 if self.state.pp.workflow else None
             apply_style_module(figure, self._selected_style_module())
             self._show_module_figure(figure, "basic: scatter")
+            self._remember_live(figure, "basic", "scatter", {})
             self._append_sequence(
                 "Generate Plot",
                 f"Create {self._current_plot_mode()} plot",
@@ -3279,6 +3423,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 apply_style_module(figure, style_module)
                 figure._physplot_workflow_index = workflow_index
                 self._show_module_figure(figure, f"{plotter_id}: {plot_type}")
+                self._remember_live(figure, plotter_id, plot_type, plot_config)
             elif plotter_id in self._custom_plotters:
                 if fit_config:
                     raise ValueError("LSQ fit from Simple Mode is available for backend plotter modules.")
@@ -3292,6 +3437,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 apply_style_module(figure, style_module)
                 figure._physplot_workflow_index = workflow_index
                 self._show_module_figure(figure, f"{plotter_id}: {plot_type}")
+                self._remember_live(figure, plotter_id, plot_type, plot_config)
             self._append_sequence(
                 "Generate Plot",
                 plot_details(plotter_id, plot_type, fit_config),
