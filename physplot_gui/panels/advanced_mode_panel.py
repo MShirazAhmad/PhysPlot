@@ -102,10 +102,10 @@ from .recorder_mode_panel import RecorderModePanel, SequenceTablePanel
 
 #: What the Build Protocol tab is for, in plain words (shown above its table).
 PROTOCOL_GUIDE = (
-    "<b>Your recipe.</b> Everything you do in Simple Mode (load a file, set roles, transform, "
-    "plot) is listed here in order. <b>Double-click</b> a step to change its values, untick "
-    "<b>On</b> to skip it, <b>Delete</b> to remove it, then <b>Apply This Sequence</b> to redo "
-    "the steps. <b>Export Sequence.py</b> saves the recipe for new files."
+    "<b>Your recipe.</b> Everything you do (load a file, choose X and Y, calculate, plot) is "
+    "listed here in plain words, in the order it runs. <b>Double-click</b> a step to change it, "
+    "untick <b>On</b> to skip it, click <b>×</b> to remove it, then <b>Apply This Sequence</b> to "
+    "redo the steps. <b>Export Sequence.py</b> saves the recipe for new files."
 )
 #: What the Run Sequence tab is for, in plain words (shown above its controls).
 RUN_GUIDE = (

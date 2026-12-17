@@ -1065,7 +1065,11 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         menu = self.fit_style_menu
         menu.clear()
-        presets = list_fit_style_presets()
+        # A preset that only repeats the Fit Line defaults changes nothing (the bundled
+        # "Default LSQ Fit" is exactly the defaults: dashed, width 2, no label, legend on),
+        # so it is not offered; with no other preset the menu is hidden (tester feedback 6).
+        presets = [p for p in list_fit_style_presets() if not self._same_as_fit_defaults(p.get("style"))]
+        menu.menuAction().setVisible(bool(presets))
         for preset in presets:
             action = menu.addAction(preset["name"])
             action.triggered.connect(lambda checked=False, style=preset.get("style"): self.apply_fit_style(style))
@@ -1076,6 +1080,17 @@ class MainWindow(QtWidgets.QMainWindow):
             "Re-scan config/figureforge_fit_styles"
         )
         menu.setToolTipsVisible(True)
+
+    @staticmethod
+    def _same_as_fit_defaults(style: dict | None) -> bool:
+        """True when a fit-line preset holds exactly the Fit Line defaults of the Plotter panel."""
+        style = style or {}
+        try:
+            width = float(style.get("line_width", 2.0))
+        except (TypeError, ValueError):
+            return False
+        return (str(style.get("label", "")) == "" and str(style.get("line_style", "--")) == "--"
+                and abs(width - 2.0) < 1e-9 and bool(style.get("show_legend", True)))
 
     def apply_fit_style(self, style: dict | None) -> None:
         """Copy a fit-style preset into Simple Mode's Fit Line controls."""
@@ -2641,26 +2656,34 @@ class MainWindow(QtWidgets.QMainWindow):
         """The column with the Group role, or ``None``."""
         return next((column for column, role in self.state.roles.items() if role == "Group"), None)
 
-    def open_group_setup(self) -> bool:
-        """Open *Group Setup* and apply the chosen grouping. Returns ``True`` when applied.
+    def open_group_setup(self, then=None) -> bool:
+        """Show *Group Setup* beside the table; *Apply Groups* applies the chosen grouping.
 
         Groups come from an existing column (it gets the Group role) or from row ranges,
         which write a *Group* column. Either way one *Set Groups* protocol row is recorded,
         holding the cell edits and the role, so the grouping replays with the sequence.
+        ``then`` is called after the groups are applied (for example to draw the plot that
+        needed them). Returns ``True`` when the panel was shown.
         """
         self.sync_table_to_backend()
         frame = self.state.dataframe
         if frame.empty:
             self.status.set_message("Enter or import data before setting up groups")
             return False
-        dialog = GroupSetupDialog(frame, self.group_column(), self, roles=self.state.roles)
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-            return False
-        try:
-            self.apply_group_spec(dialog.result_spec())
-        except Exception as exc:
-            self._error("Group setup failed", exc)
-            return False
+
+        def apply(spec):
+            try:
+                self.apply_group_spec(spec)
+            except Exception as exc:
+                self._error("Group setup failed", exc)
+                return
+            if then is not None:
+                then()
+
+        self._group_setup = GroupSetupDialog(frame, self.group_column(), self, roles=self.state.roles,
+                                             on_apply=apply)
+        self.show_side_panel(self._group_setup)
+        self.status.set_message("Choose the groups in the panel beside the table")
         return True
 
     def apply_group_spec(self, spec: dict) -> None:

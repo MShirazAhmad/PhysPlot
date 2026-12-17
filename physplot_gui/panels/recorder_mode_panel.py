@@ -32,11 +32,11 @@ Protocol Sequence*, and ``wiki/GUI-Walkthrough.md``) and in the
 form a single row, and **Apply Code to Table** is hidden in this view)::
 
     +- Protocol Sequence from Simple Mode ---------------- [Table] [Code]  Tracking: ON -+
-    | # | Operation     | Details              | Target/File/Column | Status  | Delete   |
-    |---+---------------+----------------------+--------------------+---------+----------|
-    | 1 | File Loader   | Auto Loader (colu... | scan.xrdml         | OK      | [Delete] |
-    | 2 | Transform     | normalize_max        | Y -> Y_norm        | Failed  | [Delete] |
-    | 3 | Generate Plot | Create basic scatter | Plotter Module     | Skipped | [Delete] |
+    | On | # | What this step does                                       | Status  | x |
+    |----+---+-----------------------------------------------------------+---------+---|
+    | [x]| 1 | Open the file “scan.xrdml” with the Auto Loader (colu...  | OK      | x |
+    | [x]| 2 | Calculate “Y_norm” from “Y” (normalize_max)               | Failed  | x |
+    | [x]| 3 | Draw the plot: basic scatter                              | Skipped | x |
     |                                                                                    |
     | [Import Sequence.py] [Export Sequence.py] [Apply This Sequence]                    |
     | [Apply Code to Table] [Copy as Script] [Clear Sequence]                            |
@@ -189,6 +189,59 @@ NUMBER_COLUMN = 1
 TEXT_COLUMNS = (2, 3, 4)
 STATUS_COLUMN = 5
 DELETE_COLUMN = 6
+#: The plain-language sentence of each step ("Use “Time (s)” as X, across the bottom").
+#: The technical Operation / Details / Target columns stay in the table (hidden; shown in the
+#: sentence's tooltip) so code and tests that read them keep working.
+SENTENCE_COLUMN = 7
+ROLE_WORDS = {"X": "X (across the bottom)", "Y": "Y (up the side)", "Y2": "the second Y axis",
+              "X Error": "the X error bars", "Y Error": "the Y error bars", "Group": "the groups",
+              "Label": "the point labels", "Batch Key": "the batch key", "Fit Weight": "the fit weights"}
+
+
+def _pretty(text: str) -> str:
+    """Units in brackets written with their symbols: ``Current (\\mu A)`` → ``Current (μA)``."""
+    import re
+
+    from physplot.core.units import _plain
+
+    return re.sub(r"\(([^()]*)\)", lambda m: f"({_plain(m.group(1))})", str(text))
+
+
+def plain_sentence(row: dict) -> str:
+    """One sentence in plain words for a protocol row (what the step does to the data)."""
+    action = str(row.get("action", ""))
+    details = _pretty(row.get("details", ""))
+    target = _pretty(row.get("target", ""))
+    if action.startswith("Set ") and details.startswith("Set column as "):
+        role = details[len("Set column as "):]
+        return f"Use “{target}” as {ROLE_WORDS.get(role, role)}"
+    if action == "Clear Role":
+        return f"Stop using “{target}” in the plot"
+    if action == "File Loader":
+        return f"Open the file “{target}”" + (f" with the {details}" if details else "")
+    if action == "Transform":
+        source, _, result = target.partition(" -> ")
+        if result:
+            return f"Calculate “{result}” from “{source}” ({details})"
+        return f"Calculate {details}"
+    if action == "Generate Plot":
+        what = details[len("Create "):] if details.startswith("Create ") else details
+        return f"Draw the plot: {what}"
+    if action == "Rename Column":
+        old, _, new = details.partition(" -> ")
+        return f"Rename the column “{old}” to “{new}”" if new else f"Rename a column ({details})"
+    if action == "Edit Cell":
+        return f"Type “{target}” into {details}"
+    if action == "Delete Rows":
+        return f"Delete {details.lower()}"
+    if action in ("Delete Columns", "Delete columns"):
+        return f"Delete the columns {details if action == 'Delete Columns' else target}"
+    if action == "Set Groups":
+        return details
+    if action == "Column Roles":
+        return "Set which column is X, Y and so on"
+    parts = [action] + [part for part in (details, target) if part]
+    return ": ".join(parts[:2]) + (f" ({parts[2]})" if len(parts) > 2 else "")
 DISABLED_TEXT = "#94a3b8"
 STATUS_STYLES = {
     "ok": ("OK", "#12823b"),
@@ -340,13 +393,25 @@ class SequenceTablePanel(QtWidgets.QFrame):
         layout.addLayout(header)
         self.stack = QtWidgets.QStackedWidget()
         self._populating = False
-        self.timeline = QtWidgets.QTableWidget(0, 7)
-        self.timeline.setHorizontalHeaderLabels(["On", "#", "Operation", "Details", "Target/File/Column", "Status", "Delete"])
+        self.timeline = QtWidgets.QTableWidget(0, 8)
+        self.timeline.setHorizontalHeaderLabels(["On", "#", "Operation", "Details", "Target/File/Column", "Status",
+                                                 "", "What this step does"])
         self.timeline.horizontalHeaderItem(ENABLED_COLUMN).setToolTip("Untick to keep a step in the sequence without running it.")
+        self.timeline.horizontalHeaderItem(SENTENCE_COLUMN).setToolTip(
+            "Each step in plain words, in the order it runs. Hover a step for its technical details.")
         header_view = self.timeline.horizontalHeader()
-        header_view.setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        for column in (ENABLED_COLUMN, NUMBER_COLUMN, STATUS_COLUMN):
-            header_view.setSectionResizeMode(column, QtWidgets.QHeaderView.ResizeToContents)
+        header_view.setSectionResizeMode(QtWidgets.QHeaderView.ResizeToContents)
+        header_view.setSectionResizeMode(SENTENCE_COLUMN, QtWidgets.QHeaderView.Stretch)
+        header_view.setStretchLastSection(False)
+        header_view.moveSection(header_view.visualIndex(SENTENCE_COLUMN), 2)  # On | # | sentence | Status | x
+        for column in TEXT_COLUMNS:  # the technical columns: in the sentence's tooltip instead
+            self.timeline.setColumnHidden(column, True)
+        self.timeline.setColumnHidden(DELETE_COLUMN, not show_delete)
+        self.timeline.setWordWrap(False)
+        self.timeline.setShowGrid(False)
+        self.timeline.setAlternatingRowColors(True)
+        self.timeline.verticalHeader().setDefaultSectionSize(26)
+        self.timeline.cellClicked.connect(self._cell_clicked)
         self.timeline.verticalHeader().hide()
         self.timeline.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.timeline.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
@@ -422,14 +487,26 @@ class SequenceTablePanel(QtWidgets.QFrame):
                     item.setFont(font)
                 self.timeline.setItem(index, column, item)
             self.timeline.setItem(index, STATUS_COLUMN, self._status_item(row))
+            sentence = QtWidgets.QTableWidgetItem(f"{plain_sentence(row)}")
+            sentence.setFlags(sentence.flags() & ~QtCore.Qt.ItemIsEditable)
+            sentence.setToolTip(f"{row.get('action', '')}: {row.get('details', '')}"
+                                + (f"  →  {row.get('target')}" if row.get("target") else "")
+                                + ("\nDouble-click to change this step." if self.show_delete else ""))
+            if enabled is False:
+                sentence.setForeground(QtGui.QBrush(QtGui.QColor(DISABLED_TEXT)))
+                font = sentence.font()
+                font.setItalic(True)
+                sentence.setFont(font)
+            self.timeline.setItem(index, SENTENCE_COLUMN, sentence)
+            # A plain cell, not a button widget: cell widgets stayed behind as a stray
+            # "Delete" button over the first row after the table was rebuilt.
+            item = QtWidgets.QTableWidgetItem("×" if self.show_delete else "")
+            item.setFlags(item.flags() & ~QtCore.Qt.ItemIsEditable)
+            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             if self.show_delete:
-                delete_button = QtWidgets.QPushButton("Delete")
-                delete_button.clicked.connect(lambda checked=False, i=index: self._delete_row(i))
-                self.timeline.setCellWidget(index, DELETE_COLUMN, delete_button)
-            else:
-                item = QtWidgets.QTableWidgetItem("")
-                item.setFlags(item.flags() & ~QtCore.Qt.ItemIsEditable)
-                self.timeline.setItem(index, DELETE_COLUMN, item)
+                item.setForeground(QtGui.QBrush(QtGui.QColor("#d21f2b")))
+                item.setToolTip(f"Delete step {index + 1}")
+            self.timeline.setItem(index, DELETE_COLUMN, item)
 
     def _enabled_item(self, enabled: bool | None) -> QtWidgets.QTableWidgetItem:
         """Checkbox cell; rows without replayable steps get an empty cell."""
@@ -462,6 +539,10 @@ class SequenceTablePanel(QtWidgets.QFrame):
         # Defer: the handler rebuilds this table, which must not happen while
         # Qt is still delivering the signal for one of its items.
         QtCore.QTimer.singleShot(0, lambda: self.actions.set_timeline_row_enabled(row, enabled))
+
+    def _cell_clicked(self, row: int, column: int) -> None:
+        if column == DELETE_COLUMN and self.show_delete:
+            self._delete_row(row)
 
     def _row_double_clicked(self, row: int, column: int) -> None:
         if column in (ENABLED_COLUMN, DELETE_COLUMN):

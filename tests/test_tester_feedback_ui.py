@@ -346,3 +346,48 @@ def test_every_style_change_is_recorded_and_replayed(window):
     assert fresh.axes[0].lines[0].get_color() == "#d62728"
     assert tuple(fresh.axes[0].get_xlim()) == (0.0, 10.0) and not fresh.axes[0].lines[0].get_visible()  # the redone hide is replayed too
     assert apply_edits(fresh, {"0.line.0|__class__": 1, "9.line.0|set_color": "red", "0.line.0|set_color": "blue"}) == 1
+
+
+def test_plain_keyboard_units_are_written_with_symbols():
+    assert unit_html("deg") == "°" and unit_html("degC") == "°C"
+    assert unit_html("um") == "μm" and unit_html("uA") == "μA" and unit_html("kOhm") == "kΩ"
+    assert unit_html("Angstrom") == "Å"
+    assert unit_html("mbar") == "mbar" and unit_html("mol") == "mol" and unit_html("counts") == "counts"
+    assert unit_mathtext("um") == "$\\mathregular{\\mu{}m}$"
+
+
+def test_group_setup_opens_beside_the_table_and_then_draws(window):
+    window.state.pp.dataset.add_column("Batch", ["a", "a", "b", "b"], {"title": "Batch"})
+    window.central_table.set_dataframe(window.state.dataframe, window.state.roles)
+    panel = window.mode_manager.panels["Simple"]
+    drawn = []
+    assert panel._open_groups(then=lambda: drawn.append(True))
+    setup = window.side_panel()
+    assert setup is window._group_setup and setup.window() is window  # not a window of its own
+    assert setup.column.currentData() == "Batch"
+    setup.apply_button.click()
+    assert window.side_panel() is None and window.state.roles["Batch"] == "Group" and drawn == [True]
+    assert panel.gallery.click("overlay", "overlay_by_group")
+    assert [line.get_label() for line in window.state.pp.last_figure.axes[0].lines] == ["a", "b"]
+
+
+def test_protocol_steps_read_as_plain_sentences(window):
+    from physplot_gui.panels.recorder_mode_panel import DELETE_COLUMN, SENTENCE_COLUMN
+
+    window._refresh_all()
+    table = window.mode_manager.panels["Advanced"].sequence_builder.timeline
+    sentences = [table.item(row, SENTENCE_COLUMN).text() for row in range(table.rowCount())]
+    assert sentences[-2:] == ["Use “Time (s)” as X (across the bottom)", "Use “Current (μA)” as Y (up the side)"]
+    assert all(table.isColumnHidden(c) for c in (2, 3, 4)) and table.cellWidget(0, DELETE_COLUMN) is None
+    before = table.rowCount()
+    table.cellClicked.emit(before - 1, DELETE_COLUMN)  # the x deletes the step
+    QtWidgets.QApplication.processEvents()
+    assert table.rowCount() == before - 1
+
+
+def test_fit_line_style_menu_hides_presets_that_change_nothing(window):
+    assert window._same_as_fit_defaults({"line_style": "--", "line_width": 2.0, "label": "", "show_legend": True})
+    assert not window._same_as_fit_defaults({"line_style": ":", "line_width": 2.0})
+    window._populate_fit_style_menu()
+    names = [a.text() for a in window.fit_style_menu.actions()]
+    assert "Default LSQ Fit" not in names
