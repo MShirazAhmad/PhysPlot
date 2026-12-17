@@ -1,0 +1,106 @@
+"""Plots open inside the main window (right of the table), can pop out and dock back."""
+
+from __future__ import annotations
+
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pandas as pd  # noqa: E402
+
+from physplot.qt_compat import QtCore, QtWidgets  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _window(width=1500, height=930):
+    from physplot_gui.app.main_window import MainWindow
+
+    settings = QtCore.QSettings("PhysLab", "PhysPlot")
+    for key in ("plot/docked", "plot/bigger", "plot/parts", "layout/plot_width", "layout/side_width"):
+        settings.remove(key)
+    win = MainWindow()
+    win.state.load_dataframe(pd.DataFrame({"t (s)": [1.0, 2, 3, 4], "v (V)": [2.0, 4, 6, 9]}), name="d")
+    win.central_table.set_dataframe(win.state.dataframe, win.state.roles)
+    win._refresh_all()
+    win.resize(width, height)
+    win.show()
+    APP.processEvents()
+    win.set_column_role("t (s)", "X")
+    win.set_column_role("v (V)", "Y")
+    win.mode_manager.panels["Simple"].gallery.click("basic", "scatter")
+    APP.processEvents()
+    return win
+
+
+def test_plot_opens_in_the_main_window_with_its_tools():
+    win = _window()
+    editor = win._plot_editor
+    assert not editor.isWindow() and editor.window() is win and win.plot_pane.isVisible()
+    assert win.plot_pane.editor is editor and not editor.menuBar().isVisible()
+    assert win.plot_canvas() is editor.fm.canvas and win.plot_canvas().height() > 250
+    # The window's menus are under Menu; Undo keeps its shortcut while the plot has the focus.
+    titles = [a.text() for a in win.plot_pane.menu_button.menu().actions()]
+    assert {"File", "Edit"} <= set(titles)
+    assert editor.undo_action.shortcut().toString() == "Ctrl+Z"
+    assert editor.undo_action in editor.actions()
+    # Main-window shortcuts stay with the main window while docked.
+    from physplot_gui.widgets.plot_pane import _leaf_actions
+
+    keys = {a.text(): a.shortcut().toString() for a in _leaf_actions(editor.menuBar())}
+    assert keys.get("Open...", "") == "" and "Ctrl+O" not in keys.values() and "Ctrl+S" not in keys.values()
+    win.plot_pane.parts_button.setChecked(True)
+    assert editor.left_splitter.isVisible()
+    win.plot_pane.parts_button.setChecked(False)
+    assert not editor.left_splitter.isVisible()
+    editor.close()
+    win.close()
+    APP.processEvents()
+
+
+def test_bigger_plot_hides_the_panels_below_and_is_remembered():
+    win = _window()
+    pane = win.plot_pane
+    if pane.bigger_button.isChecked():
+        pane.bigger_button.click()
+    assert win.mode_manager.stack.isVisible()
+    pane.bigger_button.click()
+    assert not win.mode_manager.stack.isVisible() and pane.bigger_button.text() == "Show panels"
+    assert QtCore.QSettings("PhysLab", "PhysPlot").value("plot/bigger") == "true"
+    win.mode_manager.set_mode("Advanced")  # choosing a mode shows its panel again
+    assert win.mode_manager.stack.isVisible() and not pane.bigger_button.isChecked()
+    win._plot_editor.close()
+    win.close()
+    APP.processEvents()
+
+
+def test_small_window_gives_the_plot_the_height():
+    win = _window(1100, 720)
+    assert win.plot_pane.bigger_button.isChecked() and not win.mode_manager.stack.isVisible()
+    assert win.plot_canvas().height() > 250
+    win._plot_editor.close()
+    win.close()
+    APP.processEvents()
+
+
+def test_pop_out_and_dock_back():
+    win = _window()
+    editor = win._plot_editor
+    win.pop_out_plots()
+    APP.processEvents()
+    assert editor.isWindow() and editor.menuBar().isVisible() and not win.plot_pane.isVisible()
+    assert QtCore.QSettings("PhysLab", "PhysPlot").value("plot/docked") == "false"
+    assert editor._dock_action.isVisible()
+    # a new plot goes to the popped-out window
+    win.mode_manager.panels["Simple"].gallery.click("basic", "line")
+    APP.processEvents()
+    assert editor.tab_widget.count() == 2 and editor.isWindow()
+    editor._dock_action.trigger()
+    APP.processEvents()
+    assert not editor.isWindow() and win.plot_pane.isVisible() and win.plot_pane.editor is editor
+    assert QtCore.QSettings("PhysLab", "PhysPlot").value("plot/docked") == "true"
+    win.close_plots()  # the x of the plot area
+    APP.processEvents()
+    assert win._plot_editor is None and not win.plot_pane.isVisible()
+    win.close()
+    APP.processEvents()

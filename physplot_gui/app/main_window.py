@@ -32,9 +32,11 @@ window from the user's point of view.
     |    2 |            |    0.5     |    1.9     |       central spreadsheet table        |
     |   .. |            |            |            |       (CentralTable, spare height)     |
     +--------------------------------------------------------------------------------------+
-    | (built-in panels: Plot/Transformation Gallery, Apply forms and the Help me guides  |
-    |  open in a side area right of the table; the Pipeline Builder opens below the table |
-    |  in place of the lower mode panel; all in resizable, remembered splitters)          |
+    | (built-in areas: plots open right of the table (Bigger plot hides the panels below; |
+    |  Pop out / Dock into PhysPlot move them to and from a window of their own);        |
+    |  galleries, Apply forms, Group Setup and the Help me guides open in a side area     |
+    |  right of them; the Pipeline Builder opens below the table in place of the lower    |
+    |  mode panel; all in resizable splitters remembered in QSettings)                    |
     +--------------------------------------------------------------------------------------+
     | Lower mode panel (QStackedWidget owned by ModeManager)                               |
     |   Simple:   [1. Data Importer] [2. Mathematical Transformation] [3. Plotter Module]  |
@@ -1649,6 +1651,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         self.state.mode = mode
         self.mode_switcher.set_mode(mode)
+        if getattr(self, "_plot_bigger", False):
+            self.set_plot_bigger(False)  # show the panels of the mode just chosen
         self.status.set_message("Ready")
         self._refresh_all()
 
@@ -1917,13 +1921,159 @@ class MainWindow(QtWidgets.QMainWindow):
         return QtCore.QSettings("PhysLab", "PhysPlot")
 
     def _save_layout(self) -> None:
-        """Remember the width of the side area and the height of the build area (QSettings)."""
+        """Remember the widths of the plot and side areas and the height of the build area (QSettings)."""
         settings = self._layout_settings()
+        sizes = self.top_split.sizes()
         if self.side_stack.isVisible():
-            settings.setValue("layout/side_width", self.top_split.sizes()[1])
+            settings.setValue("layout/side_width", sizes[self.top_split.indexOf(self.side_stack)])
+        pane = getattr(self, "plot_pane", None)
+        if pane is not None and pane.isVisible():
+            settings.setValue("layout/plot_width", sizes[self.top_split.indexOf(pane)])
         editor = self._pipeline_editor
         if editor is not None and editor.isVisible():
             settings.setValue("layout/build_height", self.work_split.sizes()[1])
+
+    def _fit_top_split(self) -> None:
+        """Share the width right of the table: the plot area and the side area get their
+        remembered widths (plot about 60 %, side panel 470 px by default), the table the rest."""
+        settings = self._layout_settings()
+        total = sum(self.top_split.sizes()) or self.width()
+        pane = getattr(self, "plot_pane", None)
+        side = int(settings.value("layout/side_width", 0) or 0) or 470 if self.side_stack.isVisible() else 0
+        plot = 0
+        if pane is not None and pane.isVisible():
+            plot = int(settings.value("layout/plot_width", 0) or 0) or int(total * 0.6)
+        room = max(0, total - 260)  # the table keeps at least 260 px
+        if side + plot > room:
+            scale = room / max(1, side + plot)
+            side, plot = int(side * scale), int(plot * scale)
+        sizes = [0] * self.top_split.count()
+        sizes[0] = max(1, total - side - plot)
+        if side:
+            sizes[self.top_split.indexOf(self.side_stack)] = side
+        if plot:
+            sizes[self.top_split.indexOf(pane)] = plot
+        self.top_split.setSizes(sizes)
+
+    def _update_lower_area(self) -> None:
+        """The lower panels show unless the Pipeline Builder or *Bigger plot* has their place."""
+        editor = self._pipeline_editor
+        builder_open = editor is not None and not editor.isHidden()
+        bigger = getattr(self, "_plot_bigger", False)
+        self.mode_manager.stack.setVisible(not builder_open and not bigger)
+        if builder_open and bigger:
+            editor.hide()  # the bigger plot takes the builder's place too; reopening it brings it back
+
+    # built-in plots ---------------------------------------------------------------------------------
+
+    def plots_docked(self) -> bool:
+        """Whether plots open in the main window (``True``) or in a window of their own."""
+        return str(self._layout_settings().value("plot/docked", "true")).lower() != "false"
+
+    def _ensure_plot_pane(self):
+        from physplot_gui.widgets.plot_pane import PlotPane
+
+        if getattr(self, "plot_pane", None) is None:
+            self.plot_pane = PlotPane()
+            self.plot_pane.hide()
+            self.top_split.insertWidget(1, self.plot_pane)
+            self.top_split.setStretchFactor(1, 1)
+            self.plot_pane.pop_out_requested.connect(self.pop_out_plots)
+            self.plot_pane.close_requested.connect(self.close_plots)
+            self.plot_pane.bigger_toggled.connect(self.set_plot_bigger)
+        return self.plot_pane
+
+    def dock_plots(self, editor=None) -> None:
+        """Put the plot window into the main window, right of the table (and remember that)."""
+        editor = editor or getattr(self, "_plot_editor", None)
+        if editor is None:
+            return
+        pane = self._ensure_plot_pane()
+        dock = getattr(editor, "_dock_action", None)
+        if dock is not None:
+            dock.setVisible(False)
+        pane.attach(editor)
+        was_visible = pane.isVisible()
+        pane.show()
+        if not was_visible:
+            self._fit_top_split()
+        self._layout_settings().setValue("plot/docked", "true")
+        bigger = str(self._layout_settings().value("plot/bigger", "false")).lower() == "true"
+        if not bigger and self.top_split.height() < 480 and self.mode_manager.stack.isVisible():
+            # A short window would leave the plot a strip: give it the lower panels' height
+            # for now (not remembered; Bigger plot gives the panels back).
+            self.set_plot_bigger(True, remember=False)
+        elif bigger != getattr(self, "_plot_bigger", False):
+            pane.bigger_button.setChecked(bigger)
+
+    def pop_out_plots(self) -> None:
+        """Move the plots into their own window (for a second screen); *Dock into PhysPlot* brings them back."""
+        from physplot_gui.widgets.plot_pane import set_embedded
+
+        pane = getattr(self, "plot_pane", None)
+        editor = pane.detach() if pane is not None else None
+        if editor is None:
+            return
+        self._save_layout()
+        self.set_plot_bigger(False, remember=False)
+        pane.hide()
+        editor.setParent(None)
+        editor.setWindowFlags(QtCore.Qt.WindowType.Window)
+        set_embedded(editor, False)
+        self._add_dock_action(editor).setVisible(True)
+        fit_window_to_screen(editor, 1300, 820, center=True)
+        editor.show()
+        editor.raise_()
+        self._layout_settings().setValue("plot/docked", "false")
+
+    def _add_dock_action(self, editor):
+        """The plot window's *Dock into PhysPlot* toolbar button (made once per window)."""
+        dock = getattr(editor, "_dock_action", None)
+        if dock is None:
+            toolbar = next(iter(editor.findChildren(QtWidgets.QToolBar)), None)
+            dock = QtGui.QAction("Dock into PhysPlot", editor)
+            dock.setToolTip("Put the plots back into the PhysPlot window, right of the table")
+            dock.triggered.connect(lambda _c=False, e=editor: self.dock_plots(e))
+            if toolbar is not None:
+                toolbar.addSeparator()
+                toolbar.addAction(dock)
+            editor._dock_action = dock
+        return dock
+
+    def close_plots(self) -> None:
+        """Close every plot tab (as closing the plot window did)."""
+        editor = getattr(self, "_plot_editor", None)
+        if editor is not None:
+            try:
+                editor.close()
+            except RuntimeError:
+                pass
+
+    def _plots_closed(self) -> None:
+        pane = getattr(self, "plot_pane", None)
+        if pane is not None:
+            try:
+                pane.detach()
+                if pane.isVisible():
+                    self._save_layout()
+                pane.hide()
+            except RuntimeError:
+                return
+        self.set_plot_bigger(False, remember=False)
+
+    def set_plot_bigger(self, on: bool, remember: bool = True) -> None:
+        """*Bigger plot*: hide the lower panels so the plots take most of the window's height."""
+        self._plot_bigger = bool(on)
+        pane = getattr(self, "plot_pane", None)
+        if pane is not None and pane.bigger_button.isChecked() != bool(on):
+            pane.bigger_button.blockSignals(True)
+            pane.bigger_button.setChecked(bool(on))
+            pane.bigger_button.blockSignals(False)
+        if pane is not None:
+            pane._bigger_text(bool(on))
+        if remember:
+            self._layout_settings().setValue("plot/bigger", "true" if on else "false")
+        self._update_lower_area()
 
     def side_panel(self):
         """The panel showing in the side area, or ``None``."""
@@ -1946,10 +2096,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._side_current = panel
         if not self.side_stack.isVisible() or old is None:
             self.side_stack.show()
-            total = sum(self.top_split.sizes()) or self.width()
-            width = int(self._layout_settings().value("layout/side_width", 0) or 0) or 470
-            width = max(300, min(width, total - 360))
-            self.top_split.setSizes([max(1, total - width), width])
+            self._fit_top_split()
         focus = getattr(panel, "search", None) or panel
         focus.setFocus()
 
@@ -1979,8 +2126,10 @@ class MainWindow(QtWidgets.QMainWindow):
             self.work_split.setStretchFactor(1, 1)
         editor = self._pipeline_editor
         was_open = editor.isVisible()
-        self.mode_manager.stack.hide()
+        if getattr(self, "_plot_bigger", False):
+            self.set_plot_bigger(False)
         editor.show()
+        self._update_lower_area()
         editor.fill_library()
         editor.refresh()
         if not was_open:
@@ -1997,7 +2146,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self._save_layout()
         editor.hide()
-        self.mode_manager.stack.show()
+        self._update_lower_area()
 
     def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str] | None:
         """Run a wired pipeline: import, calculate, then plot and export if the diagram has those blocks.
@@ -2473,7 +2622,8 @@ class MainWindow(QtWidgets.QMainWindow):
             editor.setWindowTitle(f"PhysPlot Plots - {self.windowTitle() or 'PhysPlot'}")
             if LOGO_ICON.exists():
                 editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
-            fit_window_to_screen(editor, 1300, 820, center=True)
+            if not self.plots_docked():
+                fit_window_to_screen(editor, 1300, 820, center=True)
 
             def forget_editor():
                 try:
@@ -2482,7 +2632,10 @@ class MainWindow(QtWidgets.QMainWindow):
                     pass  # PhysPlot's own window is already gone (application exit)
 
             def _forget_editor():
+                if getattr(self, "_plot_editor", None) not in (None, editor):
+                    return  # an older plot window going away after a newer one opened
                 self._plot_editor = None
+                self._plots_closed()
                 for figure_id, window in list(self._figure_editors.items()):
                     if window is editor:
                         self._figure_editors.pop(figure_id, None)
@@ -2495,7 +2648,18 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._linked_canvases = {}
 
             editor.destroyed.connect(forget_editor)
+            from physplot_gui.widgets.plot_pane import CloseWatcher
+
+            def closed_in_place():
+                forget_editor()
+                editor.deleteLater()
+
+            editor._close_watcher = CloseWatcher(editor, closed_in_place)
             self._plot_editor = editor
+            if self.plots_docked():
+                self.dock_plots(editor)  # the plots live in the main window, right of the table
+            else:
+                self._add_dock_action(editor).setVisible(True)
         self._figure_editors[id(figure)] = editor
         if plot_canvas is not None:
             self._linked_canvases = getattr(self, "_linked_canvases", {})
@@ -2514,8 +2678,18 @@ class MainWindow(QtWidgets.QMainWindow):
                     syncing["busy"] = False
 
             manager.canvas.mpl_connect("draw_event", redraw_other_canvas)
-        editor.show()
-        editor.raise_()
+        pane = getattr(self, "plot_pane", None)
+        if pane is not None and pane.editor is editor:
+            from physplot_gui.widgets.plot_pane import compact_toolbars
+
+            compact_toolbars(editor, True)  # a new tab's toolbar too
+            if not pane.isVisible():
+                pane.show()
+                self._fit_top_split()
+            editor.show()
+        else:
+            editor.show()
+            editor.raise_()
         return editor
 
     @staticmethod
