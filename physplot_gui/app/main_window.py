@@ -818,6 +818,7 @@ class MainWindow(QtWidgets.QMainWindow):
         contrast.setChecked(accessibility.is_high_contrast())
 
         self.plot_menu = plot_menu = menu_bar.addMenu("Plot")
+        self._add_menu_action(plot_menu, "Plot Gallery...", self.show_plot_chooser, "Ctrl+Shift+G")
         self.choose_plot_menu = plot_menu.addMenu("Choose a plot")
         self.choose_plot_menu.aboutToShow.connect(self._fill_choose_plot_menu)
         self._add_menu_action(plot_menu, "Generate Plot", self.generate_plot, "Ctrl+G")
@@ -1875,6 +1876,13 @@ class MainWindow(QtWidgets.QMainWindow):
         panel.offset.setText(str(value))
         panel.output_column.setCurrentText("")
         panel._apply()
+
+    def show_plot_chooser(self) -> None:
+        """Open the Origin-style gallery: categories on the left, big pictures on the right."""
+        from physplot_gui.widgets.plot_chooser import PlotChooser
+
+        self._plot_chooser = PlotChooser(self._simple_panel(), self)
+        self._plot_chooser.show()
 
     def _fill_choose_plot_menu(self) -> None:
         """*Plot > Choose a plot*: panel 3's gallery as menus, one per tab."""

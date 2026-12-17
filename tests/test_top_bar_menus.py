@@ -53,3 +53,21 @@ def test_data_transform_and_plot_menus_work():
     _APP.processEvents()
     assert win.plot_canvas() is not None
     win.close()
+
+
+def test_plot_gallery_picks_like_origin():
+    from physplot_gui.widgets.plot_chooser import PlotChooser
+
+    win = _window()
+    win.set_column_role("Time (s)", "X")
+    win.set_column_role("V (V)", "Y")
+    chooser = PlotChooser(win._simple_panel(), win)
+    assert chooser.categories.count() >= 5 and chooser.grid.count() > 5
+    chooser.categories.setCurrentRow(1)
+    chooser.categories.setCurrentRow(0)
+    item = next(chooser.grid.item(i) for i in range(chooser.grid.count())
+                if chooser.grid.item(i).text() == "scatter(x, y)")
+    chooser.choose(item)
+    _APP.processEvents()
+    assert win.plot_canvas() is not None
+    win.close()
