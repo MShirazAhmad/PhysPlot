@@ -133,6 +133,12 @@ def get_multi_transform(name: str) -> MultiTransform:
     """The built-in or plugin multi-column transformation called ``name``."""
     if name in MULTI_TRANSFORMS:
         return MULTI_TRANSFORMS[name]
+    if name.startswith("np_"):
+        from .numpy_math import numpy_transforms
+
+        for spec in numpy_transforms():
+            if spec.name == name:
+                return spec
     if name.startswith("my:"):
         from .pipeline import custom_function, custom_spec, list_custom
 
@@ -156,6 +162,9 @@ def all_multi_transforms() -> list[MultiTransform]:
     from .transformations import discover_plugin_transforms
 
     found = list(MULTI_TRANSFORMS.values())
+    from .numpy_math import numpy_transforms
+
+    found += numpy_transforms()
     for entry in discover_plugin_transforms():
         spec = plugin_multi(entry)
         if spec is not None:

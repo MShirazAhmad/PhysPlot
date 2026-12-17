@@ -26,6 +26,7 @@ QPushButton#NavItem:checked { background: #e6f0fd; color: #0b65d8; }
 QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; border-radius: 6px;
                          background: transparent; color: #64748b; }
 QPushButton#NavSubItem:hover { background: #f1f5f9; color: #0b65d8; }
+QPushButton#NavSubItem[current="true"] { background: #e6f0fd; color: #0b65d8; font-weight: 600; }
 QFrame#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
 QFrame#NavCard { background: #f5f8fc; border: 1px solid #e2e8f0; border-radius: 10px; }
 QLabel#NavCardTitle { color: #0f172a; font-weight: 700; font-size: 13px; }
@@ -161,22 +162,46 @@ class NavRail(QtWidgets.QFrame):
         self._texts[button] = text
         self.buttons[key] = button
         self.column.addWidget(button)
-        if children:
-            frame = QtWidgets.QFrame()
-            frame.setObjectName("NavSubs")
-            inner = QtWidgets.QVBoxLayout(frame)
-            inner.setContentsMargins(8, 2, 0, 2)
-            inner.setSpacing(1)
-            for sub_text, sub_tip, slot in children:
-                sub = QtWidgets.QPushButton(sub_text)
-                sub.setObjectName("NavSubItem")
-                sub.setToolTip(sub_tip)
-                sub.clicked.connect(lambda _c=False, f=slot: f())
-                inner.addWidget(sub)
-            frame.hide()
-            self._subs[key] = frame
-            self.column.addWidget(frame)
+        frame = QtWidgets.QFrame()
+        frame.setObjectName("NavSubs")
+        inner = QtWidgets.QVBoxLayout(frame)
+        inner.setContentsMargins(8, 2, 0, 2)
+        inner.setSpacing(1)
+        frame.hide()
+        self._subs[key] = frame
+        self.column.addWidget(frame)
+        self.set_children(key, children)
         return button
+
+    def set_children(self, key: str, children) -> None:
+        """Replace the sub-actions under row ``key``: ``(text, tip, slot[, current])`` tuples."""
+        frame = self._subs[key]
+        inner = frame.layout()
+        while inner.count():
+            item = inner.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        for entry in children:
+            text, tip, slot = entry[:3]
+            sub = QtWidgets.QPushButton(text)
+            sub.setObjectName("NavSubItem")
+            sub.setToolTip(tip)
+            sub.setProperty("current", "true" if len(entry) > 3 and entry[3] else "false")
+            sub.clicked.connect(lambda _c=False, f=slot: f())
+            inner.addWidget(sub)
+        self.refresh()
+
+    def set_current_child(self, key: str, index: int) -> None:
+        """Mark one sub-action as the current one (the open category)."""
+        inner = self._subs[key].layout()
+        for i in range(inner.count()):
+            widget = inner.itemAt(i).widget()
+            if widget is not None:
+                widget.setProperty("current", "true" if i == index else "false")
+                widget.style().unpolish(widget)
+                widget.style().polish(widget)
 
     def add_stretch(self) -> None:
         self.column.addStretch(1)
@@ -232,4 +257,4 @@ class NavRail(QtWidgets.QFrame):
     def refresh(self) -> None:
         """Show the sub-actions of the pressed row (not while folded)."""
         for key, frame in self._subs.items():
-            frame.setVisible(self.buttons[key].isChecked() and not self.folded)
+            frame.setVisible(self.buttons[key].isChecked() and not self.folded and frame.layout().count() > 0)

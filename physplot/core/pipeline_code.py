@@ -51,7 +51,8 @@ class CodeError(ValueError):
 def function_names() -> dict[str, str]:
     """``module key -> function name``, unique, lower case, letters, digits and underscores."""
     names, used = {}, set(RESERVED)
-    for spec in module_specs():
+    specs = module_specs()
+    for spec in [s for s in specs if not s.name.startswith("np_")] + [s for s in specs if s.name.startswith("np_")]:
         key = spec.name
         base = ALIASES.get(key)
         if base is None:
@@ -61,6 +62,8 @@ def function_names() -> dict[str, str]:
         if base[0].isdigit() or keyword.iskeyword(base):
             base = "f_" + base
         name, number = base, 2
+        if key.startswith("np_"):
+            base = name = key[3:] if key[3:] not in used else key  # a built-in has the plain name: keep the prefix
         while name in used:
             name, number = f"{base}_{number}", number + 1
         used.add(name)
@@ -153,6 +156,13 @@ class _Builder:
         self.roles = {str(k).lower(): str(v) for k, v in (roles or {}).items() if v}
         self.pipeline = Pipeline()
         self.table = {name: key for key, name in function_names().items()}
+        from .numpy_math import ALIASES as _np_aliases  # asin = arcsin, amax = max, ... (the NumPy page's aliases)
+
+        fn_to_key = dict(self.table)
+        for alias, target in _np_aliases.items():
+            key = f"np_{target}"
+            if alias not in self.table and key in function_names():
+                self.table[alias] = key
 
     def fail(self, node, message: str):
         line = getattr(node, "lineno", None)

@@ -2182,12 +2182,8 @@ class MainWindow(QtWidgets.QMainWindow):
         rail = nr.NavRail("PhysPlot", "Plotting made simple", LOGO_ICON if LOGO_ICON.exists() else None)
         self.rail = rail
         rail.add_section("Steps")
-        rail.add_tool("import", "1  Import", "Open a file or folder, or pick a loader", nr.icon_import,
-                      self.show_import_panel, self.close_side_panel,
-                      [("Open a data file…", "Pick a file", lambda: self.import_data("auto")),
-                       ("Into a new table…", "Open a file as its own table (Table2 ...)", self.import_into_new_table),
-                       ("Open a folder…", "Load every file in a folder", self.import_folder),
-                       ("Save the table…", "Export the current table", self.export_data)])
+        rail.add_tool("import", "1  Import", "Open a file or folder, or pick how it is read", nr.icon_import,
+                      self._rail_open_import, lambda: None)
         rail.add_tool("transform", "2  Transform", "The gallery of calculations", nr.icon_transform,
                       self.show_transform_chooser, self.close_side_panel,
                       [("Help me calculate", "Step-by-step", self.show_calculate_guide)])
@@ -2216,9 +2212,18 @@ class MainWindow(QtWidgets.QMainWindow):
         if panel is None:
             owner = None
         for key, button in buttons.items():
+            if key == "import":
+                if owner is not None:  # a gallery is open: Import's list folds away
+                    button.blockSignals(True)
+                    button.setChecked(False)
+                    button.blockSignals(False)
+                continue
             button.blockSignals(True)  # only a press by the user opens or closes a tool
             button.setChecked(key == owner)
             button.blockSignals(False)
+            if key != owner and key in getattr(self, "_rail_categories", set()):
+                self._rail_categories.discard(key)
+                self.rail.set_children(key, [self._rail_guide(key)])
         self.rail.refresh()
 
     def show_import_panel(self) -> None:
@@ -2483,6 +2488,52 @@ class MainWindow(QtWidgets.QMainWindow):
         self.central_table.setFocus()
         self._sync_rail()
 
+    def _rail_guide(self, key: str) -> tuple:
+        if key == "transform":
+            return ("Help me calculate", "Step-by-step", self.show_calculate_guide)
+        return ("Help me draw", "Step-by-step", self.show_plot_guide)
+
+    def _rail_open_import(self) -> None:
+        self.close_side_panel()  # one tool open at a time: Import's list replaces a gallery
+        self.rail.buttons["import"].blockSignals(True)
+        self.rail.buttons["import"].setChecked(True)
+        self.rail.buttons["import"].blockSignals(False)
+        self._rail_fill_import()
+
+    def _rail_fill_import(self) -> None:
+        """Import's sub-actions: open a file, a new table, a folder, save, and each way of reading a file."""
+        items = [("Open a data file…", "Pick a file; the loader is chosen for you", lambda: self.import_data("auto")),
+                 ("Into a new table…", "Open a file as its own table (Table2 ...)", self.import_into_new_table),
+                 ("Open a folder…", "Load every file in a folder", self.import_folder),
+                 ("Save the table…", "Export the current table", self.export_data)]
+        for entry in self.backend_loader_entries():
+            name = entry["display_name"]
+            if entry.get("enabled", True) and not name.lower().startswith(("auto", "default", "dataframe")):
+                items.append((name.replace(" Loader", ""), f"Open a file with the {name}",
+                              lambda e=entry: self.import_data(e)))
+        self.rail.set_children("import", items)
+
+    def _rail_fill_categories(self, key: str, chooser) -> None:
+        """The gallery's categories go into the sidebar under its row; the gallery shows only the tiles."""
+        chooser.categories.hide()
+        self._rail_categories = getattr(self, "_rail_categories", set())
+
+        def fill() -> None:
+            try:
+                names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
+                current = chooser.categories.currentRow()
+            except RuntimeError:  # the gallery was closed
+                return
+            items = [(name, "", lambda i=i: chooser.categories.setCurrentRow(i), i == current)
+                     for i, name in enumerate(names)]
+            self._rail_categories.add(key)
+            self.rail.set_children(key, items + [self._rail_guide(key)])
+
+        chooser.categories_changed.connect(fill)
+        chooser.categories.currentRowChanged.connect(
+            lambda row: key in self._rail_categories and self.rail.set_current_child(key, row))
+        fill()
+
     def show_pipeline_builder(self) -> None:
         """Open the Transformation Builder (*Edit > Transformation Builder...*) in a window of its own.
 
@@ -2510,6 +2561,55 @@ class MainWindow(QtWidgets.QMainWindow):
         editor.raise_()
         editor.activateWindow()
         editor.search.setFocus()
+
+    def edit_custom_transformation(self, slug: str) -> None:
+        """Open a saved transformation in its own window to change it (inputs and outputs stay as defined)."""
+        from physplot.core import pipeline as pl
+        from physplot_gui.widgets.accessibility import style_window
+        from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+        item = next((i for i in pl.list_custom() if i["slug"] == slug), None)
+        if item is None:
+            self.status.set_message("That transformation is no longer saved.")
+            return
+        editor = PipelineEditor(self)
+        editor.setParent(None)
+        editor.setWindowFlag(QtCore.Qt.WindowType.Window, True)
+        editor.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        style_window(editor, APP_STYLESHEET)
+        if LOGO_ICON.exists():
+            editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
+        fit_window_to_screen(editor, 1100, 700, center=True)
+        editor.edit_custom(item)
+        editor.closed.connect(editor.close)
+        editor.saved.connect(self._custom_transformations_changed)
+        self._edit_windows = [w for w in getattr(self, "_edit_windows", []) if w is not editor]
+        self._edit_windows.append(editor)
+        editor.show()
+        editor.raise_()
+
+    def delete_custom_transformation(self, slug: str) -> None:
+        from physplot.core import pipeline as pl
+
+        box = QtWidgets.QMessageBox(self)
+        box.setWindowTitle("Delete transformation")
+        box.setText(f"Delete “{slug.replace('_', ' ')}” from my transformations?\nBlocks that use it in other "
+                    "transformations will stop working.")
+        box.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(QtWidgets.QMessageBox.StandardButton.Cancel)
+        if box.exec() == QtWidgets.QMessageBox.StandardButton.Yes:
+            pl.delete_custom(slug)
+            self._custom_transformations_changed()
+
+    def _custom_transformations_changed(self) -> None:
+        chooser = getattr(self, "_transform_chooser", None)
+        try:
+            if chooser is not None and chooser.isVisible():
+                chooser.build()
+        except RuntimeError:
+            pass
+        if self._pipeline_editor is not None:
+            self._pipeline_editor.fill_library()
 
     def close_pipeline_builder(self) -> None:
         """Hide the Transformation Builder window (its diagram is kept)."""
@@ -2578,6 +2678,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._transform_chooser = TransformChooser(self)
         self.show_side_panel(self._transform_chooser)
+        self._rail_fill_categories("transform", self._transform_chooser)
 
     def unique_column_name(self, name: str) -> str:
         """``name``, or ``name (2)``, ``name (3)``... when a column of that name exists."""
@@ -2655,6 +2756,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._plot_chooser = PlotChooser(self._simple_panel(), self)
         self.show_side_panel(self._plot_chooser)
+        self._rail_fill_categories("plot", self._plot_chooser)
 
     def _fill_choose_plot_menu(self) -> None:
         """*Plot > Choose a plot*: panel 3's gallery as menus, one per tab."""

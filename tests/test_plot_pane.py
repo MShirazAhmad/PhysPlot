@@ -142,10 +142,12 @@ def test_sidebar_buttons_press_and_release_the_tools():
     assert buttons["plot"].isChecked() and not buttons["transform"].isChecked()
     buttons["plot"].click()
     assert not win.side_stack.isVisible() and not buttons["plot"].isChecked()
-    buttons["import"].click()
-    assert buttons["import"].isChecked() and win.side_panel() is win._import_panel
+    buttons["import"].click()  # Import has no panel: its row lists the ways to open a file
+    assert buttons["import"].isChecked() and win.rail._subs["import"].layout().count() >= 4
     win.show_transform_chooser()  # opening from a menu presses the button too
-    assert buttons["transform"].isChecked() and not buttons["import"].isChecked()
+    assert buttons["transform"].isChecked()
+    assert win.rail._subs["transform"].layout().count() >= 6  # the gallery's categories sit in the sidebar
+    assert win._transform_chooser.categories.isHidden()
     win.close()
     APP.processEvents()
 
@@ -184,3 +186,31 @@ def test_tables_like_excel_sheets():
     assert "a+a" not in win.state.dataframe.columns
     win.close()
     APP.processEvents()
+
+
+def test_edit_and_delete_a_saved_transformation(tmp_path, monkeypatch):
+    from physplot.core import pipeline as pl
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    monkeypatch.setattr(pl, "custom_dir", lambda: tmp_path)
+    p = pl.Pipeline()
+    m, d = p.add_column("m"), p.add_column("d")
+    div = p.add_module("ratio_columns")
+    p.connect(m, 0, div, 0)
+    p.connect(d, 0, div, 1)
+    pl.save_custom(p, "Ratio two")
+    win = _window()
+    win.edit_custom_transformation("ratio_two")
+    editor = win._edit_windows[-1]
+    assert isinstance(editor, PipelineEditor) and editor.isWindow() and "Ratio two" in editor.windowTitle()
+    assert editor.run_button.isHidden() and editor.save_block.text() == "Save changes"
+    kinds = {e["kind"] for e in editor.entries}  # no data, plot or export blocks: inputs/outputs stay defined
+    assert not kinds & {"column", "import", "plot", "export"} and "module" in kinds
+    # change it: add a scale step after the ratio, then save
+    scale = editor.add_block("module", "multiply_value") if any(
+        e["key"] == "multiply_value" for e in editor.entries) else None
+    assert editor.save_changes()
+    assert [i["name"] for i in pl.list_custom()] == ["Ratio two"]
+    editor.close()
+    pl.delete_custom("ratio_two")
+    assert pl.list_custom() == []

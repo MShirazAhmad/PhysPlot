@@ -26,10 +26,12 @@ remembered. The model is :mod:`physplot.core.pipeline`.
 
 from __future__ import annotations
 
+import json
+
 from physplot.core import pipeline as pl
 from physplot.core import pipeline_code as pcode
 from physplot.core.pipeline import VALUE_PARAMS, Pipeline, find_spec, module_specs
-from physplot.qt_compat import QtCore, QtGui, QtWidgets
+from physplot.qt_compat import QtCore, QtGui, QtWidgets, Signal
 from physplot_gui.style.theme import BLUE, GREEN
 from physplot_gui.widgets.side_panel import SidePanel, tool_button
 from physplot_gui.widgets.transform_chooser import FRIENDLY, category_of, numeric_columns
@@ -776,9 +778,12 @@ class PipelineEditor(SidePanel):
     the close button; the window then hides the builder (the diagram is kept).
     """
 
+    saved = Signal()  # a saved transformation was changed (the gallery refreshes)
+
     def __init__(self, window, parent=None):
         super().__init__(window, "Transformation Builder", parent)
         self.pipeline = Pipeline()
+        self.edit_slug: str | None = None  # set while a saved transformation is being edited
         self.node_items: dict[int, NodeItem] = {}
         self.wires: list[WireItem] = []
         self.entries: list[dict] = []
@@ -789,6 +794,7 @@ class PipelineEditor(SidePanel):
                  tool_button("Clear", "Remove every block", self.clear)]
         self.save_block = tool_button("Save as my transformation…", "Turn this diagram into one new block in the library",
                                       self.save_transformation_dialog)
+        self.header_row_buttons = tools[1:]  # Open, Save, Clear: not while editing a saved block
         position = self.header_row.indexOf(self.close_button)
         for offset, button in enumerate(tools + [self.save_block]):
             self.header_row.insertWidget(position + offset, button)
@@ -936,6 +942,9 @@ class PipelineEditor(SidePanel):
             entries.append({"category": library_category(spec), "kind": "module", "key": spec.name,
                             "label": nice_label(spec), "tip": f"{pcode.signature(spec)}\n{spec.help or spec.label}", "face": face_of(spec),
                             "accent": accent})
+        if self.edit_slug:  # a saved block keeps its defined inputs and outputs: no data, plot or export blocks
+            entries = [e for e in entries if e["kind"] not in ("column", "import", "plot", "export")]
+            return entries
         entries.append({"category": "Outputs", "kind": "plot", "key": "", "label": "Plot (optional)",
                         "tip": "Draw one column against another", "face": "Plot", "accent": ACCENTS["plot"]})
         entries.append({"category": "Outputs", "kind": "export", "key": "", "label": "Export data",
@@ -1201,6 +1210,11 @@ class PipelineEditor(SidePanel):
         for item in self.node_items.values():
             item.sync_io()
         frame = self.window_.state.dataframe
+        if self.edit_slug:  # no table: show the values of a few sample numbers on the wires
+            import pandas as pd
+
+            names = [self.pipeline.nodes[n]["column"] for n in self.pipeline.input_nodes()]
+            frame = pd.DataFrame({name: [float(i + 1) * (k + 1) for i in range(5)] for k, name in enumerate(names)})
         values, error = self.pipeline.preview(frame) if frame is not None else ({}, "Load data first.")
         for wire in self.wires:
             array = values.get((wire.edge[0], wire.edge[1]))
@@ -1214,6 +1228,8 @@ class PipelineEditor(SidePanel):
             self._say(problems[0] + more, ok=False, full="\n".join(problems))
         elif error:
             self._say(error, ok=False)
+        elif self.edit_slug:
+            self._say("Ready. Press Save changes.")
         else:
             self._say("Ready. Press Run.")
         self.formula_box.setPlainText("\n".join(self.formula_lines()) if not problems else "")
@@ -1298,7 +1314,40 @@ class PipelineEditor(SidePanel):
         self.fill_library()
         return module
 
+    def edit_custom(self, item: dict) -> None:
+        """Open the saved transformation ``item`` for editing: its inputs and outputs stay as defined.
+
+        There is no data, plot or export here; *Save changes* writes it back under the same name.
+        """
+        self.edit_slug = item["slug"]
+        self.edit_name = item["name"]
+        self.edit_help = item.get("help", "")
+        self.load(Pipeline.from_json(json.dumps(item["pipeline"]), check_modules=False))
+        title = f"Edit transformation: {item['name']}"
+        self.setWindowTitle(title)
+        self.title_label.setText(title)
+        for widget in (self.run_button, self.keep, *self.header_row_buttons):
+            widget.hide()
+        self.save_block.setText("Save changes")
+        self.save_block.setToolTip("Write the changes back to this transformation (everywhere it is used)")
+        self.fill_library()
+        self.refresh()
+        self._say("Change the blocks between the inputs and the results, then press Save changes.")
+
+    def save_changes(self) -> bool:
+        try:
+            pl.save_custom(self.pipeline, self.edit_name, self.edit_help)
+        except ValueError as exc:
+            self._say(str(exc), ok=False)
+            return False
+        self._say(f"Saved. “{self.edit_name}” is updated.")
+        self.saved.emit()
+        return True
+
     def save_transformation_dialog(self) -> None:
+        if self.edit_slug:
+            self.save_changes()
+            return
         name, ok = QtWidgets.QInputDialog.getText(self, "Save as my transformation",
                                                   "What should this transformation be called?")
         if ok and name.strip():

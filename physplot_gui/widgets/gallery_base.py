@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from physplot.qt_compat import QtCore, QtGui, QtWidgets
+from physplot.qt_compat import QtCore, QtGui, QtWidgets, Signal
 from physplot_gui.widgets.side_panel import SidePanel
 
 FAVOURITES = "★ Favourites"
@@ -46,6 +46,8 @@ class GalleryBase(SidePanel):
 
     ICON = QtCore.QSize(72, 54)
     GRID_EXTRA = QtCore.QSize(26, 46)
+
+    categories_changed = Signal()  # the list of categories was rebuilt (the sidebar lists them)
 
     def __init__(self, title: str, kind: str, parent=None, window=None):
         super().__init__(window if window is not None else parent, title)
@@ -166,6 +168,7 @@ class GalleryBase(SidePanel):
         if names:
             self.categories.setCurrentRow(row)
             self._category_changed(names[row])
+        self.categories_changed.emit()
 
     def tiles_of(self, category: str) -> list[Tile]:
         by_key = {t.key: t for t in self.tiles}

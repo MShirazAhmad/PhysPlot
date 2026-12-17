@@ -271,3 +271,20 @@ def test_inputs_are_picked_as_columns_and_outputs_feed_on_or_become_columns():
     assert again.input_column(r, 0) == "m" and again.formulas_text() == ["m per d = m ÷ d"]
     # a block fed by picked columns can be saved as a transformation of those columns
     assert [q.nodes[n]["column"] for n in q.input_nodes()] == ["m", "d"]
+
+
+def test_every_numpy_math_function_is_a_transformation():
+    """The functions of numpy.org/doc/2.5/reference/routines.math.html, one column in per array argument."""
+    from physplot.core import numpy_math as nm
+    from physplot.core.multi_transforms import all_multi_transforms
+
+    specs = {s.name: s for s in all_multi_transforms() if s.name.startswith("np_")}
+    assert len(specs) >= 90 and {"np_sin", "np_arctan2", "np_cumsum", "np_frexp", "np_clip"} <= set(specs)
+    x = np.array([0.5, 1.0, 1.5, 2.0])
+    for spec in specs.values():
+        out = spec.function(*[x + i for i in range(len(spec.inputs))])
+        assert len(out) == len(spec.outputs) and all(len(o) == len(x) for o in out), spec.name
+    assert np.allclose(specs["np_sum"].function(x)[0], [5.0] * 4)  # a single number fills the column
+    assert np.isnan(specs["np_diff"].function(x)[0][0])
+    assert np.allclose(specs["np_arctan2"].function(x, x)[0], np.arctan2(x, x))
+    assert set(nm.ALIASES.values()) <= {n[3:] for n in specs}

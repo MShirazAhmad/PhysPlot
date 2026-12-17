@@ -333,6 +333,26 @@ class TransformChooser(GalleryBase):
         tiles += [multi_tile(spec, numbers) for spec in all_multi_transforms()]
         self.set_tiles(tiles)
 
+    def _tile_menu(self, point) -> None:
+        item = self.grid.itemAt(point)
+        tile = self.tile_for(item) if item is not None else None
+        spec = tile.payload if tile is not None else None
+        name = getattr(spec, "name", "")
+        if not str(name).startswith("my:"):
+            super()._tile_menu(point)
+            return
+        slug = name[3:]
+        menu = QtWidgets.QMenu(self)
+        menu.addAction("Edit this transformation…").triggered.connect(
+            lambda _c=False: self.window_.edit_custom_transformation(slug))
+        menu.addAction("Delete this transformation…").triggered.connect(
+            lambda _c=False: self.window_.delete_custom_transformation(slug))
+        menu.addSeparator()
+        pinned = tile.key in self.favourites
+        menu.addAction("Remove from favourites" if pinned else "Add to favourites").triggered.connect(
+            lambda _c=False: self.toggle_favourite(tile.key))
+        menu.exec(self.grid.viewport().mapToGlobal(point))
+
     def tile_chosen(self, tile: Tile) -> None:
         """Swap this panel for the *Apply* form of ``tile`` (its *← Gallery* button comes back here)."""
         dialog = ApplyDialog(self.window_, tile, back=self, on_applied=lambda: self.record_use(tile.key))
