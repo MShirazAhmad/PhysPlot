@@ -2190,7 +2190,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rail = rail
         rail.add_section("Steps")
         rail.add_tool("import", "1  Import", "Open a file or folder, or pick how it is read", nr.icon_import,
-                      self._rail_open_import, lambda: None)
+                      self.show_import_panel, self.close_side_panel,
+                      [("Help me start", "A few questions, then your plot", self.show_start_here)])
         rail.add_tool("transform", "2  Transform", "The gallery of calculations", nr.icon_transform,
                       self.show_transform_chooser, self.close_side_panel,
                       [("Help me calculate", "Step-by-step", self.show_calculate_guide)])
@@ -2219,12 +2220,6 @@ class MainWindow(QtWidgets.QMainWindow):
         if panel is None:
             owner = None
         for key, button in buttons.items():
-            if key == "import":
-                if owner is not None:  # a gallery is open: Import's list folds away
-                    button.blockSignals(True)
-                    button.setChecked(False)
-                    button.blockSignals(False)
-                continue
             button.blockSignals(True)  # only a press by the user opens or closes a tool
             button.setChecked(key == owner)
             button.blockSignals(False)
@@ -2234,32 +2229,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rail.refresh()
 
     def show_import_panel(self) -> None:
-        """Step 1 beside the table: open a file or folder, save the table, or choose a loader."""
-        from physplot_gui.widgets.side_panel import SidePanel
+        """Step 1 beside the table: the Import gallery (open, spreadsheets, instrument files, save ...)."""
+        from physplot_gui.widgets.import_chooser import ImportChooser
 
-        panel = SidePanel(self, "1  Import data")
-        self._import_panel = panel
-
-        def big(text, tip, slot):
-            button = QtWidgets.QPushButton(text)
-            button.setToolTip(tip)
-            button.setMinimumHeight(38)
-            button.clicked.connect(lambda _c=False: slot())
-            panel.body.addWidget(button)
-
-        big("Open a data file…", "Pick a file; the loader is chosen for you", lambda: self.import_data("auto"))
-        big("Open a whole folder…", "Load every file in a folder", self.import_folder)
-        big("Save the table as a file…", "Export the current table", self.export_data)
-        hint = QtWidgets.QLabel("Or choose how the file is read:")
-        panel.body.addSpacing(6)
-        panel.body.addWidget(hint)
-        for entry in self.backend_loader_entries():
-            button = QtWidgets.QPushButton(entry["display_name"])
-            button.setEnabled(entry.get("enabled", True))
-            button.clicked.connect(lambda _c=False, e=entry: self.import_data(e))
-            panel.body.addWidget(button)
-        panel.body.addStretch(1)
-        self.show_side_panel(panel)
+        self._import_panel = ImportChooser(self)
+        self.show_side_panel(self._import_panel)
+        self._rail_fill_categories("import", self._import_panel)
 
     # live plot --------------------------------------------------------------------------------------
 
@@ -2497,29 +2472,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self._sync_rail()
 
     def _rail_guide(self, key: str) -> tuple:
+        if key == "import":
+            return ("Help me start", "A few questions, then your plot", self.show_start_here)
         if key == "transform":
             return ("Help me calculate", "Step-by-step", self.show_calculate_guide)
         return ("Help me draw", "Step-by-step", self.show_plot_guide)
-
-    def _rail_open_import(self) -> None:
-        self.close_side_panel()  # one tool open at a time: Import's list replaces a gallery
-        self.rail.buttons["import"].blockSignals(True)
-        self.rail.buttons["import"].setChecked(True)
-        self.rail.buttons["import"].blockSignals(False)
-        self._rail_fill_import()
-
-    def _rail_fill_import(self) -> None:
-        """Import's sub-actions: open a file, a new table, a folder, save, and each way of reading a file."""
-        items = [("Open a data file…", "Pick a file; the loader is chosen for you", lambda: self.import_data("auto")),
-                 ("Into a new table…", "Open a file as its own table (Table2 ...)", self.import_into_new_table),
-                 ("Open a folder…", "Load every file in a folder", self.import_folder),
-                 ("Save the table…", "Export the current table", self.export_data)]
-        for entry in self.backend_loader_entries():
-            name = entry["display_name"]
-            if entry.get("enabled", True) and not name.lower().startswith(("auto", "default", "dataframe")):
-                items.append((name.replace(" Loader", ""), f"Open a file with the {name}",
-                              lambda e=entry: self.import_data(e)))
-        self.rail.set_children("import", items)
 
     def _rail_fill_categories(self, key: str, chooser) -> None:
         """The gallery's categories go into the sidebar under its row; the gallery shows only the tiles."""

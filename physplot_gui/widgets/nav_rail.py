@@ -23,11 +23,11 @@ QPushButton#NavItem { text-align: left; padding: 9px 10px 9px 12px; border: none
                       background: transparent; color: #334155; font-weight: 600; }
 QPushButton#NavItem:hover { background: #f1f5f9; }
 QPushButton#NavItem:checked { background: #e6f0fd; color: #0b65d8; }
-QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; border-radius: 6px;
+QPushButton#NavSubItem { text-align: left; min-height: 28px; max-height: 28px; padding: 0 10px; border: none; border-radius: 6px;
                          background: transparent; color: #64748b; }
 QPushButton#NavSubItem:hover { background: #f1f5f9; color: #0b65d8; }
 QPushButton#NavSubItem[current="true"] { background: #e6f0fd; color: #0b65d8; font-weight: 600; }
-QPushButton#NavSubItem[indent="true"] { margin-left: 12px; font-size: 12px; }
+QPushButton#NavSubItem[indent="true"] { margin-left: 12px; font-size: 12px; min-height: 22px; max-height: 22px; }
 QWidget#NavBody, QWidget#NavSubsBody { background: transparent; }
 QScrollArea#NavSubs > QWidget > QWidget { background: transparent; }
 QScrollArea#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
@@ -222,10 +222,10 @@ class NavRail(QtWidgets.QFrame):
             indent = len(entry) > 4 and entry[4]
             metrics = QtGui.QFontMetrics(self.font())
             shown = metrics.elidedText(text, QtCore.Qt.TextElideMode.ElideRight, 128 if indent else 146)
-            sub = QtWidgets.QPushButton(shown)
+            sub = QtWidgets.QPushButton(shown.replace("&", "&&"))  # a lone & would underline the next letter
             sub.setObjectName("NavSubItem")
             sub.setToolTip(tip or text)
-            sub.setFixedHeight(24 if indent else 30)
+            sub.setFixedHeight(22 if indent else 28)
             if indent:
                 sub.setProperty("indent", "true")
             sub.setProperty("current", "true" if len(entry) > 3 and entry[3] else "false")

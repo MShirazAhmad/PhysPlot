@@ -142,8 +142,9 @@ def test_sidebar_buttons_press_and_release_the_tools():
     assert buttons["plot"].isChecked() and not buttons["transform"].isChecked()
     buttons["plot"].click()
     assert not win.side_stack.isVisible() and not buttons["plot"].isChecked()
-    buttons["import"].click()  # Import has no panel: its row lists the ways to open a file
-    assert buttons["import"].isChecked() and win.rail._subs["import"].layout().count() >= 4
+    buttons["import"].click()  # Import is a gallery too: categories in the sidebar, tiles beside it
+    assert buttons["import"].isChecked() and win.side_panel() is win._import_panel
+    assert win.rail._subs["import"].layout().count() >= 5
     win.show_transform_chooser()  # opening from a menu presses the button too
     assert buttons["transform"].isChecked()
     assert win.rail._subs["transform"].layout().count() >= 6  # the gallery's categories sit in the sidebar
