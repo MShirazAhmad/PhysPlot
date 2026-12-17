@@ -16,7 +16,7 @@ from __future__ import annotations
 import matplotlib.colors as mcolors
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QIcon, QPixmap
-from PyQt6.QtWidgets import QColorDialog, QInputDialog, QMenu
+from PyQt6.QtWidgets import QColorDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMenu, QToolButton
 
 #: Colours offered first, with plain names. "Other colour…" opens the full colour chooser.
 COLOURS = [
@@ -611,4 +611,111 @@ def exec_menu(manager, artist, event) -> None:
     menu.deleteLater()
 
 
-__all__ = ["EditHistory", "build_menu", "exec_menu", "plain_name", "Qt"]
+class FloatingBar(QFrame):
+    """A small bar of big, labelled buttons that floats beside the part you just clicked.
+
+    It offers the same choices as the right-click menu (it is built from that menu), so a
+    beginner never has to discover the right mouse button: click a part, then press what
+    you want. Choices with options (colour, thickness...) open a list under their button.
+    """
+
+    def __init__(self, manager):
+        super().__init__(manager.canvas)
+        self.manager = manager
+        self.artist = None
+        self._menu = None
+        self.setObjectName("floatingBar")
+        self.setStyleSheet(
+            "#floatingBar{background:#ffffff;border:1px solid #9aa5b1;border-radius:8px;}"
+            "#floatingBar QLabel{font-weight:600;color:#1f2933;padding:0 6px;}"
+            "#floatingBar QToolButton{padding:4px 9px;border:1px solid transparent;border-radius:5px;"
+            "color:#1f2933;background:transparent;}"
+            "#floatingBar QToolButton:hover{background:#e6f0fb;border-color:#a9c7ea;}"
+            "#floatingBar QToolButton::menu-indicator{subcontrol-position:right center;}"
+        )
+        self._layout = QHBoxLayout(self)
+        self._layout.setContentsMargins(6, 4, 6, 4)
+        self._layout.setSpacing(2)
+        self.hide()
+
+    def show_for(self, artist, event=None) -> None:
+        self.artist = artist
+        self._anchor = (getattr(event, "x", None), getattr(event, "y", None))
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Rebuild the buttons for the current part (labels such as Undo change after each edit)."""
+        if self.artist is None:
+            return
+        while self._layout.count():
+            item = self._layout.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        if self._menu is not None:
+            self._menu.deleteLater()
+        self._menu = build_menu(self.manager, self.artist, None, self.manager.canvas)
+        title = QLabel(plain_name(self.artist))
+        self._layout.addWidget(title)
+        title.show()
+        skip = ("Undo", "Redo", "More options")
+        choices = [
+            a for a in self._menu.actions()
+            if not a.isSeparator() and not a.text().startswith(skip) and a.text() != plain_name(self.artist)
+            and (a.isEnabled() or a.menu() is not None)
+        ]
+        shown, rest = choices[:3], choices[3:]
+
+        def add_button(text, action=None, menu=None):
+            button = QToolButton(self)
+            button.setText(text.rstrip("…"))
+            if action is not None:
+                button.setToolTip(action.toolTip())
+            if menu is not None:
+                button.setMenu(menu)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            elif action is not None:
+                button.setDefaultAction(action)
+                button.setText(text.rstrip("…"))
+            self._layout.addWidget(button)
+            button.show()  # widgets added to a bar that is already showing start hidden
+            return button
+
+        for action in shown:
+            add_button(action.text(), action, action.menu())
+        more = QMenu(self)
+        for action in rest:
+            more.addAction(action)
+        if rest:
+            more.addSeparator()
+        undo = more.addAction(f"Undo {self.manager.history.undo_label}" if self.manager.history.undo_label else "Undo")
+        undo.setEnabled(self.manager.history.undo_label is not None)
+        undo.triggered.connect(lambda _c=False: self.manager.undo())
+        more.addAction("All settings…").triggered.connect(lambda _c=False: self.manager.select_artist(self.artist))
+        add_button("More ▾", None, more)
+        close = QToolButton(self)
+        close.setText("✕")
+        close.setToolTip("Close this bar")
+        close.clicked.connect(self.hide)
+        self._layout.addWidget(close)
+        close.show()
+        self.adjustSize()
+        self._place()
+        self.show()
+        self.raise_()
+
+    def _place(self) -> None:
+        canvas = self.manager.canvas
+        x, y = self._anchor
+        if x is None:
+            x, y = canvas.width() / 2, canvas.height() / 2
+        else:
+            ratio = canvas.devicePixelRatio() or 1.0  # matplotlib events are in device pixels
+            x, y = x / ratio, canvas.height() - y / ratio  # and count from the bottom
+        left = int(min(max(4, x - self.width() / 2), max(4, canvas.width() - self.width() - 4)))
+        top = int(y - self.height() - 18)
+        if top < 4:
+            top = int(y + 18)
+        self.move(left, int(min(max(4, top), max(4, canvas.height() - self.height() - 4))))
+
+
+__all__ = ["EditHistory", "FloatingBar", "build_menu", "exec_menu", "plain_name", "Qt"]

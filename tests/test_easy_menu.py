@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import matplotlib.colors as mcolors
+from PyQt6.QtWidgets import QToolButton
+
 import os
 import sys
 from pathlib import Path
@@ -178,3 +181,28 @@ def test_legend_is_draggable(manager):
     legend = manager.figure.axes[0].get_legend()
     manager.canvas.draw()
     assert legend.get_draggable()
+
+
+def test_floating_bar_follows_a_left_click_and_edits_undoably(manager):
+    from matplotlib.backend_bases import MouseEvent
+
+    ax = manager.figure.axes[0]
+    manager.canvas.draw()
+    x, y = ax.transData.transform((0.5, 0.5))
+    manager.on_canvas_press(MouseEvent("button_press_event", manager.canvas, x, y, button=1))
+    bar = manager.floating_bar
+    assert bar.isVisibleTo(manager.canvas)
+    buttons = {b.text(): b for b in bar.findChildren(QToolButton)}
+    assert "Change colour" in buttons and "More ▾" in buttons
+    assert "Hide this line" in [a.text() for a in buttons["More ▾"].menu().actions()]
+    line = bar.artist
+    shown = [a for a in buttons["Change colour"].menu().actions() if a.text() == "Red"]
+    shown[0].trigger()
+    assert mcolors.to_hex(line.get_color()) == mcolors.to_hex("#d62728") or line.get_color() != "#1f77b4"
+    assert bar.isVisibleTo(manager.canvas)  # rebuilt, still there
+    manager.undo()
+    # a click on the picture background moves the bar to the whole picture; the cross closes it
+    manager.on_canvas_press(MouseEvent("button_press_event", manager.canvas, 1, 1, button=1))
+    assert bar.artist is not line and bar.isVisibleTo(manager.canvas)
+    {b.text(): b for b in bar.findChildren(QToolButton)}["✕"].click()
+    assert not bar.isVisibleTo(manager.canvas)

@@ -18,7 +18,7 @@ import numpy as np
 from physplot_gui.figure_editor import CURRENT_DIR
 from physplot_gui.figure_editor.property_inspector import PropertyInspector
 from physplot_gui.figure_editor.figure_explorer import FigureExplorer, friendly_name, is_hidden_part
-from physplot_gui.figure_editor.easy_menu import EditHistory, exec_menu
+from physplot_gui.figure_editor.easy_menu import EditHistory, FloatingBar, exec_menu
 
 
 class FigureManager(QWidget):
@@ -73,6 +73,7 @@ class FigureManager(QWidget):
         self._last_click = None  # ((x, y), parts under the mouse, index shown)
         # PhysPlot: Undo/Redo of every edit, and the parts a person hid with the right-click menu.
         self.history = EditHistory(after=self._edit_finished)
+        self.floating_bar = FloatingBar(self)
         self.hidden_parts: list = []
         self.canvas.mpl_connect("button_press_event", self.on_canvas_press)
         # PhysPlot: a legend can be dragged to where it fits better.
@@ -208,14 +209,17 @@ class FigureManager(QWidget):
         if event.button not in (1, 3):
             return
         if getattr(event, "dblclick", False):
+            self.floating_bar.hide()
             return  # PhysPlot: a double-click edits text in place (InlineTextEditor)
         toolbar = getattr(self.canvas, "toolbar", None)
         if toolbar is not None and getattr(toolbar, "mode", ""):
             return  # PhysPlot: pan or zoom is on; the click belongs to it
         artists = self.artists_at(event)
         if not artists:
+            self.floating_bar.hide()
             return
         if event.button == 3:
+            self.floating_bar.hide()
             # PhysPlot: right-click opens a menu in plain words for the part under the mouse.
             self.select_artist(artists[0])
             self.selectionMessage.emit(self.describe_artist(artists[0]))
@@ -234,6 +238,7 @@ class FigureManager(QWidget):
         if len(artists) > 1:
             message += f" ({index + 1} of {len(artists)}, click again for the next)"
         self.selectionMessage.emit(message)
+        self.floating_bar.show_for(artists[index], event)
 
     def select_artist(self, obj) -> None:
         """PhysPlot: show ``obj`` in the Property Inspector and highlight it in the explorer."""
@@ -267,6 +272,8 @@ class FigureManager(QWidget):
                 self.refresh_selection(self.selected_obj)
             except Exception:
                 pass
+        if self.floating_bar.isVisible():
+            self.floating_bar.refresh()
 
     def undo(self) -> None:
         """PhysPlot: take back the last edit."""
