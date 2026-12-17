@@ -781,9 +781,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.sheet_bar.delete_requested.connect(self.delete_sheet)
         self.sheet_bar.duplicate_requested.connect(self.duplicate_sheet)
         self.sheet_bar.export_requested.connect(self.export_sheet)
-        self.top_split.addWidget(self.table_area)
+        # left to right: the tool panel (opens beside the sidebar), the table, the plot
         self.top_split.addWidget(self.side_stack)
-        self.top_split.setStretchFactor(0, 1)
+        self.top_split.addWidget(self.table_area)
+        self.top_split.setStretchFactor(0, 0)
+        self.top_split.setStretchFactor(1, 1)
         self.top_split.splitterMoved.connect(lambda *_a: self._save_layout())
         self.work_split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         self.work_split.setChildrenCollapsible(False)
@@ -2156,7 +2158,7 @@ class MainWindow(QtWidgets.QMainWindow):
             scale = room / max(1, side + plot)
             side, plot = int(side * scale), int(plot * scale)
         sizes = [0] * self.top_split.count()
-        sizes[0] = max(1, total - side - plot)
+        sizes[self.top_split.indexOf(self.table_area)] = max(1, total - side - plot)
         if side:
             sizes[self.top_split.indexOf(self.side_stack)] = side
         if plot:
@@ -2336,8 +2338,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if getattr(self, "plot_pane", None) is None:
             self.plot_pane = PlotPane()
             self.plot_pane.hide()
-            self.top_split.insertWidget(1, self.plot_pane)
-            self.top_split.setStretchFactor(1, 1)
+            self.top_split.insertWidget(self.top_split.indexOf(self.table_area) + 1, self.plot_pane)
+            self.top_split.setStretchFactor(self.top_split.indexOf(self.plot_pane), 1)
             self.plot_pane.pop_out_requested.connect(self.pop_out_plots)
             self.plot_pane.close_requested.connect(self.close_plots)
             self.plot_pane.bigger_toggled.connect(self.set_plot_bigger)

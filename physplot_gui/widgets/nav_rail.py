@@ -14,32 +14,31 @@ OPEN_WIDTH, FOLDED_WIDTH = 208, 62
 ICON = 22
 
 STYLE = """
-QFrame#NavRail { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #131c31, stop:1 #0b1222);
-                 border-radius: 16px; }
+QFrame#NavRail { background: #ffffff; border: 1px solid #d8dde6; border-radius: 12px; }
 QFrame#NavRail QLabel { background: transparent; }
-QLabel#NavTitle { color: #f8fafc; font-weight: 700; font-size: 14px; }
-QLabel#NavSub { color: #7c8aa5; font-size: 11px; }
-QLabel#NavSection { color: #5f6e8a; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-left: 6px; }
-QPushButton#NavItem { text-align: left; padding: 9px 10px 9px 12px; border: none; border-radius: 11px;
-                      background: transparent; color: #cbd5e1; font-weight: 600; }
-QPushButton#NavItem:hover { background: rgba(255,255,255,0.07); }
-QPushButton#NavItem:checked { background: rgba(59,130,246,0.26); color: #ffffff; }
-QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; border-radius: 8px;
-                         background: transparent; color: #94a3b8; }
-QPushButton#NavSubItem:hover { background: rgba(255,255,255,0.07); color: #ffffff; }
-QFrame#NavSubs { border: none; border-left: 1px solid #2a3753; margin-left: 20px; background: transparent; }
-QFrame#NavCard { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; }
-QLabel#NavCardTitle { color: #f8fafc; font-weight: 700; font-size: 13px; }
-QLabel#NavCardText { color: #94a3b8; font-size: 11px; }
-QPushButton#NavCta { background: #2f7df0; color: white; border: none; border-radius: 10px; padding: 9px 8px;
+QLabel#NavTitle { color: #0f172a; font-weight: 700; font-size: 14px; }
+QLabel#NavSub { color: #64748b; font-size: 11px; }
+QLabel#NavSection { color: #94a3b8; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-left: 6px; }
+QPushButton#NavItem { text-align: left; padding: 9px 10px 9px 12px; border: none; border-radius: 8px;
+                      background: transparent; color: #334155; font-weight: 600; }
+QPushButton#NavItem:hover { background: #f1f5f9; }
+QPushButton#NavItem:checked { background: #e6f0fd; color: #0b65d8; }
+QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; border-radius: 6px;
+                         background: transparent; color: #64748b; }
+QPushButton#NavSubItem:hover { background: #f1f5f9; color: #0b65d8; }
+QFrame#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
+QFrame#NavCard { background: #f5f8fc; border: 1px solid #e2e8f0; border-radius: 10px; }
+QLabel#NavCardTitle { color: #0f172a; font-weight: 700; font-size: 13px; }
+QLabel#NavCardText { color: #64748b; font-size: 11px; }
+QPushButton#NavCta { background: #0b65d8; color: white; border: none; border-radius: 8px; padding: 9px 8px;
                      font-weight: 700; }
-QPushButton#NavCta:hover { background: #4b90f5; }
-QToolButton#NavFold { background: #1d2940; color: #cbd5e1; border: 1px solid #2a3753; border-radius: 11px; }
-QToolButton#NavFold:hover { background: #2a3753; color: white; }
+QPushButton#NavCta:hover { background: #2f7df0; }
+QToolButton#NavFold { background: #f1f5f9; color: #475569; border: 1px solid #d8dde6; border-radius: 11px; }
+QToolButton#NavFold:hover { background: #0b65d8; color: white; border-color: #0b65d8; }
 """
 
 
-def _icon(draw, normal: str = "#94a3b8", active: str = "#ffffff") -> QtGui.QIcon:
+def _icon(draw, normal: str = "#64748b", active: str = "#0b65d8") -> QtGui.QIcon:
     """A line icon drawn by ``draw(painter)`` in a 22x22 box, in two colours (normal, pressed)."""
     icon = QtGui.QIcon()
     for color, state in ((normal, QtGui.QIcon.State.Off), (active, QtGui.QIcon.State.On)):
@@ -216,7 +215,7 @@ class NavRail(QtWidgets.QFrame):
         self.fold.setText("›" if self.folded else "‹")
         for widget in (self.title, self.subtitle):
             widget.setVisible(not self.folded)
-        self.logo.setVisible(not self.folded or True)
+        self.logo.setVisible(not self.folded)
         for label in self._sections:
             label.setVisible(not self.folded)
         for button, text in self._texts.items():
