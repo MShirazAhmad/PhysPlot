@@ -694,7 +694,9 @@ class MainWindow(QtWidgets.QMainWindow):
         ensure_user_physplot_dirs()
         self.setWindowTitle("PhysPlot")
         fit_window_to_screen(self, 1500, 900)
-        self.setStyleSheet(APP_STYLESHEET)
+        from physplot_gui.widgets.accessibility import style_window
+
+        style_window(self, APP_STYLESHEET)
         if LOGO_ICON.exists():
             self.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
         self.setAcceptDrops(True)
@@ -764,6 +766,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self._add_menu_action(file_menu, "Open Config Folder", self.open_user_config_folder)
         self._add_menu_action(file_menu, "Reload Config Modules", self.reload_config_modules, "Ctrl+Shift+R")
 
+        # The three working panels (1 Data Importer, 2 Mathematical Transformation, 3 Plotter
+        # Module) are also reachable from the top bar. The menus fill themselves when opened,
+        # so they always list the current loaders, transformations and plot types.
+        self.data_menu = menu_bar.addMenu("Data")
+        self.data_menu.aboutToShow.connect(self._fill_data_menu)
+        self.transform_menu = menu_bar.addMenu("Transform")
+        self.transform_menu.setToolTipsVisible(True)
+        self.transform_menu.aboutToShow.connect(self._fill_transform_menu)
+
         self.protocol_menu = protocol_menu = menu_bar.addMenu("Protocol")
         self._add_menu_action(protocol_menu, "Import Sequence.py...", self.open_workflow)
         self._add_menu_action(protocol_menu, "Export Sequence.py...", self.save_workflow, "Ctrl+S")
@@ -784,6 +795,10 @@ class MainWindow(QtWidgets.QMainWindow):
         from physplot_gui.widgets import accessibility
 
         view_menu.addSeparator()
+        panels_action = self._add_menu_action(view_menu, "Show the bottom panels",
+                                              lambda: self.mode_manager.stack.setVisible(panels_action.isChecked()))
+        panels_action.setCheckable(True)
+        panels_action.setChecked(True)
         self._add_menu_action(view_menu, "Bigger text", lambda: accessibility.set_text_scale(+1), "Ctrl+=")
         self._add_menu_action(view_menu, "Smaller text", lambda: accessibility.set_text_scale(-1), "Ctrl+-")
         contrast = self._add_menu_action(view_menu, "High contrast",
@@ -792,6 +807,8 @@ class MainWindow(QtWidgets.QMainWindow):
         contrast.setChecked(accessibility.is_high_contrast())
 
         self.plot_menu = plot_menu = menu_bar.addMenu("Plot")
+        self.choose_plot_menu = plot_menu.addMenu("Choose a plot")
+        self.choose_plot_menu.aboutToShow.connect(self._fill_choose_plot_menu)
         self._add_menu_action(plot_menu, "Generate Plot", self.generate_plot, "Ctrl+G")
         self._add_menu_action(plot_menu, "Update Integrated Preview", self.generate_integrated_plot)
         plot_menu.addSeparator()
@@ -1783,6 +1800,86 @@ class MainWindow(QtWidgets.QMainWindow):
             self._error("Import failed", exc)
             return False
 
+    # top-bar menus for the three panels ----------------------------------------------------------
+
+    def _simple_panel(self):
+        return self.mode_manager.panels["Simple"]
+
+    def _fill_data_menu(self) -> None:
+        """*Data* menu: panel 1 (Data Importer) in the top bar."""
+        menu = self.data_menu
+        menu.clear()
+        self._add_menu_action(menu, "Import Data...", lambda: self.import_data("auto"))
+        self._add_menu_action(menu, "Import Folder...", self.import_folder)
+        self._add_menu_action(menu, "Export Data...", self.export_data)
+        menu.addSeparator()
+        sub = menu.addMenu("Import with a specific loader")
+        for entry in self.backend_loader_entries():
+            action = self._add_menu_action(sub, entry["display_name"], lambda e=entry: self.import_data(e))
+            action.setEnabled(entry.get("enabled", True))
+
+    def _selected_column_name(self) -> str | None:
+        """The column the table cursor is in, or the first column."""
+        names = list(self.state.dataframe.columns) if self.state.dataframe is not None else []
+        index = self.central_table.table.currentColumn() if hasattr(self, "central_table") else -1
+        if 0 <= index < len(names):
+            return names[index]
+        return names[0] if names else None
+
+    def _fill_transform_menu(self) -> None:
+        """*Transform* menu: panel 2 (Mathematical Transformation) in the top bar."""
+        menu = self.transform_menu
+        menu.clear()
+        column = self._selected_column_name()
+        header = menu.addAction(f"Applies to: {column}" if column else "Load data first")
+        header.setEnabled(False)
+        menu.addSeparator()
+        panel = self._simple_panel()
+        for index in range(panel.function.count()):
+            label = panel.function.itemText(index)
+            action = self._add_menu_action(menu, panel.OPERATION_LABELS.get(label, label),
+                                           lambda i=index: self.transform_selected_column(i))
+            tip = panel.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole)
+            action.setToolTip(f"{label}: {tip}" if tip else label)
+            action.setEnabled(column is not None)
+
+    def transform_selected_column(self, index: int) -> None:
+        """Apply operation ``index`` of the Function list to the selected column (asks for a value if needed)."""
+        panel = self._simple_panel()
+        column = self._selected_column_name()
+        if column is None:
+            return
+        panel.function.setCurrentIndex(index)
+        position = panel.input_column.findData(column)
+        if position >= 0:
+            panel.input_column.setCurrentIndex(position)
+        name = panel._function_name()
+        value = 0.0
+        if name in {"multiply", "divide", "add", "subtract"}:
+            value, ok = QtWidgets.QInputDialog.getDouble(
+                self, "Value", f"{panel.function.currentText()}: type the value", 1.0 if name in {"multiply", "divide"} else 0.0,
+                -1e12, 1e12, 6)
+            if not ok:
+                return
+        panel.offset.setText(str(value))
+        panel.output_column.setCurrentText("")
+        panel._apply()
+
+    def _fill_choose_plot_menu(self) -> None:
+        """*Plot > Choose a plot*: panel 3's gallery as menus, one per tab."""
+        menu = self.choose_plot_menu
+        menu.clear()
+        panel = self._simple_panel()
+        for group in panel.gallery._groups:
+            sub = menu.addMenu(group["name"])
+            for entry in group["types"]:
+                label = entry.get("label") or entry["id"]
+                action = self._add_menu_action(
+                    sub, str(label).replace("_", " "),
+                    lambda p=group["plotter_id"], t=entry["id"]: panel._gallery_plot_chosen(p, t))
+                if entry.get("description"):
+                    action.setToolTip(str(entry["description"]))
+
     def save_recipe(self, path=None) -> str | None:
         """Pack the data, the recorded steps and the latest plot picture into one ``.zip`` to share."""
         import tempfile
@@ -2097,7 +2194,9 @@ class MainWindow(QtWidgets.QMainWindow):
             editor.tab_widget.setTabText(0, title)
             editor.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
             editor.plugin_menu.setTitle("Figure Editor")
-            editor.setStyleSheet(APP_STYLESHEET)
+            from physplot_gui.widgets.accessibility import style_window as _style_window
+
+            _style_window(editor, APP_STYLESHEET)
             editor.setWindowTitle(f"PhysPlot Plots - {self.windowTitle() or 'PhysPlot'}")
             if LOGO_ICON.exists():
                 editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))

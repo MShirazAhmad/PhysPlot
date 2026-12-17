@@ -195,6 +195,9 @@ def run_app() -> int:
     app.installEventFilter(file_open_filter)
     _WINDOW = MainWindow()
     _WINDOW.show()
+    from physplot_gui.widgets.accessibility import _restyle_windows
+
+    _restyle_windows(app)  # a saved bigger-text setting also makes the window bigger
     # Files from the command line (Windows/Linux *Open With*, or ``physplot-gui data.csv``)
     # and macOS open requests are loaded once the event loop is running.
     pending = _command_line_files(sys.argv)

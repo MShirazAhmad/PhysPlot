@@ -11,9 +11,11 @@ Settings are remembered between runs (``QSettings``: ``access/scale``, ``access/
 
 from __future__ import annotations
 
-from physplot.qt_compat import QtCore, QtWidgets
+import re
 
-_STATE = {"base": None}
+from physplot.qt_compat import QtCore, QtGui, QtWidgets
+
+_STATE = {"base": None, "font": None}
 SCALES = [0.9, 1.0, 1.15, 1.3, 1.5]
 
 HIGH_CONTRAST = """
@@ -41,13 +43,71 @@ def apply_accessibility(app=None) -> None:
     settings = _settings()
     scale = float(settings.value("access/scale", 1.0))
     contrast = str(settings.value("access/contrast", "false")).lower() == "true"
-    extra = ""
+    base = _STATE["base"]
     if abs(scale - 1.0) > 1e-6:
-        size = round(10.0 * scale, 1)
-        extra += f"\n* {{ font-size: {size}pt; }}"
-    if contrast:
-        extra += HIGH_CONTRAST
-    app.setStyleSheet(_STATE["base"] + extra)
+        # The theme names its own sizes, which beat a general rule, so each size is scaled in place.
+        base = _scale_sheet(base, scale)
+        if _STATE["font"] is None:
+            _STATE["font"] = app.font()
+        scaled = QtGui.QFont(_STATE["font"])
+        scaled.setPointSizeF(_STATE["font"].pointSizeF() * scale)
+        app.setFont(scaled)
+    elif _STATE["font"] is not None:
+        app.setFont(_STATE["font"])
+    extra = HIGH_CONTRAST if contrast else ""
+    app.setStyleSheet(base + extra)
+    _restyle_windows(app)
+
+
+def _scale_sheet(sheet: str, scale: float) -> str:
+    if abs(scale - 1.0) < 1e-6:
+        return sheet
+    return re.sub(r"font-size:\s*(\d+(?:\.\d+)?)(px|pt)",
+                  lambda m: f"font-size: {round(float(m.group(1)) * scale, 1)}{m.group(2)}", sheet)
+
+
+def styled(sheet: str) -> str:
+    """``sheet`` with the saved text size and contrast applied (for a window's own style sheet)."""
+    settings = _settings()
+    scale = float(settings.value("access/scale", 1.0))
+    contrast = str(settings.value("access/contrast", "false")).lower() == "true"
+    return _scale_sheet(sheet, scale) + (HIGH_CONTRAST if contrast else "")
+
+
+def style_window(window, sheet: str) -> None:
+    """Give ``window`` the theme ``sheet`` and remember it, so a later size change can redo it."""
+    window.setProperty("_a11y_sheet", sheet)
+    window.setStyleSheet(styled(sheet))
+
+
+def _fit_size(widget) -> None:
+    """Make a window as much bigger as the text, so panels are not cut off (never past the screen)."""
+    if not widget.isVisible():
+        return
+    base = widget.property("_a11y_size")
+    if base is None:
+        base = (widget.width(), widget.height())
+        widget.setProperty("_a11y_size", list(base))
+    scale = float(_settings().value("access/scale", 1.0))
+    screen = widget.screen()
+    room = screen.availableGeometry() if screen is not None else None
+    width, height = int(base[0] * scale), int(base[1] * scale)
+    if room is not None:
+        width, height = min(width, room.width() - 16), min(height, room.height() - 16)
+    widget.resize(max(width, widget.minimumWidth()), max(height, widget.minimumHeight()))
+    if room is not None:  # keep the whole window on the screen
+        frame = widget.frameGeometry()
+        x = min(max(frame.x(), room.left() + 8), max(room.left() + 8, room.right() - frame.width() - 8))
+        y = min(max(frame.y(), room.top() + 8), max(room.top() + 8, room.bottom() - frame.height() - 8))
+        widget.move(x, y)
+
+
+def _restyle_windows(app) -> None:
+    for widget in app.topLevelWidgets():
+        original = widget.property("_a11y_sheet")
+        if original:
+            widget.setStyleSheet(styled(original))
+            _fit_size(widget)
 
 
 def set_text_scale(step: int, app=None) -> float:

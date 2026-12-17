@@ -24,10 +24,10 @@ def test_text_size_contrast_and_help_text(monkeypatch, tmp_path):
             store[key] = value
 
     monkeypatch.setattr(accessibility, "QtCore", type("Q", (), {"QSettings": FakeSettings}))
-    accessibility._STATE["base"] = None
-    _APP.setStyleSheet("")
+    accessibility._STATE.update(base=None, font=None)
+    _APP.setStyleSheet("QLabel { font-size: 10px; } QPushButton { font-size: 12pt; }")
     assert accessibility.set_text_scale(+1) == 1.15
-    assert "font-size: 11.5pt" in _APP.styleSheet()
+    assert "font-size: 11.5px" in _APP.styleSheet() and "font-size: 13.8pt" in _APP.styleSheet()
     assert accessibility.set_text_scale(+9) == 1.5
     assert accessibility.set_text_scale(-9) == 0.9
     accessibility.set_high_contrast(True)
@@ -35,7 +35,7 @@ def test_text_size_contrast_and_help_text(monkeypatch, tmp_path):
     accessibility.set_high_contrast(False)
     store.clear()
     accessibility.apply_accessibility()
-    assert "font-size" not in _APP.styleSheet()
+    assert "font-size: 10px" in _APP.styleSheet() and "13.8" not in _APP.styleSheet()
 
     box = QtWidgets.QWidget()
     button = QtWidgets.QPushButton("Go", box)
