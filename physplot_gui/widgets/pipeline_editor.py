@@ -100,7 +100,7 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         inputs, outputs = editor.pipeline.inputs_of(node_id), editor.pipeline.outputs_of(node_id)
         rows = max(len(inputs), len(outputs), 1)
         width = 112 if kind in ("import", "export") else (84 if kind == "module" else 64)
-        super().__init__(0, 0, width, max(56, 24 * rows + 16))
+        super().__init__(0, 0, width, max(56, 32 * rows + 16))
         fill = LAVENDER if (kind == "module" and node["name"].startswith(pl.CUSTOM_PREFIX)) else WHITE
         self.setBrush(QtGui.QColor(fill))
         self.setPen(QtGui.QPen(QtGui.QColor(INK), 1.6))
@@ -124,6 +124,34 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
             port.setPos(0, height * (i + 1) / (len(inputs) + 1))
         for i, port in enumerate(self.out_ports):
             port.setPos(width, height * (i + 1) / (len(outputs) + 1))
+        # inputs: pick a column right on the block (or wire another block in); outputs: name the new column
+        # (or wire the output into the next block)
+        self.in_boxes: list[QtWidgets.QComboBox] = []
+        self.out_edits: list[QtWidgets.QLineEdit] = []
+        self._proxies: list[QtWidgets.QGraphicsProxyWidget] = []
+        if kind in ("module", "plot"):
+            for i, port in enumerate(self.in_ports):
+                box = QtWidgets.QComboBox()
+                box.setFixedWidth(96)
+                box.setToolTip(f"Pick the column for “{inputs[i]}”, or wire a block into the dot")
+                box.currentIndexChanged.connect(lambda _i, p=i, b=box: self._column_picked(p, b))
+                proxy = QtWidgets.QGraphicsProxyWidget(self)
+                proxy.setWidget(box)
+                proxy.setPos(-106, port.pos().y() - 12)
+                self.in_boxes.append(box)
+                self._proxies.append(proxy)
+        if kind == "module":
+            for i, port in enumerate(self.out_ports):
+                edit = QtWidgets.QLineEdit()
+                edit.setFixedWidth(116)
+                edit.setToolTip("Name of the new column this output makes (leave empty for an automatic name). "
+                                "Wire the output into another block to use it there instead.")
+                edit.textEdited.connect(lambda text, p=i: self._output_named(p, text))
+                proxy = QtWidgets.QGraphicsProxyWidget(self)
+                proxy.setWidget(edit)
+                proxy.setPos(width + 12, port.pos().y() - 12)
+                self.out_edits.append(edit)
+                self._proxies.append(proxy)
         self.pin_labels = []
         pins = pin_names(node.get("name", ""), len(inputs)) if node["kind"] == "module" else ("x", "y")
         for i, port in enumerate(self.in_ports):
@@ -133,6 +161,48 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
             label.setPos(5, port.pos().y() - 9)
             self.pin_labels.append(label)
         self.refresh_text()
+
+    def _column_picked(self, port: int, box: QtWidgets.QComboBox) -> None:
+        data = box.currentData()
+        if data == "__wired__":
+            return
+        self.editor.pipeline.set_input_column(self.node_id, port, data or None)
+        self.editor.after_input_change()
+
+    def _output_named(self, port: int, text: str) -> None:
+        self.editor.pipeline.nodes[self.node_id]["outputs"][port] = text.strip() or None
+        self.editor.refresh(keep_boxes=True)
+
+    def sync_io(self) -> None:
+        """Bring the drop-downs and name boxes in line with the pipeline (wired inputs and outputs are greyed)."""
+        pipeline, node = self.editor.pipeline, self.editor.pipeline.nodes[self.node_id]
+        columns = self.editor.columns()
+        for port, box in enumerate(self.in_boxes):
+            source = pipeline.source_of(self.node_id, port)
+            picked = pipeline.input_column(self.node_id, port)
+            box.blockSignals(True)
+            box.clear()
+            box.addItem("choose a column…", "")
+            for column in columns:
+                box.addItem(column, column)
+            if source is not None and picked is None:
+                box.addItem("← from a block", "__wired__")
+                box.setCurrentIndex(box.count() - 1)
+                box.setEnabled(False)
+            else:
+                box.setEnabled(True)
+                if picked and picked not in columns:
+                    box.addItem(picked, picked)
+                box.setCurrentIndex(max(0, box.findData(picked or "")))
+            box.blockSignals(False)
+        names = pipeline.output_names(self.editor.window_.state.dataframe.columns) if self.out_edits else {}
+        used = {(e[0], e[1]) for e in pipeline.edges if pipeline.nodes[e[2]]["kind"] in ("module", "plot")}
+        for port, edit in enumerate(self.out_edits):
+            wired = (self.node_id, port) in used
+            edit.setEnabled(not wired)
+            if not edit.hasFocus():
+                edit.setText(node["outputs"][port] or "")
+            edit.setPlaceholderText("→ next block" if wired else (names.get((self.node_id, port), "")[:18] or "new column"))
 
     def refresh_text(self) -> None:
         node = self.editor.pipeline.nodes[self.node_id]
@@ -438,7 +508,16 @@ class PipelineEditor(QtWidgets.QDialog):
                 return name
         return f"n{len(used) + 1}"
 
+    def columns(self) -> list[str]:
+        return numeric_columns(self.window_.state.dataframe)
+
+    def after_input_change(self) -> None:
+        self.rebuild_wires()
+        self.tidy()
+
     def _add_item(self, node_id: int) -> None:
+        if self.pipeline.nodes[node_id].get("hidden"):
+            return  # a picked column is drawn on the block that uses it, not as a block of its own
         item = NodeItem(self, node_id)
         self.scene.addItem(item)
         self.node_items[node_id] = item
@@ -449,7 +528,7 @@ class PipelineEditor(QtWidgets.QDialog):
         depth: dict[int, int] = {}
         try:
             for node_id in pipeline.order():
-                sources = [e[0] for e in pipeline.edges if e[2] == node_id]
+                sources = [e[0] for e in pipeline.edges if e[2] == node_id and not pipeline.nodes[e[0]].get("hidden")]
                 depth[node_id] = 1 + max((depth[s] for s in sources), default=-1) if sources else 0
         except ValueError:
             return
@@ -458,11 +537,12 @@ class PipelineEditor(QtWidgets.QDialog):
             if node["kind"] in ("export", "plot"):
                 depth[node_id] = last + 1 if depth.get(node_id, 0) <= last else depth[node_id]
         columns: dict[int, int] = {}
-        for node_id in sorted(pipeline.nodes, key=lambda n: (depth.get(n, 0), n)):
+        for node_id in sorted((n for n in pipeline.nodes if not pipeline.nodes[n].get("hidden")),
+                              key=lambda n: (depth.get(n, 0), n)):
             slot = columns.get(depth.get(node_id, 0), 0)
             columns[depth.get(node_id, 0)] = slot + 1
             node = pipeline.nodes[node_id]
-            node["pos"] = [30 + 190 * depth.get(node_id, 0), 30 + 100 * slot]
+            node["pos"] = [140 + 340 * depth.get(node_id, 0), 30 + 110 * slot]
             if node_id in self.node_items:
                 self.node_items[node_id].setPos(*node["pos"])
         self.update_wires()
@@ -489,6 +569,8 @@ class PipelineEditor(QtWidgets.QDialog):
             self.scene.removeItem(wire)
         self.wires = []
         for edge in self.pipeline.edges:
+            if edge[0] not in self.node_items or edge[2] not in self.node_items:
+                continue  # from a picked column: shown in the drop-down, not as a wire
             source = self.node_items[edge[0]].out_ports[edge[1]]
             target = self.node_items[edge[2]].in_ports[edge[3]]
             wire = WireItem(edge, source, target)
@@ -526,8 +608,10 @@ class PipelineEditor(QtWidgets.QDialog):
 
     # live values and status ----------------------------------------------------------------
 
-    def refresh(self) -> None:
+    def refresh(self, keep_boxes: bool = False) -> None:
         """Show the first value on every wire, the built function, and what is still missing."""
+        for item in self.node_items.values():
+            item.sync_io()
         frame = self.window_.state.dataframe
         values, error = self.pipeline.preview(frame) if frame is not None else ({}, "Load data first.")
         for wire in self.wires:
@@ -658,7 +742,7 @@ class PipelineEditor(QtWidgets.QDialog):
         for node_id in pipeline.nodes:
             self._add_item(node_id)
         self.rebuild_wires()
-        self.refresh()
+        self.tidy()
 
     def save_to(self, path: str) -> None:
         with open(path, "w", encoding="utf-8") as handle:

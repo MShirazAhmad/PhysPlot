@@ -222,6 +222,7 @@ class Pipeline:
     def remove(self, node_id: int) -> None:
         self.nodes.pop(node_id, None)
         self.edges = [e for e in self.edges if node_id not in (e[0], e[2])]
+        self._prune_hidden()
 
     def connect(self, src: int, src_port: int, dst: int, dst_port: int) -> None:
         """Wire an output to an input. An input has one wire; a new one replaces the old."""
@@ -241,9 +242,39 @@ class Pipeline:
         if self._has_cycle():
             self.edges = previous  # a refused wire must not remove the one it would have replaced
             raise ValueError("That wire would make a loop.")
+        self._prune_hidden()
 
     def disconnect(self, dst: int, dst_port: int) -> None:
         self.edges = [e for e in self.edges if not (e[2] == dst and e[3] == dst_port)]
+        self._prune_hidden()
+
+    def set_input_column(self, node_id: int, port: int, column: str | None) -> None:
+        """Feed input ``port`` of a block from a column of the data (picked on the block), instead of a wire.
+
+        ``None`` or an empty name clears the input. Behind the scenes the column is a hidden column block, so
+        everything else (formulas, running, saving) treats it like any wired column.
+        """
+        if self.nodes[node_id]["kind"] not in ("module", "plot"):
+            raise ValueError("That block has no inputs.")
+        if not 0 <= port < len(self.inputs_of(node_id)):
+            raise ValueError("That input does not exist.")
+        self.edges = [e for e in self.edges if not (e[2] == node_id and e[3] == port)]
+        if column:
+            hidden = self._new({"kind": "column", "column": str(column), "pos": [0.0, 0.0], "hidden": True})
+            self.edges.append((hidden, 0, node_id, port))
+        self._prune_hidden()
+
+    def input_column(self, node_id: int, port: int) -> str | None:
+        """The column picked for this input, or ``None`` when it is wired from a block (or empty)."""
+        source = self.source_of(node_id, port)
+        if source is not None and self.nodes[source[0]].get("hidden"):
+            return self.nodes[source[0]]["column"]
+        return None
+
+    def _prune_hidden(self) -> None:
+        used = {e[0] for e in self.edges}
+        for node_id in [n for n, v in self.nodes.items() if v.get("hidden") and n not in used]:
+            del self.nodes[node_id]
 
     # structure -------------------------------------------------------------------------------
 
@@ -295,7 +326,7 @@ class Pipeline:
             if node["kind"] == "plot":
                 for port, label in enumerate(("X axis", "Y axis")):
                     if self.source_of(node_id, port) is None:
-                        found.append(f"The plot needs a wire into “{label}”.")
+                        found.append(f"The plot needs a wire or a column into “{label}”.")
                 continue
             if node["kind"] == "export" and not node.get("path"):
                 found.append("The export block needs a file to save to.")
@@ -305,7 +336,7 @@ class Pipeline:
             spec = find_spec(node["name"])
             for port, label in enumerate(spec.inputs):
                 if self.source_of(node_id, port) is None:
-                    found.append(f"'{spec.label}' needs a wire into “{label}”.")
+                    found.append(f"'{spec.label}' needs a wire or a column into “{label}”.")
         return found
 
     # running ---------------------------------------------------------------------------------

@@ -237,3 +237,37 @@ def test_functions_print_as_formulas():
     pp.transform_many(["m", "d"], "ratio_columns", ["q"])
     pp.transform("t", "log10", output="lt")
     assert pp.dataset.column_metadata["q"]["formula"] == "m ÷ d" and pp.dataset.column_metadata["lt"]["formula"] == "log₁₀(t)"
+
+
+def test_inputs_are_picked_as_columns_and_outputs_feed_on_or_become_columns():
+    p = Pipeline()
+    ratio = p.add_module("ratio_columns")
+    assert any("wire or a column" in x for x in p.problems())
+    p.set_input_column(ratio, 0, "m")
+    p.set_input_column(ratio, 1, "d")
+    assert p.input_column(ratio, 0) == "m" and p.problems() == [] and p.formulas_text() == ["result = m ÷ d"]
+    # the output feeds the next block, whose other input is again a picked column
+    mul = p.add_module("multiply")
+    p.nodes[mul]["value"] = 2.0
+    p.connect(ratio, 0, mul, 0)
+    assert p.formulas_text() == ["result = (m ÷ d) × 2"] and p.results() == [(mul, 0)]
+    # wiring over a picked column replaces it, and its hidden block goes away
+    ratio2 = p.add_module("sum_columns")
+    p.set_input_column(ratio2, 0, "t")
+    p.connect(ratio, 0, ratio2, 0)
+    assert p.input_column(ratio2, 0) is None and sum(1 for n in p.nodes.values() if n.get("hidden")) == 2
+    p.set_input_column(ratio2, 1, "t")
+    p.set_input_column(ratio2, 1, None)
+    assert sum(1 for n in p.nodes.values() if n.get("hidden")) == 2
+    # runs: the final results become new columns
+    pp = _pp()
+    q = Pipeline()
+    r = q.add_module("ratio_columns")
+    q.set_input_column(r, 0, "m")
+    q.set_input_column(r, 1, "d")
+    q.nodes[r]["outputs"] = ["m per d"]
+    assert q.run(pp) == ["m per d"] and list(pp.dataset.dataframe["m per d"]) == [0.125, 0.125]
+    again = Pipeline.from_json(q.to_json())
+    assert again.input_column(r, 0) == "m" and again.formulas_text() == ["m per d = m ÷ d"]
+    # a block fed by picked columns can be saved as a transformation of those columns
+    assert [q.nodes[n]["column"] for n in q.input_nodes()] == ["m", "d"]

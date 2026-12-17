@@ -287,3 +287,33 @@ def test_pipeline_builder_wires_by_mouse_drag():
     QTest.mouseRelease(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=at(target))
     assert editor.pipeline.edges == []
     win.close()
+
+
+def test_pipeline_builder_inputs_are_column_pickers_and_outputs_name_columns():
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    win = _window()
+    editor = PipelineEditor(win)
+    cols = list(win.state.dataframe.columns)
+    ratio = editor.add_block("module", "ratio_columns")
+    item = editor.node_items[ratio]
+    assert len(item.in_boxes) == 2 and len(item.out_edits) == 1 and not editor.run_button.isEnabled()
+    assert "wire or a column" in editor.message.text()
+    # pick the two columns right on the block
+    item.in_boxes[0].setCurrentIndex(item.in_boxes[0].findData(cols[0]))
+    item.in_boxes[1].setCurrentIndex(item.in_boxes[1].findData(cols[1]))
+    assert editor.run_button.isEnabled() and editor.formula_box.toPlainText() == f"result = {cols[0]} ÷ {cols[1]}"
+    assert editor.wires == []  # picked columns are not drawn as separate blocks
+    # name the output column, then feed the result on to a second block instead
+    item.out_edits[0].setText("my ratio")
+    item.out_edits[0].textEdited.emit("my ratio")
+    assert editor.pipeline.nodes[ratio]["outputs"] == ["my ratio"]
+    twice = editor.add_block("module", "multiply")
+    editor.pipeline.nodes[twice]["value"] = 2.0
+    assert editor.wire(item.out_ports[0], editor.node_items[twice].in_ports[0])
+    assert not item.out_edits[0].isEnabled() and not editor.node_items[twice].in_boxes[0].isEnabled()
+    assert "× 2" in editor.formula_box.toPlainText()
+    before = len(win.state.dataframe.columns)
+    editor.run()
+    assert len(win.state.dataframe.columns) == before + 2  # the in-between column is kept (box ticked)
+    win.close()
