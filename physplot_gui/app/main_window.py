@@ -32,6 +32,10 @@ window from the user's point of view.
     |    2 |            |    0.5     |    1.9     |       central spreadsheet table        |
     |   .. |            |            |            |       (CentralTable, spare height)     |
     +--------------------------------------------------------------------------------------+
+    | (built-in panels: Plot/Transformation Gallery, Apply forms and the Help me guides  |
+    |  open in a side area right of the table; the Pipeline Builder opens below the table |
+    |  in place of the lower mode panel; all in resizable, remembered splitters)          |
+    +--------------------------------------------------------------------------------------+
     | Lower mode panel (QStackedWidget owned by ModeManager)                               |
     |   Simple:   [1. Data Importer] [2. Mathematical Transformation] [3. Plotter Module]  |
     |   Advanced: tabs [Build Protocol] [Run Sequence]                                     |
@@ -748,7 +752,25 @@ class MainWindow(QtWidgets.QMainWindow):
         self.central_table.rows_deleted.connect(self.record_row_delete)
         self.central_table.columns_deleted.connect(self.record_column_delete)
         self.central_table.table_edited.connect(self.sync_table_to_backend)
-        layout.addWidget(self.central_table, 1)
+        # Built-in tool areas: a side area right of the table (galleries, Apply forms, guides) and
+        # a build area below it (the Pipeline Builder). Both are hidden until a tool opens there.
+        self.side_stack = QtWidgets.QStackedWidget()
+        self.side_stack.setMinimumWidth(300)
+        self.side_stack.hide()
+        self._side_current = None
+        self.top_split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
+        self.top_split.setChildrenCollapsible(False)
+        self.top_split.addWidget(self.central_table)
+        self.top_split.addWidget(self.side_stack)
+        self.top_split.setStretchFactor(0, 1)
+        self.top_split.splitterMoved.connect(lambda *_a: self._save_layout())
+        self.work_split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        self.work_split.setChildrenCollapsible(False)
+        self.work_split.addWidget(self.top_split)
+        self.work_split.setStretchFactor(0, 1)
+        self.work_split.splitterMoved.connect(lambda *_a: self._save_layout())
+        self._pipeline_editor = None
+        layout.addWidget(self.work_split, 1)
         layout.addWidget(self.mode_manager.stack, 0)
         self.status = PhysPlotStatusBar()
         layout.addWidget(self.status)
@@ -1643,6 +1665,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mode_manager.set_recording(bool(getattr(self.state.pp, "recording", False)))
         self.mode_manager.refresh_plots()
         self.status.update_state(self.state)
+        editor = getattr(self, "_pipeline_editor", None)
+        if editor is not None and editor.isVisible():
+            editor.fill_library()  # new columns appear in the builder's library and drop-downs
+            editor.refresh()
 
     def sync_table_to_backend(self) -> None:
         """Copy the visible table contents into the backend dataset.
@@ -1866,12 +1892,93 @@ class MainWindow(QtWidgets.QMainWindow):
             action.setToolTip(f"{label}: {tip}" if tip else label)
             action.setEnabled(column is not None)
 
+    # built-in panels ------------------------------------------------------------------------------
+
+    def _layout_settings(self):
+        return QtCore.QSettings("PhysLab", "PhysPlot")
+
+    def _save_layout(self) -> None:
+        """Remember the width of the side area and the height of the build area (QSettings)."""
+        settings = self._layout_settings()
+        if self.side_stack.isVisible():
+            settings.setValue("layout/side_width", self.top_split.sizes()[1])
+        editor = self._pipeline_editor
+        if editor is not None and editor.isVisible():
+            settings.setValue("layout/build_height", self.work_split.sizes()[1])
+
+    def side_panel(self):
+        """The panel showing in the side area, or ``None``."""
+        return self._side_current
+
+    def show_side_panel(self, panel, keep=None) -> None:
+        """Show ``panel`` right of the table (one at a time). The panel it replaces is closed,
+        unless it is ``keep`` (a gallery an *Apply* form can go back to)."""
+        old = self._side_current
+        for index in reversed(range(self.side_stack.count())):
+            widget = self.side_stack.widget(index)
+            if widget is not panel and widget is not keep:
+                self.side_stack.removeWidget(widget)
+                widget.hide()
+                widget.deleteLater()
+        if self.side_stack.indexOf(panel) < 0:
+            self.side_stack.addWidget(panel)
+        self.side_stack.setCurrentWidget(panel)
+        panel.show()
+        self._side_current = panel
+        if not self.side_stack.isVisible() or old is None:
+            self.side_stack.show()
+            total = sum(self.top_split.sizes()) or self.width()
+            width = int(self._layout_settings().value("layout/side_width", 0) or 0) or 470
+            width = max(300, min(width, total - 360))
+            self.top_split.setSizes([max(1, total - width), width])
+        focus = getattr(panel, "search", None) or panel
+        focus.setFocus()
+
+    def close_side_panel(self) -> None:
+        """Close the side area and every panel in it; the table gets the room back."""
+        self._save_layout()
+        self._side_current = None
+        for index in reversed(range(self.side_stack.count())):
+            widget = self.side_stack.widget(index)
+            self.side_stack.removeWidget(widget)
+            widget.hide()
+            widget.deleteLater()
+        self.side_stack.hide()
+        self.central_table.setFocus()
+
     def show_pipeline_builder(self) -> None:
-        """Open the canvas where columns and modules are wired into a pipeline."""
+        """Open the Pipeline Builder below the table, in place of the lower panels.
+
+        The diagram is kept when the builder is closed and opened again.
+        """
         from physplot_gui.widgets.pipeline_editor import PipelineEditor
 
-        self._pipeline_editor = PipelineEditor(self)
-        self._pipeline_editor.show()
+        if self._pipeline_editor is None:
+            self._pipeline_editor = PipelineEditor(self)
+            self._pipeline_editor.closed.connect(self.close_pipeline_builder)
+            self.work_split.addWidget(self._pipeline_editor)
+            self.work_split.setStretchFactor(1, 1)
+        editor = self._pipeline_editor
+        was_open = editor.isVisible()
+        self.mode_manager.stack.hide()
+        editor.show()
+        editor.fill_library()
+        editor.refresh()
+        if not was_open:
+            total = sum(self.work_split.sizes()) or self.height()
+            height = int(self._layout_settings().value("layout/build_height", 0) or 0) or int(total * 0.62)
+            height = max(260, min(height, total - 140))
+            self.work_split.setSizes([max(1, total - height), height])
+        editor.search.setFocus()
+
+    def close_pipeline_builder(self) -> None:
+        """Hide the Pipeline Builder (its diagram is kept) and bring back the lower panels."""
+        editor = self._pipeline_editor
+        if editor is None:
+            return
+        self._save_layout()
+        editor.hide()
+        self.mode_manager.stack.show()
 
     def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str] | None:
         """Run a wired pipeline: import, calculate, then plot and export if the diagram has those blocks.
@@ -1926,15 +2033,14 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.information(self, spec.label, f"This needs more columns: {tile.reason}.")
             return
         self._multi_dialog = ApplyDialog(self, tile)
-        self._multi_dialog.open()
+        self.show_side_panel(self._multi_dialog)
 
     def show_transform_chooser(self) -> None:
-        """Open the Origin-style gallery of calculations: categories left, big tiles right."""
+        """Show the gallery of calculations beside the table: search, categories, tiles."""
         from physplot_gui.widgets.transform_chooser import TransformChooser
 
         self._transform_chooser = TransformChooser(self)
-        self._transform_chooser.show()
-        self._transform_chooser.search.setFocus()
+        self.show_side_panel(self._transform_chooser)
 
     def unique_column_name(self, name: str) -> str:
         """``name``, or ``name (2)``, ``name (3)``... when a column of that name exists."""
@@ -1968,14 +2074,14 @@ class MainWindow(QtWidgets.QMainWindow):
         from physplot_gui.widgets.guided import CalculateGuide
 
         self._guide = CalculateGuide(self)
-        self._guide.show()
+        self.show_side_panel(self._guide)
 
     def show_plot_guide(self) -> None:
         """*Help me draw a plot*: one question per screen."""
         from physplot_gui.widgets.guided import PlotGuide
 
         self._guide = PlotGuide(self)
-        self._guide.show()
+        self.show_side_panel(self._guide)
 
     def transform_selected_column(self, index: int, column: str | None = None, value: float | None = None,
                                   output: str | None = None) -> None:
@@ -2007,12 +2113,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.apply_backend_transform(column, entry if entry else name, multiplier, offset, output or "")
 
     def show_plot_chooser(self) -> None:
-        """Open the Origin-style gallery: categories on the left, big pictures on the right."""
+        """Show the Plot Gallery beside the table: search, categories, pictures."""
         from physplot_gui.widgets.plot_chooser import PlotChooser
 
         self._plot_chooser = PlotChooser(self._simple_panel(), self)
-        self._plot_chooser.show()
-        self._plot_chooser.search.setFocus()
+        self.show_side_panel(self._plot_chooser)
 
     def _fill_choose_plot_menu(self) -> None:
         """*Plot > Choose a plot*: panel 3's gallery as menus, one per tab."""

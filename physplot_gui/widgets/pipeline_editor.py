@@ -1,17 +1,27 @@
-"""*Transform > Pipeline Builder...*: build a calculation (or a whole workflow) out of blocks.
+"""*Transform > Pipeline Builder*: build a calculation (or a whole workflow) out of blocks.
 
-Left, a **library** (search, categories, block cards). Right, the **canvas**: double-click a block in
-the library to add it. Every block is a card you edit in place:
+The builder is part of the main window, not a separate window: it opens **below the table**, in
+place of the lower panels (``MainWindow.show_pipeline_builder``), so the results appear in the
+same table you are looking at. Its parts, all in the app's own look:
 
-* **inputs**: pick a column from the drop-down on the card, or drag from another block's output dot
-  to this block's input dot;
-* **outputs**: type the name of the new column, or drag the output dot to the next block;
-* a **Number** block holds a fixed value, **Import data** reads a file, **Plot** (optional) draws two
-  columns, **Export data** saves the table.
+* a slim **title row** with the tools (*Tidy up*, *Open…*, *Save…*, *Clear*, *Save as my
+  transformation…*) and the close button (× or *Escape*; the diagram is kept until you clear it);
+* left, a narrow **library**: a search box over a list of blocks grouped by category.
+  Double-click a block, or select it and press *Enter*, to add it to the canvas;
+* right, the **canvas**. Every block is a card you edit in place:
 
-Below the canvas the whole calculation is printed as one equation, with copy buttons. *Run* imports,
-calculates, plots and exports in that order. *Save as my transformation* turns the diagram into one
-new block in the library, usable inside later diagrams. The model is :mod:`physplot.core.pipeline`.
+  - **inputs**: click the field on the card to pick a column from a menu, or drag from another
+    block's output dot to this block's input dot;
+  - **outputs**: type the name of the new column, or drag the output dot to the next block;
+  - a **Number** block holds a fixed value, **Import data** reads a file, **Plot** (optional)
+    draws two columns, **Export data** saves the table;
+
+* a slim **bottom strip**: the whole calculation printed as an equation (with *Copy* and
+  *LaTeX* buttons), what is still missing (or "Ready"), *Keep the in-between columns* and *Run*.
+
+*Run* imports, calculates, plots and exports in that order. *Save as my transformation* turns the
+diagram into one new block in the library, usable inside later diagrams. The divider positions are
+remembered. The model is :mod:`physplot.core.pipeline`.
 """
 
 from __future__ import annotations
@@ -19,6 +29,8 @@ from __future__ import annotations
 from physplot.core import pipeline as pl
 from physplot.core.pipeline import VALUE_PARAMS, Pipeline, find_spec, module_specs
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
+from physplot_gui.style.theme import BLUE, GREEN
+from physplot_gui.widgets.side_panel import SidePanel, tool_button
 from physplot_gui.widgets.transform_chooser import FRIENDLY, category_of, numeric_columns
 
 LIB_ORDER = ["Sources", "Basic", "Logs and powers", "Trigonometry", "Calculate", "Calculus", "Coordinates",
@@ -31,24 +43,46 @@ FACES = {"identity": "copy", "normalize_max": "÷max", "multiply": "×k", "divid
          "subtract": "−k", "baseline_subtract": "−first", "log": "ln", "log10": "log₁₀"}
 PINS = {"derivative": ("y", "x"), "integral": ("y", "x"), "polar_to_xy": ("r", "θ"), "xy_to_polar": ("x", "y")}
 VALUE_LABELS = {"multiply": "multiply by", "divide": "divide by", "add": "add", "subtract": "subtract"}
-#: Card colours: a calm accent per kind of block.
-ACCENTS = {"math": "#2563eb", "plugin": "#0d9488", "mine": "#7c3aed", "source": "#475569", "data": "#16a34a",
+#: Accent of each kind of block (the strip on the card's left and its dots): the app's blue for
+#: calculations, the status bar's green for data in and out, calm tints for the rest.
+ACCENTS = {"math": BLUE, "plugin": "#0d9488", "mine": "#7c3aed", "source": "#64748b", "data": GREEN,
            "plot": "#ea580c"}
-INK, MUTED, LINE, CANVAS = "#111827", "#6b7280", "#d9dee7", "#f4f6fa"
-CARD_W, HEADER_H, ROW_H, PAD = 260, 34, 38, 10
+#: The app's theme colours (see :mod:`physplot_gui.style.theme`).
+INK, MUTED, LINE, HEADER, CANVAS, DOTS = "#111111", "#666666", "#dddddd", "#f5f5f5", "#ffffff", "#e3e3e3"
+CARD_W, HEADER_H, ROW_H, PAD, FIELD_H, MAX_W, LABEL_W = 280, 30, 32, 8, 24, 420, 150
 
-BOX_CSS = ("QComboBox,QLineEdit,QDoubleSpinBox{background:white;border:1px solid #cfd6e2;border-radius:7px;"
-           "padding:3px 8px;font-size:13px;color:#111827;min-height:22px;}"
-           "QComboBox:disabled,QLineEdit:disabled{background:#eef1f6;color:#8a93a3;}"
-           "QPushButton{background:#eef2ff;border:1px solid #c7d2fe;border-radius:7px;padding:3px 10px;color:#1d4ed8;}")
+#: Style of the few real widgets on a card (name boxes, number boxes, Browse). They live in the
+#: scene, outside the window's style sheet, so they get the same rules here.
+FIELD_CSS = ("QLineEdit,QDoubleSpinBox,QPushButton{background:#ffffff;border:1px solid #d7d7d7;border-radius:4px;"
+             "padding:1px 6px;font-size:13px;color:#111111;min-height:20px;}"
+             "QLineEdit:disabled{background:#f3f3f3;color:#8a8a8a;}"
+             "QLineEdit:focus,QDoubleSpinBox:focus{border-color:#0b65d8;}"
+             "QPushButton:hover{background:#f3f6fb;}")
+
+
+def card_font(size: int = 13, bold: bool = False) -> QtGui.QFont:
+    font = QtGui.QFont()
+    font.setFamilies(["Helvetica Neue", "Arial"])
+    font.setPixelSize(size)
+    font.setBold(bold)
+    return font
 
 
 def pin_names(name: str, count: int) -> tuple:
+    """The letters a built-in block's formula uses for its inputs (``u ÷ v``)."""
     return PINS.get(name) or ("u", "v", "w", "z")[:count]
 
 
+def pin_labels(spec) -> tuple:
+    """What is written beside each input dot: the plugin's or saved block's own input names
+    (for example "2θ (deg)", "Intensity"); the formula letters for built-in blocks."""
+    if spec.category == "Plugins" or spec.name.startswith(pl.CUSTOM_PREFIX):
+        return tuple(str(label) for label in spec.inputs)
+    return pin_names(spec.name, len(spec.inputs))
+
+
 def face_of(spec, params: dict | None = None) -> str:
-    """What is written on a block's header chip: its function of the pins, e.g. ``u ÷ v`` or ``ln(u)``."""
+    """What is written on a block's chip: its function of the pins, e.g. ``u ÷ v`` or ``ln(u)``."""
     from physplot.core.formulas import render
 
     if not spec.name.startswith(pl.CUSTOM_PREFIX):
@@ -57,6 +91,13 @@ def face_of(spec, params: dict | None = None) -> str:
         if len(spec.outputs) == 1 and len(text) <= 12 and "?" not in text:
             return text
     return (FACES.get(spec.name) or spec.label).replace("^2", "²").replace("^3", "³")[:9]
+
+
+def chip_of(spec, params: dict | None = None) -> str:
+    """The chip on a card's header: the formula, but nothing when it would only be a cut-off name."""
+    face = face_of(spec, params)
+    cut = (FACES.get(spec.name) or spec.label)
+    return "" if len(cut) > 9 and face == cut[:9] else face
 
 
 def nice_label(spec) -> str:
@@ -76,41 +117,39 @@ def accent_of(node: dict) -> str:
     return {"import": ACCENTS["data"], "export": ACCENTS["data"], "plot": ACCENTS["plot"]}.get(kind, ACCENTS["source"])
 
 
-def block_icon(face: str, accent: str = ACCENTS["math"], width: int = 72, height: int = 52) -> QtGui.QIcon:
-    """A library picture: a small card with a coloured header and the block's face."""
+def block_icon(face: str, accent: str = ACCENTS["math"], width: int = 40, height: int = 26) -> QtGui.QIcon:
+    """A library picture: a small card with the block's accent strip and its face."""
     scale = 2
     pixmap = QtGui.QPixmap(width * scale, height * scale)
     pixmap.fill(QtCore.Qt.GlobalColor.transparent)
     painter = QtGui.QPainter(pixmap)
     painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    rect = QtCore.QRectF(6, 6, width * scale - 12, height * scale - 12)
-    painter.setPen(QtGui.QPen(QtGui.QColor(LINE), 2))
+    rect = QtCore.QRectF(2, 2, width * scale - 4, height * scale - 4)
+    painter.setPen(QtGui.QPen(QtGui.QColor("#cfcfcf"), 2))
     painter.setBrush(QtGui.QColor("white"))
-    painter.drawRoundedRect(rect, 14, 14)
+    painter.drawRoundedRect(rect, 8, 8)
     painter.setPen(QtCore.Qt.PenStyle.NoPen)
     painter.setBrush(QtGui.QColor(accent))
-    painter.drawRoundedRect(QtCore.QRectF(rect.left(), rect.top(), rect.width(), 22), 14, 14)
-    painter.drawRect(QtCore.QRectF(rect.left(), rect.top() + 12, rect.width(), 10))
+    painter.drawRoundedRect(QtCore.QRectF(rect.left(), rect.top(), 8, rect.height()), 4, 4)
     painter.setPen(QtGui.QColor(INK))
-    font = painter.font()
-    font.setPointSize(19 if len(face) <= 5 else 13)
-    font.setBold(True)
+    font = card_font(26 if len(face) <= 4 else 18, True)
     painter.setFont(font)
-    painter.drawText(QtCore.QRectF(rect.left(), rect.top() + 22, rect.width(), rect.height() - 22),
-                     int(QtCore.Qt.AlignmentFlag.AlignCenter), face)
+    text = QtGui.QFontMetrics(font).elidedText(face, QtCore.Qt.TextElideMode.ElideRight, int(rect.width() - 16))
+    painter.drawText(rect.adjusted(10, 0, -2, 0), int(QtCore.Qt.AlignmentFlag.AlignCenter), text)
     painter.end()
     return QtGui.QIcon(pixmap)
 
 
 class PortItem(QtWidgets.QGraphicsEllipseItem):
     def __init__(self, node, index: int, is_output: bool, accent: str):
-        super().__init__(-7, -7, 14, 14, node)
+        super().__init__(-6, -6, 12, 12, node)
         self.node, self.index, self.is_output = node, index, is_output
         self.setBrush(QtGui.QColor("white"))
-        self.setPen(QtGui.QPen(QtGui.QColor(accent), 3))
+        self.setPen(QtGui.QPen(QtGui.QColor(accent), 2.5))
         self.setZValue(3)
         self.setCursor(QtCore.Qt.CursorShape.CrossCursor)
         self.setAcceptHoverEvents(True)
+        self.setToolTip("Drag from here to an input dot" if is_output else "Drop a wire here; click to pick it up")
 
     def hoverEnterEvent(self, event):  # noqa: N802
         self.setBrush(QtGui.QColor(self.pen().color()))
@@ -122,8 +161,146 @@ class PortItem(QtWidgets.QGraphicsEllipseItem):
         return self.scenePos()
 
 
+class ChoiceField(QtWidgets.QGraphicsObject):
+    """A drop-down drawn in the scene. Clicking it (or *Enter*/*Space* when it has focus) opens a
+    real menu window, so the choices never render as a black box the way a ``QComboBox`` popup
+    inside a ``QGraphicsProxyWidget`` does.
+
+    ``choices`` are ``(text, data)`` pairs; ``on_pick(data)`` is called when one is chosen.
+    """
+
+    def __init__(self, parent, width: float, on_pick, placeholder: str = "choose…"):
+        super().__init__(parent)
+        self.width_ = width
+        self.on_pick = on_pick
+        self.placeholder = placeholder
+        self.choices: list[tuple[str, object]] = []
+        self.data = None
+        self.override = ""  # text shown instead of the choice (e.g. "← from a block")
+        self.setFlag(QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsFocusable)
+        self.setAcceptHoverEvents(True)
+        self.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self._hover = False
+        self.setZValue(3)
+
+    # data ---------------------------------------------------------------------------------------
+
+    def set_choices(self, choices, data=None) -> None:
+        self.choices = list(choices)
+        self.data = data
+        self.update()
+
+    def text(self) -> str:
+        if self.override:
+            return self.override
+        return next((t for t, d in self.choices if d == self.data and d not in (None, "")), "")
+
+    def current_data(self):
+        return self.data
+
+    def choose(self, data) -> None:
+        """Pick ``data`` as if it was clicked in the menu."""
+        self.data = data
+        self.update()
+        self.on_pick(data)
+
+    def menu(self, parent=None) -> QtWidgets.QMenu:
+        menu = QtWidgets.QMenu(parent)
+        for text, data in self.choices:
+            action = menu.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(data == self.data and data not in (None, ""))
+            action.triggered.connect(lambda _c=False, d=data: self.choose(d))
+        return menu
+
+    def open_menu(self, wait: bool = True):
+        """Show the menu just under the field (``wait=False`` returns it open, for pictures and tests)."""
+        scene = self.scene()
+        views = scene.views() if scene is not None else []
+        if not views or not self.choices:
+            return None
+        view = views[0]
+        point = view.viewport().mapToGlobal(view.mapFromScene(self.mapToScene(QtCore.QPointF(0, FIELD_H + 2))))
+        menu = self.menu(view)
+        menu.setMinimumWidth(int(self.width_ * view.transform().m11()))
+        if wait:
+            menu.exec(point)
+            return None
+        menu.popup(point)
+        return menu
+
+    # drawing and events -------------------------------------------------------------------------
+
+    def boundingRect(self) -> QtCore.QRectF:  # noqa: N802
+        return QtCore.QRectF(-1, -1, self.width_ + 2, FIELD_H + 2)
+
+    def paint(self, painter, option, widget=None):  # noqa: N802
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        rect = QtCore.QRectF(0.5, 0.5, self.width_ - 1, FIELD_H - 1)
+        enabled = self.isEnabled()
+        focus = self.hasFocus() or (self._hover and enabled)
+        painter.setPen(QtGui.QPen(QtGui.QColor(BLUE if focus else "#d7d7d7"), 1.4 if focus else 1))
+        painter.setBrush(QtGui.QColor("#ffffff" if enabled else "#f3f3f3"))
+        painter.drawRoundedRect(rect, 4, 4)
+        text = self.text()
+        painter.setFont(card_font(13))
+        painter.setPen(QtGui.QColor(INK if (text and enabled) else "#8a8a8a"))
+        shown = QtGui.QFontMetrics(painter.font()).elidedText(text or self.placeholder,
+                                                              QtCore.Qt.TextElideMode.ElideRight,
+                                                              int(self.width_ - 26))
+        painter.drawText(rect.adjusted(7, 0, -18, 0),
+                         int(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignLeft), shown)
+        if enabled:  # the chevron
+            painter.setPen(QtGui.QPen(QtGui.QColor(MUTED), 1.4))
+            x, y = rect.right() - 11, rect.center().y()
+            painter.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(x - 3.5, y - 2), QtCore.QPointF(x, y + 2),
+                                                  QtCore.QPointF(x + 3.5, y - 2)]))
+
+    def hoverEnterEvent(self, event):  # noqa: N802
+        self._hover = True
+        self.update()
+
+    def hoverLeaveEvent(self, event):  # noqa: N802
+        self._hover = False
+        self.update()
+
+    def focusInEvent(self, event):  # noqa: N802
+        self.update()
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event):  # noqa: N802
+        self.update()
+        super().focusOutEvent(event)
+
+    def mousePressEvent(self, event):  # noqa: N802
+        if event.button() == QtCore.Qt.MouseButton.LeftButton and self.isEnabled():
+            self.setFocus()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):  # noqa: N802
+        if event.button() == QtCore.Qt.MouseButton.LeftButton and self.isEnabled():
+            event.accept()
+            self.open_menu()
+            return
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):  # noqa: N802
+        if event.key() in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter, QtCore.Qt.Key.Key_Space,
+                           QtCore.Qt.Key.Key_Down):
+            self.open_menu()
+            return
+        super().keyPressEvent(event)
+
+
 class NodeItem(QtWidgets.QGraphicsRectItem):
-    """One block drawn as a card: coloured header (name + formula chip), rows with the pins and the editors."""
+    """One block drawn as a card: a header (name + formula chip) and one row per input, output or setting.
+
+    Input rows: dot, the input's name, a column field. Output rows: a name box, the output's name,
+    dot. The card is as wide as its name needs (up to a limit; longer names are cut with "…" and
+    shown whole in the tooltip).
+    """
 
     def __init__(self, editor, node_id: int):
         self.editor, self.node_id = editor, node_id
@@ -131,112 +308,166 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         self.kind = kind = node["kind"]
         self.accent = accent_of(node)
         inputs, outputs = editor.pipeline.inputs_of(node_id), editor.pipeline.outputs_of(node_id)
-        rows = max(len(inputs), len(outputs), 1)
-        has_value = kind == "module" and node["name"] in VALUE_PARAMS
-        extra = (1 if has_value else 0) + {"plot": 1, "constant": 1}.get(kind, 0)
-        self.card_width = {"constant": 200, "column": 210, "import": 290, "export": 290}.get(kind, CARD_W)
-        super().__init__(0, 0, self.card_width, HEADER_H + PAD + (rows + extra) * ROW_H + PAD)
+        self.spec = find_spec(node["name"]) if kind == "module" else None
+        self.full_title, chip = self._title_and_chip(node)
+        self.card_width = self._width_for(self.full_title, chip)
+        # the rows: inputs first, then outputs (a column block's only row holds its field and its dot)
+        if kind == "column":
+            self.input_rows, self.output_rows, extra = [], [0], 0
+            rows = 1
+        elif kind == "constant":
+            self.input_rows, self.output_rows, extra = [], [0], 0
+            rows = 2
+        else:
+            self.input_rows = list(range(len(inputs)))
+            self.output_rows = [len(inputs) + i for i in range(len(outputs))] if kind == "module" else []
+            has_value = kind == "module" and node["name"] in VALUE_PARAMS
+            extra = (1 if has_value else 0) + (1 if kind in ("plot", "import", "export") else 0)
+            rows = len(inputs) + len(self.output_rows) + extra
+        super().__init__(0, 0, self.card_width, HEADER_H + PAD + max(rows, 1) * ROW_H + PAD / 2)
         self.setBrush(QtGui.QColor("white"))
-        self.setPen(QtGui.QPen(QtGui.QColor(LINE), 1.2))
+        self.setPen(QtGui.QPen(QtGui.QColor(LINE), 1))
         self.setFlags(QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsMovable
                       | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
                       | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
         self.setPos(*node["pos"])
         self.setZValue(2)  # cards (and their dots) above the wires so a wired dot can still be grabbed
         self.title = QtWidgets.QGraphicsSimpleTextItem("", self)
-        font = self.title.font()
-        font.setBold(True)
-        font.setPointSize(13)
-        self.title.setFont(font)
-        self.title.setBrush(QtGui.QColor("white"))
-        self.title.setPos(14, 6)
+        self.title.setFont(card_font(13, True))
+        self.title.setBrush(QtGui.QColor("#0f172a"))
         self.face = QtWidgets.QGraphicsSimpleTextItem("", self)  # the formula chip in the header
-        chip_font = self.face.font()
-        chip_font.setPointSize(13)
-        self.face.setFont(chip_font)
-        self.face.setBrush(QtGui.QColor("white"))
+        self.face.setFont(card_font(13, True))
+        self.face.setBrush(QtGui.QColor(self.accent))
         self.in_ports = [PortItem(self, i, False, self.accent) for i in range(len(inputs))]
         self.out_ports = [PortItem(self, i, True, self.accent) for i in range(len(outputs))]
         for i, port in enumerate(self.in_ports):
-            port.setPos(0, self.row_y(i))
+            port.setPos(0, self.row_y(self.input_rows[i]))
         for i, port in enumerate(self.out_ports):
-            port.setPos(self.card_width, self.row_y(i))
-        self.in_boxes: list[QtWidgets.QComboBox] = []
+            port.setPos(self.card_width, self.row_y(self.output_rows[i]))
+        self.in_boxes: list[ChoiceField] = []
         self.out_edits: list[QtWidgets.QLineEdit] = []
         self.pin_labels: list[QtWidgets.QGraphicsSimpleTextItem] = []
         self.value_box: QtWidgets.QDoubleSpinBox | None = None
-        self.column_box: QtWidgets.QComboBox | None = None
-        self._build_widgets(node, inputs, outputs, rows)
+        self.column_box: ChoiceField | None = None
+        self.type_box: ChoiceField | None = None
+        self._build_widgets(node, inputs, outputs, extra)
         self.refresh_text()
 
     # layout --------------------------------------------------------------------------------
 
+    def _title_and_chip(self, node) -> tuple[str, str]:
+        if node["kind"] == "module":
+            return nice_label(self.spec), chip_of(self.spec, self.editor.pipeline._params(node))
+        return {"column": "Column", "constant": "Number", "import": "Import data", "export": "Export data",
+                "plot": "Plot"}[node["kind"]], ""
+
+    def _width_for(self, title: str, chip: str) -> int:
+        base = {"constant": 220, "column": 220, "import": 300, "export": 300, "plot": 260}.get(self.kind, CARD_W)
+        metrics = QtGui.QFontMetrics(card_font(13, True))
+        need = 18 + metrics.horizontalAdvance(title) + (16 + metrics.horizontalAdvance(chip) if chip else 0) + 14
+        if self.spec is not None:  # room for the input names beside their fields, and the output names
+            small = QtGui.QFontMetrics(card_font(12))
+            longest = max((small.horizontalAdvance(p) for p in pin_labels(self.spec)), default=0)
+            need = max(need, 14 + min(longest, LABEL_W) + 8 + 150 + 14)
+            if tuple(self.spec.outputs) != ("Result",):
+                out = max((small.horizontalAdvance(str(o)) for o in self.spec.outputs), default=0)
+                need = max(need, 14 + 130 + 8 + min(out, LABEL_W) + 14)
+        return int(min(MAX_W, max(base, need)))
+
     def row_y(self, row: int) -> float:
         return HEADER_H + PAD + row * ROW_H + ROW_H / 2
 
-    def _place(self, widget: QtWidgets.QWidget, x: float, y: float, width: int) -> None:
-        widget.setFixedWidth(width)
-        widget.setStyleSheet(BOX_CSS)
+    def _place(self, widget: QtWidgets.QWidget, x: float, y: float, width: float) -> None:
+        widget.setFixedWidth(int(width))
+        widget.setFixedHeight(FIELD_H)
+        widget.setStyleSheet(FIELD_CSS)
+        widget.setFont(card_font(13))
         proxy = QtWidgets.QGraphicsProxyWidget(self)
         proxy.setWidget(widget)
-        proxy.setPos(x, y - widget.sizeHint().height() / 2)
+        proxy.setZValue(3)
+        proxy.setPos(x, y - FIELD_H / 2)
 
-    def _label(self, text: str, row: int) -> None:
-        tag = QtWidgets.QGraphicsSimpleTextItem(text, self)
+    def _field(self, x: float, row: int, width: float, on_pick, placeholder: str = "choose…") -> ChoiceField:
+        field = ChoiceField(self, width, on_pick, placeholder)
+        field.setPos(x, self.row_y(row) - FIELD_H / 2)
+        return field
+
+    def _label(self, text: str, row: int, x: float = 14, right: float | None = None,
+               width: float = LABEL_W) -> QtWidgets.QGraphicsSimpleTextItem:
+        font = card_font(12)
+        shown = QtGui.QFontMetrics(font).elidedText(text, QtCore.Qt.TextElideMode.ElideRight, int(width))
+        tag = QtWidgets.QGraphicsSimpleTextItem(shown, self)
+        tag.setFont(font)
         tag.setBrush(QtGui.QColor(MUTED))
-        tag.setPos(14, self.row_y(row) - 9)
+        tag.setToolTip(text)
+        bounds = tag.boundingRect()
+        tag.setPos((right - bounds.width()) if right is not None else x, self.row_y(row) - bounds.height() / 2)
         self.pin_labels.append(tag)
+        return tag
 
-    def _build_widgets(self, node, inputs, outputs, rows: int) -> None:
+    def _build_widgets(self, node, inputs, outputs, extra: int) -> None:
         kind, width = self.kind, self.card_width
         if kind in ("module", "plot"):
-            names = pin_names(node.get("name", ""), len(inputs)) if kind == "module" else ("X", "Y")
+            names = pin_labels(self.spec) if kind == "module" else ("X", "Y")
+            label_w = min(LABEL_W, 2 + max((QtGui.QFontMetrics(card_font(12)).horizontalAdvance(n) for n in names),
+                                            default=0))
+            x = 14 + label_w + 8
             for i in range(len(inputs)):
-                self._label(names[i], i)
-                box = QtWidgets.QComboBox()
-                box.setToolTip(f"Pick the column for “{inputs[i]}”, or drag a block's output dot onto the dot on the left")
-                box.currentIndexChanged.connect(lambda _i, p=i, b=box: self._column_picked(p, b))
-                self._place(box, 32, self.row_y(i), 112)
+                self._label(names[i], self.input_rows[i], width=label_w)
+                box = self._field(x, self.input_rows[i], width - x - 14, lambda data, p=i: self._column_picked(p, data),
+                                  "choose a column…")
+                box.setToolTip(f"Click to pick the column for “{inputs[i]}”, "
+                               "or drag a block's output dot onto the dot on the left")
                 self.in_boxes.append(box)
         if kind == "module":
-            for i in range(len(outputs)):
+            show_names = tuple(outputs) != ("Result",)
+            metrics = QtGui.QFontMetrics(card_font(12))
+            out_w = min(LABEL_W, 2 + max((metrics.horizontalAdvance(str(o)) for o in outputs), default=0)) \
+                if show_names else 0
+            for i, row in enumerate(self.output_rows):
                 edit = QtWidgets.QLineEdit()
-                edit.setToolTip("Name of the new column this output makes (empty = automatic name). "
+                edit.setToolTip(f"Name of the new column “{outputs[i]}” makes (empty = automatic name). "
                                 "Or drag the output dot onto the next block.")
+                edit.setAccessibleName(f"Name of the output {outputs[i]}")
                 edit.textEdited.connect(lambda text, p=i: self._output_named(p, text))
-                self._place(edit, width - 14 - 104, self.row_y(i), 104)
+                right = width - 14
+                if show_names:
+                    self._label(str(outputs[i]), row, right=right, width=out_w)
+                    right -= out_w + 8
+                self._place(edit, 14, self.row_y(row), right - 14)
                 self.out_edits.append(edit)
             if node["name"] in VALUE_PARAMS:
-                self._label(VALUE_LABELS.get(node["name"], "value"), rows)
-                self._spin(node, "value", rows, 116, 120)
+                row = len(self.input_rows) + len(self.output_rows)
+                self._label(VALUE_LABELS.get(node["name"], "value"), row)
+                self._spin(node, "value", row, 104, width - 104 - 14)
         elif kind == "plot":
-            combo = QtWidgets.QComboBox()
-            for key, label in PLOT_TYPES:
-                combo.addItem(label, key)
-            combo.setCurrentIndex(max(0, combo.findData(node["plot_type"])))
-            combo.currentIndexChanged.connect(lambda _i: self._set("plot_type", combo.currentData()))
-            self._place(combo, 14, self.row_y(rows), width - 28)
+            self.type_box = self._field(14, len(inputs), width - 28, lambda data: self._set("plot_type", data))
+            self.type_box.set_choices([(label, key) for key, label in PLOT_TYPES], node["plot_type"])
+            self.type_box.setToolTip("What kind of plot to draw")
         elif kind == "constant":
-            self._spin(node, "value", 0, 14, 120)
+            self._label("value", 0)
+            self._spin(node, "value", 0, 60, width - 60 - 28)
+            self._label("name", 1)
             name = QtWidgets.QLineEdit(node["label"])
             name.setPlaceholderText("name")
+            name.setAccessibleName("Name of the number")
             name.textEdited.connect(lambda t: self._set("label", t.strip() or "n"))
-            self._place(name, 14, self.row_y(1), 120)
+            self._place(name, 60, self.row_y(1), width - 60 - 28)
         elif kind == "column":
-            self.column_box = QtWidgets.QComboBox()
-            self.column_box.currentIndexChanged.connect(
-                lambda _i: self._set("column", self.column_box.currentData() or node["column"]))
-            self._place(self.column_box, 14, self.row_y(0), width - 28)
+            self.column_box = self._field(14, 0, width - 28 - 8,
+                                          lambda data: self._set("column", data or node["column"]))
+            self.column_box.setToolTip("Which column of the table this block gives")
         elif kind in ("import", "export"):
             edit = QtWidgets.QLineEdit(node["path"])
             edit.setPlaceholderText("Choose a file…")
+            edit.setAccessibleName("File")
             edit.textEdited.connect(lambda text: self._set("path", text.strip()))
-            self._place(edit, 14, self.row_y(0), width - 28 - 84)
+            self._place(edit, 14, self.row_y(0), width - 28 - 80)
             button = QtWidgets.QPushButton("Browse…")
             button.clicked.connect(lambda: self._browse(edit))
-            self._place(button, width - 14 - 76, self.row_y(0), 76)
+            self._place(button, width - 14 - 74, self.row_y(0), 74)
 
-    def _spin(self, node, key: str, row: int, x: float, width: int) -> None:
+    def _spin(self, node, key: str, row: int, x: float, width: float) -> None:
         box = QtWidgets.QDoubleSpinBox()
         box.setRange(-1e12, 1e12)
         box.setDecimals(6)
@@ -259,8 +490,7 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
 
     # edits ---------------------------------------------------------------------------------
 
-    def _column_picked(self, port: int, box: QtWidgets.QComboBox) -> None:
-        data = box.currentData()
+    def _column_picked(self, port: int, data) -> None:
         if data == "__wired__":
             return
         self.editor.pipeline.set_input_column(self.node_id, port, data or None)
@@ -271,34 +501,28 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         self.editor.refresh(keep_boxes=True)
 
     def sync_io(self) -> None:
-        """Bring the drop-downs and name boxes in line with the pipeline (wired inputs and outputs are greyed)."""
+        """Bring the fields and name boxes in line with the pipeline (wired inputs and outputs are greyed)."""
         pipeline, node = self.editor.pipeline, self.editor.pipeline.nodes[self.node_id]
         columns = self.editor.columns()
         if self.column_box is not None:
-            self.column_box.blockSignals(True)
-            self.column_box.clear()
-            for column in columns:
-                self.column_box.addItem(column, column)
-            self.column_box.setCurrentIndex(max(0, self.column_box.findData(node["column"])))
-            self.column_box.blockSignals(False)
+            choices = [(c, c) for c in columns]
+            if node["column"] not in columns:
+                choices.append((node["column"], node["column"]))
+            self.column_box.set_choices(choices, node["column"])
         for port, box in enumerate(self.in_boxes):
             source = pipeline.source_of(self.node_id, port)
             picked = pipeline.input_column(self.node_id, port)
-            box.blockSignals(True)
-            box.clear()
-            box.addItem("choose a column…", "")
-            for column in columns:
-                box.addItem(column, column)
+            choices = [("(none)", "")] + [(c, c) for c in columns]
             if source is not None and picked is None:
-                box.addItem("← from a block", "__wired__")
-                box.setCurrentIndex(box.count() - 1)
+                box.override = "← from a block"
+                box.set_choices(choices, "__wired__")
                 box.setEnabled(False)
             else:
+                box.override = ""
                 box.setEnabled(True)
                 if picked and picked not in columns:
-                    box.addItem(picked, picked)
-                box.setCurrentIndex(max(0, box.findData(picked or "")))
-            box.blockSignals(False)
+                    choices.append((picked, picked))
+                box.set_choices(choices, picked or "")
         names = pipeline.output_names(self.editor.window_.state.dataframe.columns) if self.out_edits else {}
         used = {(e[0], e[1]) for e in pipeline.edges if pipeline.nodes[e[2]]["kind"] in ("module", "plot")}
         for port, edit in enumerate(self.out_edits):
@@ -306,50 +530,55 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
             edit.setEnabled(not wired)
             if not edit.hasFocus():
                 edit.setText(node["outputs"][port] or "")
-            edit.setPlaceholderText("→ next block" if wired else (names.get((self.node_id, port), "")[:16] or "new column"))
+            edit.setPlaceholderText("→ next block" if wired else (names.get((self.node_id, port), "") or "new column"))
 
     def refresh_text(self) -> None:
         node = self.editor.pipeline.nodes[self.node_id]
-        kind = node["kind"]
-        chip = ""
-        if kind == "module":
-            spec = find_spec(node["name"])
-            title = nice_label(spec)
-            chip = face_of(spec, self.editor.pipeline._params(node))
-            tip = spec.help or spec.label
-        else:
-            title = {"column": "Column", "constant": "Number", "import": "Import data", "export": "Export data",
-                     "plot": "Plot"}[kind]
-            tip = {"column": "A column of the data", "constant": "A fixed number"}.get(kind, "")
-        self.title.setText(title)
+        title, chip = self._title_and_chip(node)
+        tip = (self.spec.help or self.spec.label) if self.spec is not None else \
+            {"column": "A column of the data", "constant": "A fixed number"}.get(self.kind, "")
+        metrics = QtGui.QFontMetrics(card_font(13, True))
+        chip_w = metrics.horizontalAdvance(chip) if chip else 0
+        room = self.card_width - 18 - 14 - (chip_w + 16 if chip else 0)
+        if metrics.horizontalAdvance(title) > room and chip:  # the name matters more than the chip
+            chip, chip_w, room = "", 0, self.card_width - 18 - 14
+        self.title.setText(metrics.elidedText(title, QtCore.Qt.TextElideMode.ElideRight, int(room)))
+        self.title.setPos(18, (HEADER_H - self.title.boundingRect().height()) / 2)
         self.face.setText(chip)
-        self.face.setPos(self.rect().width() - 14 - self.face.boundingRect().width(), 6)
-        self.setToolTip(tip)
+        self.face.setPos(self.card_width - 14 - chip_w, (HEADER_H - self.face.boundingRect().height()) / 2)
+        self.setToolTip(f"{title}\n{tip}" if tip and tip != title else title)
 
     # painting ------------------------------------------------------------------------------
 
     def boundingRect(self) -> QtCore.QRectF:  # noqa: N802
-        return self.rect().adjusted(-8, -6, 10, 14)  # room for the soft shadow
+        return self.rect().adjusted(-8, -6, 10, 12)  # room for the soft shadow and the dots
 
     def shape(self) -> QtGui.QPainterPath:
         path = QtGui.QPainterPath()
-        path.addRoundedRect(self.rect(), 14, 14)
+        path.addRoundedRect(self.rect(), 6, 6)
         return path
 
     def paint(self, painter, option, widget=None):  # noqa: N802
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         rect = self.rect()
-        for grow, alpha in ((7, 10), (5, 14), (3, 20)):  # a soft shadow made of three translucent layers
+        for grow, alpha in ((4, 8), (2, 14)):  # a faint shadow
             painter.setPen(QtCore.Qt.PenStyle.NoPen)
             painter.setBrush(QtGui.QColor(15, 23, 42, alpha))
-            painter.drawRoundedRect(rect.adjusted(-grow + 2, -grow + 5, grow + 2, grow + 5), 14 + grow, 14 + grow)
-        painter.setBrush(QtGui.QColor("white"))
-        painter.setPen(QtGui.QPen(QtGui.QColor("#2563eb" if self.isSelected() else LINE), 2 if self.isSelected() else 1.2))
-        painter.drawRoundedRect(rect, 14, 14)
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        painter.setBrush(QtGui.QColor(self.accent))
-        painter.drawRoundedRect(QtCore.QRectF(rect.left(), rect.top(), rect.width(), HEADER_H), 14, 14)
-        painter.drawRect(QtCore.QRectF(rect.left(), rect.top() + HEADER_H - 14, rect.width(), 14))
+            painter.drawRoundedRect(rect.adjusted(-grow + 1, -grow + 3, grow + 1, grow + 3), 6 + grow, 6 + grow)
+        clip = QtGui.QPainterPath()
+        clip.addRoundedRect(rect, 6, 6)
+        painter.save()
+        painter.setClipPath(clip)
+        painter.fillRect(rect, QtGui.QColor("white"))
+        painter.fillRect(QtCore.QRectF(rect.left(), rect.top(), rect.width(), HEADER_H), QtGui.QColor(HEADER))
+        painter.fillRect(QtCore.QRectF(rect.left(), rect.top(), 4, rect.height()), QtGui.QColor(self.accent))
+        painter.setPen(QtGui.QPen(QtGui.QColor(LINE), 1))
+        painter.drawLine(QtCore.QPointF(rect.left(), HEADER_H), QtCore.QPointF(rect.right(), HEADER_H))
+        painter.restore()
+        selected = self.isSelected()
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.setPen(QtGui.QPen(QtGui.QColor(BLUE if selected else "#d0d0d0"), 2 if selected else 1))
+        painter.drawRoundedRect(rect, 6, 6)
 
     def itemChange(self, change, value):  # noqa: N802 (Qt name)
         if change == QtWidgets.QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
@@ -365,13 +594,14 @@ class WireItem(QtWidgets.QGraphicsPathItem):
         super().__init__()
         self.edge, self.source, self.target = edge, source, target
         self.setZValue(1)
-        self.setPen(QtGui.QPen(QtGui.QColor(source.pen().color()), 2.8, QtCore.Qt.PenStyle.SolidLine,
+        self.setPen(QtGui.QPen(QtGui.QColor(source.pen().color()), 2.2, QtCore.Qt.PenStyle.SolidLine,
                                QtCore.Qt.PenCapStyle.RoundCap))
         self.setFlag(QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.tag_background = QtWidgets.QGraphicsRectItem(self)
         self.tag_background.setBrush(QtGui.QColor("white"))
         self.tag_background.setPen(QtGui.QPen(QtGui.QColor(LINE), 1))
         self.label = QtWidgets.QGraphicsSimpleTextItem("", self)
+        self.label.setFont(card_font(11))
         self.label.setBrush(QtGui.QColor(MUTED))
         self.tag_background.setZValue(2)
         self.label.setZValue(3)
@@ -381,7 +611,7 @@ class WireItem(QtWidgets.QGraphicsPathItem):
     def update_path(self, end: QtCore.QPointF | None = None) -> None:
         a = self.source.center()
         b = end if end is not None else self.target.center()
-        reach = max(60.0, abs(b.x() - a.x()) / 2)
+        reach = max(50.0, abs(b.x() - a.x()) / 2)
         path = QtGui.QPainterPath(a)
         path.cubicTo(a.x() + reach, a.y(), b.x() - reach, b.y(), b.x(), b.y())
         self.setPath(path)
@@ -389,9 +619,10 @@ class WireItem(QtWidgets.QGraphicsPathItem):
         text = self.label.text()
         self.label.setVisible(bool(text))
         self.tag_background.setVisible(bool(text))
-        width = self.label.boundingRect().width()
-        self.label.setPos(middle.x() - width / 2, middle.y() - 9)
-        self.tag_background.setRect(middle.x() - width / 2 - 6, middle.y() - 11, width + 12, 22)
+        bounds = self.label.boundingRect()
+        self.label.setPos(middle.x() - bounds.width() / 2, middle.y() - bounds.height() / 2)
+        self.tag_background.setRect(middle.x() - bounds.width() / 2 - 5, middle.y() - bounds.height() / 2 - 2,
+                                    bounds.width() + 10, bounds.height() + 4)
 
     def shape(self) -> QtGui.QPainterPath:
         stroker = QtGui.QPainterPathStroker()
@@ -407,8 +638,8 @@ class PipelineScene(QtWidgets.QGraphicsScene):
 
     def drawBackground(self, painter, rect):  # noqa: N802
         painter.fillRect(rect, QtGui.QColor(CANVAS))
-        painter.setPen(QtGui.QPen(QtGui.QColor("#d3d9e4"), 2))
-        step = 26
+        painter.setPen(QtGui.QPen(QtGui.QColor(DOTS), 2))
+        step = 20
         left, top = int(rect.left()) - int(rect.left()) % step, int(rect.top()) - int(rect.top()) % step
         for x in range(left, int(rect.right()) + step, step):
             for y in range(top, int(rect.bottom()) + step, step):
@@ -444,143 +675,125 @@ class PipelineScene(QtWidgets.QGraphicsScene):
         super().mouseReleaseEvent(event)
 
 
-STYLE = """
-QDialog{background:#ffffff;}
-QLineEdit#search{border:1px solid #d0d7e2;border-radius:10px;padding:9px 14px;font-size:14px;background:#f8fafc;}
-QListWidget#categories{border:none;background:transparent;font-size:14px;outline:0;}
-QListWidget#categories::item{padding:8px 12px;border-radius:8px;color:#374151;}
-QListWidget#categories::item:selected{background:#e0e9ff;color:#1d4ed8;font-weight:600;}
-QListWidget#grid{border:1px solid #e5e9f0;border-radius:12px;background:#fbfcfe;outline:0;}
-QListWidget#grid::item{border-radius:10px;padding:4px;color:#1f2937;}
-QListWidget#grid::item:hover{background:#eaf0ff;}
-QLabel#libtitle{font-size:18px;font-weight:700;color:#111827;}
-QLabel#hint{color:#6b7280;font-size:12px;}
-QGraphicsView{border:1px solid #e5e9f0;border-radius:14px;background:#f4f6fa;}
-QPlainTextEdit#formula{border:1px solid #e5e9f0;border-radius:12px;background:#fbfcfe;font-size:18px;padding:8px 12px;
-  color:#111827;}
-QLabel#status{border-radius:10px;padding:8px 14px;font-size:13px;}
-QPushButton{border:1px solid #d0d7e2;border-radius:10px;padding:8px 16px;background:white;font-size:13px;color:#1f2937;}
-QPushButton:hover{background:#f3f6fb;}
-QPushButton:disabled{color:#9ca3af;background:#f3f4f6;}
-QPushButton#run{background:#2563eb;border:none;color:white;font-weight:600;font-size:15px;padding:10px 26px;}
-QPushButton#run:hover{background:#1d4ed8;}
-QPushButton#run:disabled{background:#b6c4e6;}
-QPushButton#save{background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;}
-QCheckBox{font-size:13px;color:#374151;}
-"""
-OK_CSS = "background:#e8f7ee;color:#136c3a;"
-BAD_CSS = "background:#fdecec;color:#b42318;"
+class PipelineEditor(SidePanel):
+    """Library, canvas and bottom strip, built into the main window below the table.
 
-
-class PipelineEditor(QtWidgets.QDialog):
-    """Library and canvas. ``window`` is the main window, which runs the finished pipeline."""
+    ``window`` is the main window, which runs the finished pipeline. :attr:`closed` is emitted by
+    the close button; the window then hides the builder (the diagram is kept).
+    """
 
     def __init__(self, window, parent=None):
-        super().__init__(parent or window)
-        self.window_ = window
+        super().__init__(window, "Pipeline Builder", parent)
         self.pipeline = Pipeline()
         self.node_items: dict[int, NodeItem] = {}
         self.wires: list[WireItem] = []
-        self.setWindowTitle("Pipeline Builder")
-        self.setStyleSheet(STYLE)
-        self.resize(1360, 780)
-        outer = QtWidgets.QHBoxLayout(self)
-        outer.setContentsMargins(18, 16, 18, 16)
-        outer.setSpacing(16)
-        # library -----------------------------------------------------------------------------
-        left = QtWidgets.QVBoxLayout()
-        left.setSpacing(10)
-        title = QtWidgets.QLabel("Blocks")
-        title.setObjectName("libtitle")
+        self.entries: list[dict] = []
+        # tools in the title row --------------------------------------------------------------------
+        tools = [tool_button("Tidy up", "Lay the blocks out left to right", self.tidy),
+                 tool_button("Open…", "Open a saved pipeline (.json)", self.open_dialog),
+                 tool_button("Save…", "Save this pipeline (.json)", self.save_dialog),
+                 tool_button("Clear", "Remove every block", self.clear)]
+        self.save_block = tool_button("Save as my transformation…", "Turn this diagram into one new block in the library",
+                                      self.save_transformation_dialog)
+        position = self.header_row.indexOf(self.close_button)
+        for offset, button in enumerate(tools + [self.save_block]):
+            self.header_row.insertWidget(position + offset, button)
+        self.header_row.insertSpacing(position + len(tools), 8)
+        # library | canvas --------------------------------------------------------------------------
+        library = QtWidgets.QWidget()
+        left = QtWidgets.QVBoxLayout(library)
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(4)
         self.search = QtWidgets.QLineEdit()
-        self.search.setObjectName("search")
         self.search.setPlaceholderText("Search blocks…")
         self.search.setClearButtonEnabled(True)
-        self.categories = QtWidgets.QListWidget()
-        self.categories.setObjectName("categories")
-        self.categories.setMaximumHeight(188)
-        self.grid = QtWidgets.QListWidget()
-        self.grid.setObjectName("grid")
-        self.grid.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
-        self.grid.setIconSize(QtCore.QSize(72, 52))
-        self.grid.setGridSize(QtCore.QSize(100, 92))
-        self.grid.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
-        self.grid.setMovement(QtWidgets.QListView.Movement.Static)
-        self.grid.setWordWrap(True)
-        self.grid.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        hint = QtWidgets.QLabel("Double-click a block to add it to the canvas.")
-        hint.setObjectName("hint")
-        left.addWidget(title)
+        self.search.setAccessibleName("Search blocks")
+        self.library = QtWidgets.QTreeWidget()
+        self.library.setObjectName("SideList")
+        self.library.setHeaderHidden(True)
+        self.library.setIndentation(10)
+        self.library.setIconSize(QtCore.QSize(40, 26))
+        self.library.setRootIsDecorated(True)
+        self.library.setAccessibleName("Blocks")
+        self.library.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        hint = QtWidgets.QLabel("Double-click or Enter adds a block.")
+        hint.setObjectName("Muted")
         left.addWidget(self.search)
-        left.addWidget(self.categories)
-        left.addWidget(self.grid, 1)
+        left.addWidget(self.library, 1)
         left.addWidget(hint)
-        holder = QtWidgets.QWidget()
-        holder.setLayout(left)
-        holder.setFixedWidth(330)
-        outer.addWidget(holder)
-        # canvas ------------------------------------------------------------------------------
-        right = QtWidgets.QVBoxLayout()
-        right.setSpacing(10)
-        bar = QtWidgets.QHBoxLayout()
-        for text, slot in (("Tidy up", self.tidy), ("Open…", self.open_dialog), ("Save…", self.save_dialog),
-                           ("Clear", self.clear)):
-            button = QtWidgets.QPushButton(text)
-            button.clicked.connect(slot)
-            bar.addWidget(button)
-        bar.addStretch(1)
-        self.save_block = QtWidgets.QPushButton("Save as my transformation…")
-        self.save_block.setObjectName("save")
-        self.save_block.setToolTip("Turn this diagram into one new block in the library.")
-        self.save_block.clicked.connect(self.save_transformation_dialog)
-        bar.addWidget(self.save_block)
-        right.addLayout(bar)
+        library.setMinimumWidth(170)
         self.scene = PipelineScene(self)
         self.view = QtWidgets.QGraphicsView(self.scene)
+        self.view.setObjectName("Canvas")
         self.view.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         self.view.setDragMode(QtWidgets.QGraphicsView.DragMode.RubberBandDrag)
-        self.view.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        right.addWidget(self.view, 1)
-        self.message = QtWidgets.QLabel("Add a block from the library to begin.")
-        self.message.setObjectName("status")
-        self.message.setWordWrap(True)
-        right.addWidget(self.message)
-        formula_row = QtWidgets.QHBoxLayout()
+        self.view.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignTop)
+        self.view.setAccessibleName("Pipeline canvas")
+        self.split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
+        self.split.setChildrenCollapsible(False)
+        self.split.addWidget(library)
+        self.split.addWidget(self.view)
+        self.split.setStretchFactor(1, 1)
+        self.split.setSizes([230, 900])
+        state = self._settings().value("pipeline/split")
+        if state is not None:
+            self.split.restoreState(state)
+        self.split.splitterMoved.connect(lambda *_a: self._settings().setValue("pipeline/split", self.split.saveState()))
+        self.body.addWidget(self.split, 1)
+        # bottom strip: equation, copy, status, keep, run ---------------------------------------------
+        strip = QtWidgets.QHBoxLayout()
+        strip.setSpacing(6)
         self.formula_box = QtWidgets.QPlainTextEdit()
-        self.formula_box.setObjectName("formula")
+        self.formula_box.setObjectName("Formula")
         self.formula_box.setReadOnly(True)
-        self.formula_box.setMaximumHeight(78)
+        self.formula_box.setFixedHeight(48)
         self.formula_box.setPlaceholderText("The calculation will be written here as an equation.")
-        formula_row.addWidget(self.formula_box, 1)
-        copy_buttons = QtWidgets.QVBoxLayout()
-        for text, latex in (("Copy equation", False), ("Copy as LaTeX", True)):
-            button = QtWidgets.QPushButton(text)
-            button.clicked.connect(lambda _c=False, latex=latex: self.copy_formula(latex))
-            copy_buttons.addWidget(button)
-        formula_row.addLayout(copy_buttons)
-        right.addLayout(formula_row)
-        foot = QtWidgets.QHBoxLayout()
-        self.keep = QtWidgets.QCheckBox("Keep the in-between columns")
+        self.formula_box.setAccessibleName("Equation")
+        strip.addWidget(self.formula_box, 3)
+        copies = QtWidgets.QVBoxLayout()
+        copies.setSpacing(2)
+        for text, latex, tip in (("Copy", False, "Copy the equation"), ("LaTeX", True, "Copy the equation as LaTeX")):
+            copies.addWidget(tool_button(text, tip, lambda latex=latex: self.copy_formula(latex)))
+        strip.addLayout(copies)
+        self.message = QtWidgets.QLabel("Add a block from the library to begin.")
+        self.message.setObjectName("StatusChip")
+        self.message.setWordWrap(True)
+        self.message.setFixedHeight(48)
+        self.message.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignLeft)
+        strip.addWidget(self.message, 2)
+        run_box = QtWidgets.QVBoxLayout()
+        run_box.setSpacing(2)
+        self.keep = QtWidgets.QCheckBox("Keep in-between columns")
         self.keep.setChecked(True)
-        self.keep.setToolTip("Untick to keep only the final results; numbers and columns that only feed another block are removed.")
-        foot.addWidget(self.keep)
-        foot.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
-        close.clicked.connect(self.close)
+        self.keep.setToolTip("Untick to keep only the final results; numbers and columns that only feed another "
+                             "block are removed.")
         self.run_button = QtWidgets.QPushButton("Run")
-        self.run_button.setObjectName("run")
-        self.run_button.setDefault(True)
+        self.run_button.setProperty("primary", True)
+        self.run_button.setToolTip("Import, calculate, plot and export (Ctrl+Return)")
         self.run_button.clicked.connect(self.run)
-        foot.addWidget(close)
-        foot.addWidget(self.run_button)
-        right.addLayout(foot)
-        outer.addLayout(right, 1)
-        self.categories.currentTextChanged.connect(self._category_changed)
-        self.grid.itemDoubleClicked.connect(self._block_chosen)
-        self.grid.customContextMenuRequested.connect(self._library_menu)
+        run_box.addWidget(self.keep)
+        run_box.addWidget(self.run_button)
+        strip.addLayout(run_box)
+        self.body.addLayout(strip)
+        run_key = QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Return"), self)
+        run_key.setContext(QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        run_key.activated.connect(lambda: self.run() if self.run_button.isEnabled() else None)
+        self.library.itemActivated.connect(self._block_chosen)
+        self.library.customContextMenuRequested.connect(self._library_menu)
+        self.library.itemExpanded.connect(lambda _i: self._remember_open())
+        self.library.itemCollapsed.connect(lambda _i: self._remember_open())
         self.search.textChanged.connect(self._search_changed)
+        self.search.installEventFilter(self)
         self.fill_library()
         self.refresh()
+
+    def _settings(self) -> QtCore.QSettings:
+        return QtCore.QSettings("PhysLab", "PhysPlot")
+
+    def done(self, result=0) -> None:
+        """The close button: hide the builder (the window brings the lower panels back)."""
+        self.closed.emit()
+        self.hide()
 
     # library ---------------------------------------------------------------------------------
 
@@ -594,7 +807,7 @@ class PipelineEditor(QtWidgets.QDialog):
         entries.append({"category": "Sources", "kind": "constant", "key": "", "label": "Number",
                         "tip": "A fixed number, for example the 3 in u³", "face": "1", "accent": ACCENTS["source"]})
         entries.append({"category": "Sources", "kind": "import", "key": "", "label": "Import data",
-                        "tip": "Read the data from a file when the pipeline runs", "face": "Import",
+                        "tip": "Read the data from a file when the pipeline runs", "face": "In",
                         "accent": ACCENTS["data"]})
         for spec in module_specs():
             accent = ACCENTS["mine"] if spec.name.startswith(pl.CUSTOM_PREFIX) else (
@@ -605,57 +818,112 @@ class PipelineEditor(QtWidgets.QDialog):
         entries.append({"category": "Outputs", "kind": "plot", "key": "", "label": "Plot (optional)",
                         "tip": "Draw one column against another", "face": "Plot", "accent": ACCENTS["plot"]})
         entries.append({"category": "Outputs", "kind": "export", "key": "", "label": "Export data",
-                        "tip": "Save the table to a file", "face": "Export", "accent": ACCENTS["data"]})
+                        "tip": "Save the table to a file", "face": "Out", "accent": ACCENTS["data"]})
         return entries
+
+    def category_names(self) -> list[str]:
+        """The library's categories, top to bottom."""
+        return [self.library.topLevelItem(i).text(0) for i in range(self.library.topLevelItemCount())]
+
+    def _open_categories(self) -> set[str]:
+        value = self._settings().value("pipeline/open", None)
+        if value is None:
+            return {"Sources"}
+        if isinstance(value, str):
+            value = [value] if value else []
+        return {str(v) for v in value}
+
+    def _remember_open(self) -> None:
+        if self.search.text().strip():
+            return  # a search opens every category; that is not a choice to remember
+        opened = [self.library.topLevelItem(i).text(0) for i in range(self.library.topLevelItemCount())
+                  if self.library.topLevelItem(i).isExpanded()]
+        self._settings().setValue("pipeline/open", opened)
 
     def fill_library(self) -> None:
         self.entries = self.library_entries()
         present = {e["category"] for e in self.entries}
         names = [c for c in LIB_ORDER if c in present] + sorted(present - set(LIB_ORDER))
-        current = self.categories.currentItem().text() if self.categories.currentItem() else None
-        self.categories.blockSignals(True)
-        self.categories.clear()
-        self.categories.addItems(names)
-        self.categories.blockSignals(False)
-        row = names.index(current) if current in names else 0
-        self.categories.setCurrentRow(row)
-        self._category_changed(names[row])
-
-    def _show(self, entries: list[dict]) -> None:
-        self.grid.clear()
-        for entry in entries:
-            item = QtWidgets.QListWidgetItem(block_icon(entry["face"], entry["accent"]), entry["label"])
-            item.setData(QtCore.Qt.ItemDataRole.UserRole, entry)
-            item.setToolTip(entry["tip"])
-            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop)
-            self.grid.addItem(item)
-
-    def _category_changed(self, name: str) -> None:
-        if name and not self.search.text().strip():
-            self._show([e for e in self.entries if e["category"] == name])
+        opened = self._open_categories()
+        self.library.blockSignals(True)
+        self.library.clear()
+        for name in names:
+            group = QtWidgets.QTreeWidgetItem([name])
+            font = group.font(0)
+            font.setBold(True)
+            group.setFont(0, font)
+            group.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
+            self.library.addTopLevelItem(group)
+            for entry in (e for e in self.entries if e["category"] == name):
+                item = QtWidgets.QTreeWidgetItem([entry["label"]])
+                item.setIcon(0, block_icon(entry["face"], entry["accent"]))
+                item.setData(0, QtCore.Qt.ItemDataRole.UserRole, entry)
+                item.setToolTip(0, f"{entry['label']}\n{entry['tip']}" if entry["tip"] != entry["label"] else entry["tip"])
+                group.addChild(item)
+            group.setExpanded(name in opened)
+        self.library.blockSignals(False)
+        if self.search.text().strip():
+            self._search_changed(self.search.text())
 
     def _search_changed(self, text: str) -> None:
         words = text.lower().split()
-        if words:
-            self._show([e for e in self.entries if all(w in f"{e['label']} {e['tip']} {e['category']}".lower()
-                                                        for w in words)])
-        elif self.categories.currentItem() is not None:
-            self._category_changed(self.categories.currentItem().text())
+        opened = self._open_categories()
+        for i in range(self.library.topLevelItemCount()):
+            group = self.library.topLevelItem(i)
+            shown = 0
+            for j in range(group.childCount()):
+                child = group.child(j)
+                entry = child.data(0, QtCore.Qt.ItemDataRole.UserRole)
+                hit = all(w in f"{entry['label']} {entry['tip']} {entry['category']}".lower() for w in words)
+                child.setHidden(not hit)
+                shown += hit
+            group.setHidden(shown == 0)
+            self.library.blockSignals(True)
+            group.setExpanded(bool(words) or group.text(0) in opened)
+            self.library.blockSignals(False)
 
-    def _block_chosen(self, item) -> None:
-        entry = item.data(QtCore.Qt.ItemDataRole.UserRole)
+    def visible_entries(self) -> list[dict]:
+        """The blocks the library shows now (after the search)."""
+        found = []
+        for i in range(self.library.topLevelItemCount()):
+            group = self.library.topLevelItem(i)
+            for j in range(group.childCount()):
+                if not group.isHidden() and not group.child(j).isHidden():
+                    found.append(group.child(j).data(0, QtCore.Qt.ItemDataRole.UserRole))
+        return found
+
+    def eventFilter(self, watched, event):  # noqa: N802 (Qt name)
+        if watched is getattr(self, "search", None) and event.type() == QtCore.QEvent.Type.KeyPress:
+            if event.key() == QtCore.Qt.Key.Key_Down:
+                self.library.setFocus()
+                first = next((self.library.topLevelItem(i).child(j) for i in range(self.library.topLevelItemCount())
+                              for j in range(self.library.topLevelItem(i).childCount())
+                              if not self.library.topLevelItem(i).isHidden()
+                              and not self.library.topLevelItem(i).child(j).isHidden()), None)
+                if first is not None:
+                    self.library.setCurrentItem(first)
+                return True
+            if event.key() in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter) and self.search.text().strip():
+                found = self.visible_entries()
+                if found:
+                    self.add_block(found[0]["kind"], found[0]["key"])
+                return True
+        return super().eventFilter(watched, event)
+
+    def _block_chosen(self, item, _column=0) -> None:
+        entry = item.data(0, QtCore.Qt.ItemDataRole.UserRole)
         if entry:
             self.add_block(entry["kind"], entry["key"])
 
     def _library_menu(self, point) -> None:
-        item = self.grid.itemAt(point)
-        entry = item.data(QtCore.Qt.ItemDataRole.UserRole) if item is not None else None
+        item = self.library.itemAt(point)
+        entry = item.data(0, QtCore.Qt.ItemDataRole.UserRole) if item is not None else None
         if not entry or not str(entry["key"]).startswith(pl.CUSTOM_PREFIX):
             return
         menu = QtWidgets.QMenu(self)
         action = menu.addAction(f"Delete “{entry['label']}” from my transformations")
         action.triggered.connect(lambda _c=False: self.delete_transformation(entry["key"]))
-        menu.exec(self.grid.viewport().mapToGlobal(point))
+        menu.exec(self.library.viewport().mapToGlobal(point))
 
     # blocks and wires ----------------------------------------------------------------------
 
@@ -675,6 +943,9 @@ class PipelineEditor(QtWidgets.QDialog):
             node_id = pipeline.add_plot()
         self._add_item(node_id)
         self.tidy()
+        item = self.node_items.get(node_id)
+        if item is not None:
+            self.view.ensureVisible(item, 20, 20)
         return node_id
 
     add_node = add_block  # name used by earlier callers
@@ -714,18 +985,27 @@ class PipelineEditor(QtWidgets.QDialog):
         for node_id, node in pipeline.nodes.items():
             if node["kind"] in ("export", "plot"):
                 depth[node_id] = last + 1 if depth.get(node_id, 0) <= last else depth[node_id]
-        stacks: dict[int, float] = {}
-        for node_id in sorted((n for n in pipeline.nodes if not pipeline.nodes[n].get("hidden")),
-                              key=lambda n: (depth.get(n, 0), n)):
-            level = depth.get(node_id, 0)
-            y = stacks.get(level, 30.0)
+        shown = [n for n in pipeline.nodes if not pipeline.nodes[n].get("hidden")]
+        widths: dict[int, float] = {}
+        for node_id in shown:
             item = self.node_items.get(node_id)
-            stacks[level] = y + (item.rect().height() if item else 120) + 34
-            pipeline.nodes[node_id]["pos"] = [40 + 330 * level, y]
+            level = depth.get(node_id, 0)
+            widths[level] = max(widths.get(level, 0.0), item.card_width if item else CARD_W)
+        lefts, x = {}, 24.0
+        for level in sorted(widths):
+            lefts[level] = x
+            x += widths[level] + 80
+        stacks: dict[int, float] = {}
+        for node_id in sorted(shown, key=lambda n: (depth.get(n, 0), n)):
+            level = depth.get(node_id, 0)
+            y = stacks.get(level, 20.0)
+            item = self.node_items.get(node_id)
+            stacks[level] = y + (item.rect().height() if item else 120) + 24
+            pipeline.nodes[node_id]["pos"] = [lefts[level], y]
             if item is not None:
-                item.setPos(40 + 330 * level, y)
+                item.setPos(lefts[level], y)
         self.update_wires()
-        self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-40, -40, 80, 80))
+        self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-20, -20, 40, 40))
         self.refresh()
 
     def wire(self, source: PortItem, target: PortItem) -> bool:
@@ -749,7 +1029,7 @@ class PipelineEditor(QtWidgets.QDialog):
         self.wires = []
         for edge in self.pipeline.edges:
             if edge[0] not in self.node_items or edge[2] not in self.node_items:
-                continue  # from a picked column: shown in the drop-down, not as a wire
+                continue  # from a picked column: shown in the field, not as a wire
             source = self.node_items[edge[0]].out_ports[edge[1]]
             target = self.node_items[edge[2]].in_ports[edge[3]]
             wire = WireItem(edge, source, target)
@@ -787,9 +1067,12 @@ class PipelineEditor(QtWidgets.QDialog):
 
     # live values and status ----------------------------------------------------------------
 
-    def _say(self, text: str, ok: bool = True) -> None:
+    def _say(self, text: str, ok: bool = True, full: str = "") -> None:
         self.message.setText(text)
-        self.message.setStyleSheet(OK_CSS if ok else BAD_CSS)
+        self.message.setToolTip(full or text)
+        self.message.setProperty("ok", "true" if ok else "false")
+        self.message.style().unpolish(self.message)
+        self.message.style().polish(self.message)
 
     def refresh(self, keep_boxes: bool = False) -> None:
         """Show the first value on every wire, the printed equation, and what is still missing."""
@@ -805,7 +1088,8 @@ class PipelineEditor(QtWidgets.QDialog):
         if not self.pipeline.nodes:
             self._say("Add a block from the library to begin.")
         elif problems:
-            self._say(" ".join(problems), ok=False)
+            more = f" (+{len(problems) - 1} more; hover to read them)" if len(problems) > 1 else ""
+            self._say(problems[0] + more, ok=False, full="\n".join(problems))
         elif error:
             self._say(error, ok=False)
         else:
@@ -828,8 +1112,10 @@ class PipelineEditor(QtWidgets.QDialog):
     def run(self) -> None:
         added = self.window_.apply_pipeline(self.pipeline, keep_intermediate=self.keep.isChecked())
         if added is not None:
-            self._say(f"Done. New columns: {', '.join(added) if added else 'none'}")
             self.fill_library()
+            names = ", ".join(added) if added else "none"
+            self._say(f"Done. {len(added)} new column(s); hover to read their names." if len(added) > 1
+                      else f"Done. New columns: {names}", full=f"New columns: {names}")
 
     def save_transformation(self, name: str, help: str = "") -> str:
         """Save the diagram as the block ``name``; it appears in the library at once."""

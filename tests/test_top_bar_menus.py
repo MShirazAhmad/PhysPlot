@@ -177,7 +177,7 @@ def test_pipeline_builder_library_blocks_formulas_and_run(tmp_path):
 
     win = _window()
     editor = PipelineEditor(win)
-    cats = [editor.categories.item(i).text() for i in range(editor.categories.count())]
+    cats = editor.category_names()
     assert cats[0] == "Sources" and {"Calculate", "Outputs"} <= set(cats)
     a = editor.add_block("column", win.state.dataframe.columns[0])
     b = editor.add_block("column", win.state.dataframe.columns[1])
@@ -222,7 +222,7 @@ def test_pipeline_builder_saves_a_transformation_into_the_library(tmp_path, monk
     editor.wire(editor.node_items[a].out_ports[0], editor.node_items[ratio].in_ports[0])
     editor.wire(editor.node_items[b].out_ports[0], editor.node_items[ratio].in_ports[1])
     editor.save_transformation("Ratio of two")
-    assert "My transformations" in [editor.categories.item(i).text() for i in range(editor.categories.count())]
+    assert "My transformations" in editor.category_names()
     assert any(e["label"] == "Ratio of two" and e["category"] == "My transformations" for e in editor.entries)
     # it is a block now: place it, wire two columns, read its printed function
     editor.clear()
@@ -263,8 +263,11 @@ def test_pipeline_builder_wires_by_mouse_drag():
     from physplot_gui.widgets.pipeline_editor import PipelineEditor
 
     win = _window()
-    editor = PipelineEditor(win)
-    editor.show()
+    win.show()
+    win.show_pipeline_builder()  # inside the main window, below the table
+    editor = win._pipeline_editor
+    assert isinstance(editor, PipelineEditor) and editor.isVisible() and not win.mode_manager.stack.isVisible()
+    _APP.processEvents()
     column = editor.add_node("column", win.state.dataframe.columns[0])
     module = editor.add_node("module", "log10")
     out = editor.node_items[column].out_ports[0]
@@ -300,8 +303,8 @@ def test_pipeline_builder_inputs_are_column_pickers_and_outputs_name_columns():
     assert len(item.in_boxes) == 2 and len(item.out_edits) == 1 and not editor.run_button.isEnabled()
     assert "wire or a column" in editor.message.text()
     # pick the two columns right on the block
-    item.in_boxes[0].setCurrentIndex(item.in_boxes[0].findData(cols[0]))
-    item.in_boxes[1].setCurrentIndex(item.in_boxes[1].findData(cols[1]))
+    item.in_boxes[0].choose(cols[0])
+    item.in_boxes[1].choose(cols[1])
     assert editor.run_button.isEnabled() and editor.formula_box.toPlainText() == f"result = {cols[0]} ÷ {cols[1]}"
     assert editor.wires == []  # picked columns are not drawn as separate blocks
     # name the output column, then feed the result on to a second block instead
@@ -316,4 +319,68 @@ def test_pipeline_builder_inputs_are_column_pickers_and_outputs_name_columns():
     before = len(win.state.dataframe.columns)
     editor.run()
     assert len(win.state.dataframe.columns) == before + 2  # the in-between column is kept (box ticked)
+    win.close()
+
+
+def test_tools_open_inside_the_main_window_not_as_separate_windows():
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    win = _window()
+    win.show()
+    _APP.processEvents()
+
+    def windows():
+        return {w for w in QtWidgets.QApplication.topLevelWidgets()
+                if w.isVisible() and w.isWindow() and w.graphicsProxyWidget() is None}
+
+    top_levels = windows()
+    win.show_transform_chooser()
+    assert win.side_panel() is win._transform_chooser and win.side_stack.isVisible()
+    assert win._transform_chooser.window() is win
+    chooser = win._transform_chooser
+    chooser.tile_chosen(_gallery_tile(chooser, "A ÷ B"))  # the Apply form replaces the gallery in place
+    form = win.side_panel()
+    assert form is not chooser and form.window() is win and form.back is chooser
+    form.go_back()
+    assert win.side_panel() is chooser
+    win.show_plot_chooser()
+    assert win.side_panel() is win._plot_chooser
+    win.show_calculate_guide()
+    assert win.side_panel() is win._guide and win._guide.window() is win
+    win._guide.close_button.click()
+    assert win.side_panel() is None and not win.side_stack.isVisible()
+    win.show_pipeline_builder()
+    editor = win._pipeline_editor
+    assert isinstance(editor, PipelineEditor) and editor.window() is win
+    assert not win.mode_manager.stack.isVisible()
+    editor.add_block("module", "log10")
+    editor.close_button.click()
+    assert not editor.isVisible() and win.mode_manager.stack.isVisible()
+    win.show_pipeline_builder()
+    assert len(editor.pipeline.nodes) == 1  # the diagram is kept between openings
+    assert windows() == top_levels  # nothing opened as a window of its own
+    win.close()
+
+
+def test_pipeline_fields_open_a_real_menu_and_plugin_pins_use_their_names():
+    from physplot_gui.widgets.pipeline_editor import NodeItem, PipelineEditor
+
+    win = _window()
+    win.show()
+    win.show_pipeline_builder()
+    editor = win._pipeline_editor
+    _APP.processEvents()
+    block = editor.add_block("module", "17_xrd_lattice_parameter")
+    item: NodeItem = editor.node_items[block]
+    assert [t.toolTip() for t in item.pin_labels[:2]] == ["2θ (deg)", "Intensity"]
+    assert item.title.text() == "XRD: Lattice Parameter (cubic)"  # the whole name fits the card
+    menu = item.in_boxes[0].open_menu(wait=False)
+    assert isinstance(menu, QtWidgets.QMenu) and menu.isWindow()
+    texts = [a.text() for a in menu.actions()]
+    assert texts[1:] == list(win.state.dataframe.columns)
+    menu.actions()[1].trigger()
+    menu.close()
+    assert editor.pipeline.input_column(block, 0) == win.state.dataframe.columns[0]
+    assert item.in_boxes[0].text() == win.state.dataframe.columns[0]
+    assert isinstance(editor, PipelineEditor)
     win.close()
