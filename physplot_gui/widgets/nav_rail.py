@@ -231,8 +231,8 @@ class NavRail(QtWidgets.QFrame):
             sub.setProperty("current", "true" if len(entry) > 3 and entry[3] else "false")
             sub.clicked.connect(lambda _c=False, f=slot: f())
             inner.addWidget(sub)
-        total = sum(inner.itemAt(i).widget().height() or inner.itemAt(i).widget().minimumHeight()
-                    for i in range(inner.count())) + inner.spacing() * max(0, inner.count() - 1) + 4
+        total = sum(inner.itemAt(i).widget().minimumHeight()
+                    for i in range(inner.count())) + inner.spacing() * max(0, inner.count() - 1) + 8
         frame.wanted = total if inner.count() else 0  # as tall as the rows, less when the window is short
         frame.updateGeometry()
         self.refresh()
