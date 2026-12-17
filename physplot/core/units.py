@@ -49,17 +49,38 @@ _SCRIPT_RE = re.compile(r"(\^|(?:(?<=^[A-Za-zα-ωΑ-Ω])|(?<=[^A-Za-z0-9α-ωΑ
 # ``^\\circ`` / ``^{\\circ}`` is the LaTeX way to write a degree sign; it means ``\\circ`` here.
 _DEGREE_POWER_RE = re.compile(r"\^\s*\{?\s*\\(?:circ|degree)\s*\}?")
 _OHM_RE = re.compile(r"\bohms?\b", re.IGNORECASE)
+# Plain-keyboard spellings found in data files, rewritten to the codes above (tester feedback:
+# units shown "mathematically with proper Greek symbols"): ``deg``/``degC`` → °/°C, a ``u``
+# micro prefix before an SI unit (``um``, ``uA``, ``us``) → μ, ``kOhm`` → kΩ, ``Angstrom`` → Å.
+_ASCII_RULES = [
+    (re.compile(r"(?<![A-Za-z])deg(?:rees?)?(?=[CFK]?(?![A-Za-z]))"), r"\\circ "),
+    (re.compile(r"(?<![A-Za-z])u(?=(?:m|s|A|V|W|F|H|L|N|g|J|C|T|K|M|Pa|Hz|mol|l|Ω)(?![A-Za-z]))"), r"\\mu "),
+    (re.compile(r"(?<![A-Za-z])([kMGmμ]?)(?i:ohms?)(?![A-Za-z])"), r"\1\\Omega "),
+    (re.compile(r"(?<![A-Za-z])(?i:angstroms?)(?![A-Za-z])"), r"\\AA "),
+]
+
+
+def _ascii_codes(unit: str) -> str:
+    """Rewrite plain spellings (``deg``, ``um``, ``kOhm``, ``Angstrom``) as unit codes."""
+    text = str(unit)
+    if "$" in text:
+        return text
+    for pattern, replacement in _ASCII_RULES:
+        text = pattern.sub(replacement, text)
+    return text.rstrip()
+
+
 _CODES_RE = re.compile(rf"\\({_NAMES})|\^|(?:(?<=^[A-Za-zα-ωΑ-Ω])|(?<=[^A-Za-z0-9α-ωΑ-Ω][A-Za-zα-ωΑ-Ω])|(?<=\{{\}}))_|\bohms?\b", re.IGNORECASE)
 
 
 def has_unit_codes(unit: str | None) -> bool:
     """True when ``unit`` uses a Greek letter, symbol, power or index code."""
-    return bool(unit) and bool(_CODES_RE.search(str(unit)))
+    return bool(unit) and bool(_CODES_RE.search(_ascii_codes(str(unit))))
 
 
 def _plain(unit: str) -> str:
     """Replace the letter and symbol codes by their characters (powers untouched)."""
-    unit = _DEGREE_POWER_RE.sub(r"\\circ", str(unit).replace("$", ""))
+    unit = _DEGREE_POWER_RE.sub(r"\\circ", _ascii_codes(str(unit)).replace("$", ""))
     unit = _OHM_RE.sub("Ω", unit)
 
     def command(match: re.Match) -> str:
@@ -98,7 +119,7 @@ def unit_mathtext(unit: str) -> str:
     """
     if not has_unit_codes(unit):
         return unit
-    text = _DEGREE_POWER_RE.sub(r"\\circ", str(unit).replace("$", ""))
+    text = _DEGREE_POWER_RE.sub(r"\\circ", _ascii_codes(str(unit)).replace("$", ""))
     text = _COMMAND_RE.sub(lambda m: f"\\{m.group(1)}{{}}", text)
     text = _OHM_RE.sub(r"\\Omega", text)
     text = text.replace("\\degree{}", "^{\\circ}").replace("\\circ{}", "^{\\circ}").replace("\\degree", "^{\\circ}")
