@@ -80,7 +80,7 @@ def render_export(figure, path, fmt: str, dpi: int, size_inches, transparent: bo
 class ExportFigureDialog(QDialog):
     """Export the figure in a chosen format, with the formatting as shown or a template."""
 
-    def __init__(self, figure, preferences=None, parent=None, start_dir=None):
+    def __init__(self, figure, preferences=None, parent=None, start_dir=None, start_name="figure"):
         super().__init__(parent)
         self.setWindowTitle("Export Figure")
         self.figure = figure
@@ -111,7 +111,7 @@ class ExportFigureDialog(QDialog):
             spin.setValue(float(value))
         self.transparent_check = QCheckBox("Transparent background")
         self.open_check = QCheckBox("Open the file after export")
-        self.path_edit = QLineEdit(str(default_dir / "figure.png"))
+        self.path_edit = QLineEdit(str(default_dir / f"{start_name}.png"))
         browse = QPushButton("Browse…")
         browse.clicked.connect(self.browse)
 
@@ -167,7 +167,7 @@ class ExportFigureDialog(QDialog):
     def _format_changed(self):
         path = Path(self.path_edit.text() or "figure")
         self.path_edit.setText(str(path.with_suffix(f".{self.current_format()}")))
-        self.dpi_spin.setEnabled(self.current_format() not in {"svg", "pdf", "eps"} or True)
+        self.dpi_spin.setEnabled(self.current_format() not in {"svg", "pdf", "eps"})  # dots per inch only matter for pictures
 
     def browse(self):
         fmt = self.current_format()

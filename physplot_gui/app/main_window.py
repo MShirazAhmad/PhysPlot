@@ -3764,17 +3764,12 @@ class MainWindow(QtWidgets.QMainWindow):
         if figure is None:
             self._error("Export plot failed", RuntimeError("Generate a plot before exporting."))
             return
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(
-            self,
-            "Export Plot",
-            str(Path.cwd() / "physplot_plot.png"),
-            "PNG Files (*.png);;PDF Files (*.pdf);;SVG Files (*.svg);;All Files (*)",
-        )
-        if not path:
-            return
+        from physplot_gui.figure_editor.dialogs.physplot_export import ExportFigureDialog
+
+        name = re.sub(r"[^\w\-]+", "_", f"{self.sheets[self._sheet_index]['name']}_plot").strip("_") or "plot"
         try:
-            figure.savefig(path, dpi=300)
-            self.status.set_message("Plot exported")
+            # the same window as the plot's own Save plot button: format, size (width x height), file name
+            ExportFigureDialog(figure, None, self, start_dir=Path.cwd(), start_name=name).exec()
         except Exception as exc:
             self._error("Export plot failed", exc)
 

@@ -514,9 +514,9 @@ class MainWindow(QMainWindow):
         else:
             self.click_guide.setText(f"<b>Selected:</b> {message}<br>{CLICK_GUIDE}")
 
-    def export_figure(self):
-        """Export the figure in a chosen format, as shown or with a PhysPlot template."""
-        ExportFigureDialog(self.fm.figure, self.preferences, self).exec()
+    def export_figure(self, start_name="figure"):
+        """Export the figure: ask for the format (PNG, PDF, SVG ...), the size (width x height) and the file name."""
+        ExportFigureDialog(self.fm.figure, self.preferences, self, start_name=start_name).exec()
 
     def export_for_target(self, target):
         """Save the figure sized and formatted for ``target`` (email, Word, slide, print, journal)."""
