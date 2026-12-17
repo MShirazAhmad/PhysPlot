@@ -703,6 +703,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self._build_ui()
         self._bootstrap_blank_table()
         self._refresh_all()
+        # macOS hides a top-level menu that is empty, so fill them once now (they refresh when opened)
+        self._fill_data_menu()
+        self._fill_transform_menu()
+        self._fill_choose_plot_menu()
 
     def _build_ui(self) -> None:
         """Assemble the menu bar and the central widget, top to bottom.
