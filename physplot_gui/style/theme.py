@@ -282,6 +282,40 @@ QMainWindow, QWidget {
     background: #f3f5f9;
     color: #1e293b;
 }
+QFrame#HeaderBar {
+    background: #ffffff;
+    border: 1px solid #e1e6ee;
+    border-radius: 12px;
+}
+QFrame#HeaderBar QLabel { background: transparent; }
+QTabBar { background: transparent; }
+QTabBar::tab {
+    background: transparent;
+    color: #64748b;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 7px 16px;
+    margin-right: 2px;
+    font-weight: 600;
+}
+QTabBar::tab:hover { color: #0b65d8; background: #eef3fb; border-top-left-radius: 6px; border-top-right-radius: 6px; }
+QTabBar::tab:selected { background: transparent; color: #0b65d8; border-bottom: 2px solid #0b65d8; }
+QTabWidget::pane { border: 0; background: #ffffff; }
+QToolBar { background: #ffffff; border: none; border-bottom: 1px solid #edf0f5; spacing: 3px; padding: 2px 4px; }
+QToolBar QToolButton { border: 1px solid transparent; border-radius: 6px; padding: 3px; background: transparent; }
+QToolBar QToolButton:hover { background: #eef3fb; border-color: #d3dae6; }
+QToolBar QToolButton:checked { background: #e1ecfd; border-color: #c7dcf8; }
+QToolButton::menu-indicator { image: none; width: 0; }
+QComboBox#RoleCombo {
+    min-height: 24px;
+    padding: 1px 6px;
+    background: #f6f8fb;
+    border: 1px solid #e1e6ee;
+    border-radius: 6px;
+    font-weight: 600;
+    color: #334155;
+}
+QComboBox::drop-down { border: none; width: 18px; }
 QPushButton {
     border: 1px solid #d3dae6;
     border-radius: 8px;
@@ -306,8 +340,8 @@ QFrame#SidePanel {
 QFrame#SidePanel QLabel { background: transparent; }
 QLabel#PanelTitle { font-size: 15px; font-weight: 700; color: #0f172a; padding: 2px 2px 4px 2px; }
 QToolButton#Tool {
-    background: transparent;
-    border: 1px solid transparent;
+    background: #ffffff;
+    border: 1px solid #dde3ec;
     border-radius: 7px;
     min-height: 26px;
     padding: 1px 9px;
