@@ -137,6 +137,16 @@ class MainWindow(QMainWindow):
         export_action.setShortcut("Ctrl+E")
         file_menu.addAction(export_action)
 
+        export_for_menu = file_menu.addMenu("Export for...")
+        export_for_menu.setToolTipsVisible(True)
+        from .extras import EXPORT_TARGETS
+
+        for target, (ending, _dpi, _width, helptext) in EXPORT_TARGETS.items():
+            target_action = QAction(target, self)
+            target_action.setToolTip(helptext)
+            target_action.triggered.connect(lambda _c=False, t=target: self.export_for_target(t))
+            export_for_menu.addAction(target_action)
+
         export_style_action = QAction("Export Style...", self)
         export_style_action.triggered.connect(self.export_style)
         export_style_action.setIcon(QIcon(os.path.join(ICONS_DIR, "save_as_icon.png")))
@@ -432,6 +442,22 @@ class MainWindow(QMainWindow):
     def export_figure(self):
         """Export the figure in a chosen format, as shown or with a PhysPlot template."""
         ExportFigureDialog(self.fm.figure, self.preferences, self).exec()
+
+    def export_for_target(self, target):
+        """Save the figure sized and formatted for ``target`` (email, Word, slide, print, journal)."""
+        from .extras import EXPORT_TARGETS, export_for
+
+        ending = EXPORT_TARGETS[target][0]
+        path, _ = QFileDialog.getSaveFileName(self, f"Save for {target.lower()}", f"figure.{ending}",
+                                              f"{ending.upper()} (*.{ending})")
+        if not path:
+            return
+        if not path.lower().endswith("." + ending):
+            path += "." + ending
+        try:
+            self.statusBar().showMessage(export_for(self.fm.figure, target, path))
+        except Exception as exc:
+            QMessageBox.warning(self, "Could not save", f"The picture could not be saved: {exc}")
 
     def export_style(self):
         """Save only the figure's formatting as a PhysPlot template."""

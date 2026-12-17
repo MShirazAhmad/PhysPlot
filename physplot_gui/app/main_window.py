@@ -757,6 +757,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self._add_menu_action(file_menu, "Import Folder...", self.import_folder)
         self._add_menu_action(file_menu, "Export Data...", self.export_data, "Ctrl+E")
         file_menu.addSeparator()
+        self._add_menu_action(file_menu, "Save everything as one shareable file...", self.save_recipe)
+        self._add_menu_action(file_menu, "Open a shared file...", self.open_recipe)
+        file_menu.addSeparator()
         self._add_menu_action(file_menu, "Open Config Folder", self.open_user_config_folder)
         self._add_menu_action(file_menu, "Reload Config Modules", self.reload_config_modules, "Ctrl+Shift+R")
 
@@ -1766,6 +1769,63 @@ class MainWindow(QtWidgets.QMainWindow):
             return True
         except Exception as exc:
             self._error("Import failed", exc)
+            return False
+
+    def save_recipe(self, path=None) -> str | None:
+        """Pack the data, the recorded steps and the latest plot picture into one ``.zip`` to share."""
+        import tempfile
+        import zipfile
+
+        if self.state.pp.dataset is None:
+            self._error("Nothing to share yet", "Load some data first.")
+            return None
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save everything as one file",
+                                                            "my_plot.physplot.zip", "Zip file (*.zip)")
+        if not path:
+            return None
+        self.sync_table_to_backend()
+        with tempfile.TemporaryDirectory() as folder:
+            out = self.state.pp.export(Path(folder) / "recipe")
+            (out / "README.txt").write_text(
+                "Made with PhysPlot.\n\ndata.csv      your data\nworkflow.py   the steps that were done\n"
+                "plot.png      the latest picture\n\nTo continue: PhysPlot > File > Open a shared file...\n",
+                encoding="utf-8")
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+                for item in sorted(out.iterdir()):
+                    archive.write(item, item.name)
+        self.status.set_message(f"Saved: {path}")
+        return str(path)
+
+    def open_recipe(self, path=None) -> bool:
+        """Open a file made by *Save everything as one shareable file*: its data and its steps."""
+        import tempfile
+        import zipfile
+
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Open a shared file", str(Path.home()),
+                                                            "Zip file (*.zip)")
+        if not path:
+            return False
+        try:
+            folder = Path(tempfile.mkdtemp(prefix="physplot_shared_"))
+            with zipfile.ZipFile(path) as archive:
+                archive.extractall(folder)
+            if not (folder / "data.csv").exists():
+                raise ValueError("this zip file has no data.csv; it was not made by PhysPlot")
+            if not self.load_file(folder / "data.csv", "auto"):
+                return False
+            if (folder / "workflow.py").exists():
+                own_load = list(self.state.pp.workflow)  # the load of data.csv just recorded
+                shared = [s for s in self.state.pp.load_workflow(folder / "workflow.py")
+                          if type(s).__name__ != "LoadDataStep"]
+                self.state.pp.workflow = own_load + shared
+                self.state.timeline = self._sequence_rows_from_steps(self.state.pp.workflow)
+            self._refresh_all()
+            self.status.set_message("Shared file opened. The steps are listed; press Apply This Sequence to repeat them.")
+            return True
+        except Exception as exc:
+            self._error("Could not open the shared file", exc)
             return False
 
     def show_start_here(self) -> None:

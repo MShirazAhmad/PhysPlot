@@ -292,3 +292,33 @@ def add_arrow_note(history, ax, text: str, target, offset=(40, 40)) -> str:
     _drag(note)
     _add_artist(history, ax, note, "Add an arrow and note", lambda a: None)
     return "Arrow and note added. Drag the note to move it."
+
+
+# ---------------------------------------------------------------------------------------------
+# Export for ...
+
+#: name -> (file ending, dots per inch, width in inches or None for "as shown", one-line help)
+EXPORT_TARGETS = {
+    "Email or chat": ("png", 150, 6.0, "A small picture file that opens anywhere."),
+    "Word document": ("png", 300, 6.0, "Sharp picture sized to fit a Word page."),
+    "PowerPoint slide": ("png", 200, 10.0, "Wide picture for a slide."),
+    "Print": ("pdf", 300, 6.5, "A PDF that stays sharp at any size."),
+    "Journal (one column)": ("tiff", 600, 3.5, "High-resolution 8.9 cm wide picture for a journal."),
+    "Journal (two columns)": ("tiff", 600, 7.2, "High-resolution 18 cm wide picture for a journal."),
+}
+
+
+def export_for(figure, target: str, path) -> str:
+    """Save ``figure`` to ``path`` the way ``target`` needs it; the figure's own size is restored."""
+    ending, dpi, width, _help = EXPORT_TARGETS[target]
+    old_size = tuple(figure.get_size_inches())
+    try:
+        if width:
+            figure.set_size_inches(width, width * old_size[1] / old_size[0])
+        kwargs = {"dpi": dpi, "bbox_inches": "tight"}
+        if ending == "tiff":
+            kwargs["pil_kwargs"] = {"compression": "tiff_lzw"}
+        figure.savefig(str(path), format=ending, **kwargs)
+    finally:
+        figure.set_size_inches(*old_size)
+    return f"Saved for {target.lower()}: {path}"
