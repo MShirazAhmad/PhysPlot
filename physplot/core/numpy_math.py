@@ -38,8 +38,12 @@ A, B, C = "Column A", "Column B", "Column C"
 _SECTIONS: list[tuple[str, list[tuple]]] = []
 
 
+SECTION_NAMES: set[str] = set()
+
+
 def _section(name: str, items: list[tuple]) -> None:
     _SECTIONS.append((name, items))
+    SECTION_NAMES.add(name)
 
 
 # (function name, inputs, outputs, help) ---------------------------------------------------------------

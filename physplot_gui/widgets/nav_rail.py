@@ -27,6 +27,7 @@ QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; bord
                          background: transparent; color: #64748b; }
 QPushButton#NavSubItem:hover { background: #f1f5f9; color: #0b65d8; }
 QPushButton#NavSubItem[current="true"] { background: #e6f0fd; color: #0b65d8; font-weight: 600; }
+QPushButton#NavSubItem[indent="true"] { margin-left: 12px; font-size: 12px; }
 QWidget#NavBody, QScrollArea#NavScroll { background: transparent; }
 QFrame#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
 QFrame#NavCard { background: #f5f8fc; border: 1px solid #e2e8f0; border-radius: 10px; }
@@ -201,12 +202,21 @@ class NavRail(QtWidgets.QFrame):
                 widget.deleteLater()
         for entry in children:
             text, tip, slot = entry[:3]
-            sub = QtWidgets.QPushButton(text)
+            indent = len(entry) > 4 and entry[4]
+            metrics = QtGui.QFontMetrics(self.font())
+            shown = metrics.elidedText(text, QtCore.Qt.TextElideMode.ElideRight, 128 if indent else 146)
+            sub = QtWidgets.QPushButton(shown)
             sub.setObjectName("NavSubItem")
-            sub.setToolTip(tip)
+            sub.setToolTip(tip or text)
+            sub.setFixedHeight(24 if indent else 30)
+            if indent:
+                sub.setProperty("indent", "true")
             sub.setProperty("current", "true" if len(entry) > 3 and entry[3] else "false")
             sub.clicked.connect(lambda _c=False, f=slot: f())
             inner.addWidget(sub)
+        total = sum(inner.itemAt(i).widget().height() or inner.itemAt(i).widget().minimumHeight()
+                    for i in range(inner.count())) + inner.spacing() * max(0, inner.count() - 1) + 4
+        frame.setFixedHeight(total if inner.count() else 0)  # the list takes the room it needs; the rail scrolls
         self.refresh()
 
     def set_current_child(self, key: str, index: int) -> None:
