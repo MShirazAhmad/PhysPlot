@@ -228,7 +228,12 @@ class FigureManager(QWidget):
         if not artists:
             self.floating_bar.hide()
             return
-        if event.button == 3:
+        if self.classic_mode():
+            self.floating_bar.hide()
+            event_button = 1  # the original manner: any click only selects the part
+        else:
+            event_button = event.button
+        if event_button == 3:
             self.floating_bar.hide()
             # PhysPlot: right-click opens a menu in plain words for the part under the mouse.
             self.select_artist(artists[0])
@@ -248,7 +253,15 @@ class FigureManager(QWidget):
         if len(artists) > 1:
             message += f" ({index + 1} of {len(artists)}, click again for the next)"
         self.selectionMessage.emit(message)
-        self.floating_bar.show_for(artists[index], event)
+        if not self.classic_mode():
+            self.floating_bar.show_for(artists[index], event)
+
+    @staticmethod
+    def classic_mode() -> bool:
+        """PhysPlot: True when *View > Classic plot window* is on (the original manner: click selects, no bar or menu)."""
+        from PyQt6.QtCore import QSettings
+
+        return str(QSettings("PhysLab", "PhysPlot").value("plot/classic", "false")).lower() == "true"
 
     def select_artist(self, obj) -> None:
         """PhysPlot: show ``obj`` in the Property Inspector and highlight it in the explorer."""

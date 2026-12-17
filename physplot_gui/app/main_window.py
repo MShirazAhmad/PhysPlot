@@ -803,6 +803,13 @@ class MainWindow(QtWidgets.QMainWindow):
                                               lambda: self.mode_manager.stack.setVisible(panels_action.isChecked()))
         panels_action.setCheckable(True)
         panels_action.setChecked(True)
+        classic = self._add_menu_action(
+            view_menu, "Classic plot window (original manner)",
+            lambda: QtCore.QSettings("PhysLab", "PhysPlot").setValue("plot/classic", "true" if classic.isChecked() else "false"))
+        classic.setCheckable(True)
+        classic.setChecked(str(QtCore.QSettings("PhysLab", "PhysPlot").value("plot/classic", "false")).lower() == "true")
+        classic.setToolTip("On: clicking a part only selects it, as in the original plotting window: no floating bar, "
+                           "no right-click menu. Undo and the other features stay in the menus.")
         self._add_menu_action(view_menu, "Bigger text", lambda: accessibility.set_text_scale(+1), "Ctrl+=")
         self._add_menu_action(view_menu, "Smaller text", lambda: accessibility.set_text_scale(-1), "Ctrl+-")
         contrast = self._add_menu_action(view_menu, "High contrast",

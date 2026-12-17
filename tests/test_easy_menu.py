@@ -292,3 +292,18 @@ def test_go_back_to_an_earlier_step_and_autosave(manager, tmp_path, monkeypatch)
     assert line.get_linestyle() == "--"
     recovered = extras.load_autosave()
     assert recovered is not None and recovered.axes[0].lines[0].get_linestyle() == "--"
+
+
+def test_classic_mode_restores_the_original_click_manner(manager, monkeypatch):
+    from matplotlib.backend_bases import MouseEvent
+
+    monkeypatch.setattr(FigureManager, "classic_mode", staticmethod(lambda: True))
+    shown = []
+    monkeypatch.setattr("physplot_gui.figure_editor.figure_manager.exec_menu", lambda *a: shown.append(a))
+    ax = manager.figure.axes[0]
+    manager.canvas.draw()
+    x, y = ax.transData.transform((5, 25))
+    for button in (1, 3):
+        manager.on_canvas_press(MouseEvent("button_press_event", manager.canvas, x, y, button=button))
+    assert not shown and not manager.floating_bar.isVisibleTo(manager.canvas)
+    assert manager.selected_obj is not None
