@@ -1914,6 +1914,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mode_manager.refresh_columns(columns)
         self.mode_manager.refresh_pipeline(self.state.transformations)
         self.mode_manager.refresh_timeline(self.state.timeline)
+        pane = getattr(self, "plot_pane", None)
+        if pane is not None and pane.isVisible() and not self._layout_settings().value("layout/plot_width", 0):
+            self._fit_top_split()  # the table follows its filled columns until the user drags the divider
         panel = getattr(self, "_recipe_panel", None)
         if panel is not None and self._side_current is panel:
             row = panel.categories.currentRow()
@@ -2172,6 +2175,19 @@ class MainWindow(QtWidgets.QMainWindow):
         if pane is not None and pane.isVisible():
             settings.setValue("layout/plot_width", sizes[self.top_split.indexOf(pane)])
 
+    def _table_fit_width(self) -> int:
+        """Width the table needs for the row numbers and the columns that hold something (empty padding columns ignored)."""
+        table = self.central_table.table
+        frame = self.state.dataframe
+        filled = []
+        if frame is not None and len(frame.columns):
+            blank = frame.replace("", np.nan).isna().all(axis=0)
+            filled = [i for i, empty in enumerate(blank.tolist()) if not empty]
+        if not filled:
+            return 520
+        return table.verticalHeader().width() + sum(table.columnWidth(i) for i in range(table.columnCount())
+                                                    if i in filled) + 24
+
     def _fit_top_split(self) -> None:
         """Share the width right of the table: the plot area and the side area get their
         remembered widths (plot about 60 %, side panel 470 px by default), the table the rest."""
@@ -2181,7 +2197,8 @@ class MainWindow(QtWidgets.QMainWindow):
         side = int(settings.value("layout/side_width", 0) or 0) or 470 if self.side_stack.isVisible() else 0
         plot = 0
         if pane is not None and pane.isVisible():
-            plot = int(settings.value("layout/plot_width", 0) or 0) or int(total * 0.6)
+            # Unless the user dragged the divider, the table is as wide as its filled columns and the plot gets the rest.
+            plot = int(settings.value("layout/plot_width", 0) or 0) or max(320, total - side - self._table_fit_width())
         room = max(0, total - 260)  # the table keeps at least 260 px
         if side + plot > room:
             scale = room / max(1, side + plot)
