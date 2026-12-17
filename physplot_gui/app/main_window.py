@@ -2794,6 +2794,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 on_change=lambda text, value: self._text_edited_in_place(manager, figure, text, value),
                 on_error=lambda message: editor.statusBar().showMessage(message, 8000),
             )
+        manager.record_edit = lambda key, value: self._style_edited(figure, key, value)
         canvas.draw_idle()
         self._plot_canvases = getattr(self, "_plot_canvases", [])
         self._plot_canvases.append(canvas)
@@ -2815,6 +2816,23 @@ class MainWindow(QtWidgets.QMainWindow):
             return canvases[index]
         except IndexError:
             return None
+
+    def _style_edited(self, figure, key: str, value) -> None:
+        """Store a colour, thickness or similar change in the figure's plot step (``edits``)."""
+        index = getattr(figure, "_physplot_workflow_index", None)
+        workflow = self.state.pp.workflow
+        if not isinstance(index, int) or not 0 <= index < len(workflow):
+            return
+        step = workflow[index]
+        if not isinstance(step, PlotModuleStep):
+            return
+        step.config = dict(step.config or {})
+        step.config["edits"] = {**(step.config.get("edits") or {}), key: value}
+        for row in self.state.timeline:
+            if index in (row.get("workflow_indices") or []):
+                row["code"] = self._sequence_code_for_indices(row["workflow_indices"])
+        self._schedule_timeline_refresh()
+        self.status.set_message("Change recorded in the protocol")
 
     def _text_edited_in_place(self, manager, figure, text, value: str) -> None:
         """Record an in-place text edit and bring the plot window's side panels up to date.

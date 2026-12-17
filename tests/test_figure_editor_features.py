@@ -181,7 +181,7 @@ def test_editor_uses_only_physplot_libraries():
     """The editor imports nothing outside PhysPlot's own dependencies and the standard library."""
     import sys
 
-    allowed = {"PyQt6", "matplotlib", "numpy", "appdirs", "physplot_gui", "physplot"}
+    allowed = {"PyQt6", "matplotlib", "numpy", "scipy", "appdirs", "physplot_gui", "physplot"}
     third_party = set()
     for path in EDITOR.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))

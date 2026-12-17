@@ -185,6 +185,18 @@ def _hex(value) -> str:
 # --- the menu ---------------------------------------------------------------------------------
 
 
+def _plain_value(value, setter):
+    """``value`` as something a sequence file can hold: hex text, numbers, text or a list."""
+    if setter in ("set_color", "set_facecolor", "set_edgecolor"):
+        try:
+            return mcolors.to_hex(value)
+        except (ValueError, TypeError):
+            return str(value)
+    if hasattr(value, "tolist"):
+        value = value.tolist()
+    return value
+
+
 class _Builder:
     """Builds the menu of one part. Kept in a class so each action can reach the manager."""
 
@@ -214,16 +226,33 @@ class _Builder:
     def change(self, label, obj, getter, setter, value, after=None):
         """Set ``obj.<setter>(value)`` as one undoable step."""
         old = getattr(obj, getter)()
+        record = self._recorder(obj, setter)
 
         def redo():
             getattr(obj, setter)(value)
+            record(value)
 
         def undo():
             getattr(obj, setter)(old)
+            record(old)
 
         self.history.do(label, redo, undo)
         if after is not None:
             after()
+
+    def _recorder(self, obj, setter):
+        """A function that stores this change in the protocol (does nothing when it cannot)."""
+        from physplot.core.edits import ALLOWED_SETTERS, target_key
+
+        hook = getattr(self.manager, "record_edit", None)
+        key = target_key(self.manager.figure, obj) if hook and setter in ALLOWED_SETTERS else None
+        if key is None:
+            return lambda value: None
+
+        def record(value):
+            hook(f"{key}|{setter}", _plain_value(value, setter))
+
+        return record
 
     def colour_menu(self, title, obj, getter, setter, label):
         sub = self.menu.addMenu(title)

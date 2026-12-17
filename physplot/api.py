@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from .core.edits import apply_edits
 from .core.units import apply_text_overrides, format_figure_units
 from .core.formula import evaluate_formula
 from .execution import STATUS_OK, SnapshotStore, StepResult, execute_steps
@@ -217,7 +218,8 @@ class PhysPlot:
         # "text" holds titles and axis labels edited in the plot window; it is applied after
         # drawing and is not passed to the plotter.
         text_overrides = config.get("text") or {}
-        plotter_config = {key: value for key, value in config.items() if key != "text"}
+        style_edits = config.get("edits") or {}
+        plotter_config = {key: value for key, value in config.items() if key not in ("text", "edits")}
         base_plot_type, plot_config = registry.resolve_plot_type(plotter_id, plot_type, plotter_config)
         figure = plotter.plot(self.dataset, plot_type=base_plot_type, config=plot_config)
         # Every plotter: an IR wavenumber or XPS binding-energy x axis falls to the right.
@@ -227,6 +229,7 @@ class PhysPlot:
         format_figure_units(figure)  # units in axis labels: "(\mu A)" shows as μA
         fit_result = apply_lsq_fit_overlay(figure, self.dataset, config.get("lsq_fit"))
         apply_text_overrides(figure, text_overrides)
+        apply_edits(figure, style_edits)  # right-click and floating-bar changes made earlier
         if fit_result is not None:
             self.fit_result = {
                 "method": "lsq",

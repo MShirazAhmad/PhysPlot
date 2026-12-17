@@ -310,3 +310,24 @@ def test_deleting_a_column_keeps_placeholder_names_unique(window):
     table.to_dataframe()  # used to raise TypeError on duplicate names
     panel = window.mode_manager.panels["Simple"]
     panel._apply()
+
+
+def test_right_click_style_changes_are_recorded_and_replayed(window):
+    from physplot.core.edits import apply_edits
+    from physplot_gui.figure_editor.easy_menu import build_menu
+
+    canvas = _plot_canvas(window, plot_type="scatter_line")
+    figure = canvas.figure
+    manager = window._plot_editor.manager_for(figure)
+    line = figure.axes[0].lines[0]
+    menu = build_menu(manager, line)
+    red = next(a for a in menu.actions() if a.menu() is not None and a.text() == "Change colour")
+    next(a for a in red.menu().actions() if a.text() == "Red").trigger()
+    step = window.state.pp.workflow[figure._physplot_workflow_index]
+    assert step.config["edits"]["0.line.0|set_color"] == "#d62728"
+    manager.undo()
+    assert step.config["edits"]["0.line.0|set_color"] != "#d62728"  # the protocol follows the undo
+    manager.redo()
+    fresh = window.state.pp.plot_with_module(step.plotter_id, step.plot_type, record=False, **step.config)
+    assert fresh.axes[0].lines[0].get_color() == "#d62728"  # a replay draws the same colour
+    assert apply_edits(fresh, {"0.line.0|__class__": 1, "9.line.0|set_color": "red", "0.line.0|set_color": "blue"}) == 1
