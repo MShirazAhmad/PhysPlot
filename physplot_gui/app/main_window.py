@@ -800,6 +800,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self._add_menu_action(file_menu, "Open Config Folder", self.open_user_config_folder)
         self._add_menu_action(file_menu, "Reload Config Modules", self.reload_config_modules, "Ctrl+Shift+R")
 
+        self.edit_menu = menu_bar.addMenu("Edit")
+        self._add_menu_action(self.edit_menu, "Transformation Builder...", self.show_pipeline_builder, "Ctrl+Shift+B")
+
         # The three working panels (1 Data Importer, 2 Mathematical Transformation, 3 Plotter
         # Module) are also reachable from the top bar. The menus fill themselves when opened,
         # so they always list the current loaders, transformations and plot types.
@@ -1906,7 +1909,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
         advanced = menu.addMenu("More ways to calculate")
         self._add_menu_action(advanced, "All calculations (gallery)...", self.show_transform_chooser, "Ctrl+Shift+Alt+T")
-        self._add_menu_action(advanced, "Pipeline Builder (boxes and wires)...", self.show_pipeline_builder, "Ctrl+Shift+B")
         several = advanced.addMenu("Using two or more columns")
         for spec in all_multi_transforms():
             action = several.addAction(f"{spec.label}  ({spec.help})" if spec.help else spec.label)
@@ -1937,9 +1939,6 @@ class MainWindow(QtWidgets.QMainWindow):
         pane = getattr(self, "plot_pane", None)
         if pane is not None and pane.isVisible():
             settings.setValue("layout/plot_width", sizes[self.top_split.indexOf(pane)])
-        editor = self._pipeline_editor
-        if editor is not None and editor.isVisible():
-            settings.setValue("layout/build_height", self.work_split.sizes()[1])
 
     def _fit_top_split(self) -> None:
         """Share the width right of the table: the plot area and the side area get their
@@ -1964,49 +1963,35 @@ class MainWindow(QtWidgets.QMainWindow):
         self.top_split.setSizes(sizes)
 
     def _build_rail(self) -> QtWidgets.QWidget:
-        """The left sidebar: one press-in button per tool. Pressed shows the tool, released hides it.
+        """The left sidebar (:class:`~physplot_gui.widgets.nav_rail.NavRail`): one press-in row per tool.
 
-        1 Import, 2 Transform and 3 Plot open in the side area beside the table (one at a time);
-        Sequence opens the Pipeline Builder below it. Opening a tool from a menu presses its button too.
+        Pressed shows the tool, released hides it. 1 Import, 2 Transform and 3 Plot open in the side area
+        beside the table (one at a time); Sequence opens the Pipeline Builder below it. A pressed row shows
+        its sub-actions. Opening a tool from a menu presses its row too; the chevron folds the rail to icons.
         """
-        rail = QtWidgets.QFrame()
-        rail.setObjectName("rail")
-        rail.setFixedWidth(136)
-        rail.setStyleSheet(
-            "QFrame#rail { background: #f1f5f9; border: 1px solid #d7dee8; border-radius: 8px; }"
-            "QFrame#rail QPushButton { text-align: left; padding: 9px 8px; border: 1px solid #cbd5e1;"
-            " border-radius: 7px; background: white; color: #0f172a; font-weight: 600; }"
-            "QFrame#rail QPushButton:hover { border-color: #0b65d8; }"
-            "QFrame#rail QPushButton:checked { background: #0b65d8; border-color: #0b65d8; color: white; }"
-            "QFrame#rail QLabel { color: #64748b; font-size: 11px; }")
-        column = QtWidgets.QVBoxLayout(rail)
-        column.setContentsMargins(8, 10, 8, 10)
-        column.setSpacing(7)
+        from physplot_gui.widgets import nav_rail as nr
 
-        def tool(key, text, tip, opener, closer):
-            button = QtWidgets.QPushButton(text)
-            button.setCheckable(True)
-            button.setToolTip(tip + " (press again to hide it)")
-            button.setAccessibleName(text)
-            button.toggled.connect(lambda checked: opener() if checked else closer())
-            self._rail_buttons[key] = button
-            column.addWidget(button)
-
-        self._rail_buttons = {}
-        caption = QtWidgets.QLabel("STEPS")
-        column.addWidget(caption)
-        tool("import", "1  Import", "Open a file or folder, or pick a loader", self.show_import_panel, self.close_side_panel)
-        tool("transform", "2  Transform", "The gallery of calculations", self.show_transform_chooser, self.close_side_panel)
-        tool("plot", "3  Plot", "The gallery of plots", self.show_plot_chooser, self.close_side_panel)
-        column.addSpacing(8)
-        column.addWidget(QtWidgets.QLabel("BUILD"))
-        tool("sequence", "Sequence", "Connect blocks into a pipeline", self.show_pipeline_builder, self.close_pipeline_builder)
-        column.addStretch(1)
-        guide = QtWidgets.QPushButton("Start here")
-        guide.setToolTip("Step-by-step help")
-        guide.clicked.connect(lambda _c=False: self.show_start_here())
-        column.addWidget(guide)
+        rail = nr.NavRail("PhysPlot", "Plotting made simple", LOGO_ICON if LOGO_ICON.exists() else None)
         self.rail = rail
+        rail.add_section("Steps")
+        rail.add_tool("import", "1  Import", "Open a file or folder, or pick a loader", nr.icon_import,
+                      self.show_import_panel, self.close_side_panel,
+                      [("Open a data file…", "Pick a file", lambda: self.import_data("auto")),
+                       ("Open a folder…", "Load every file in a folder", self.import_folder),
+                       ("Save the table…", "Export the current table", self.export_data)])
+        rail.add_tool("transform", "2  Transform", "The gallery of calculations", nr.icon_transform,
+                      self.show_transform_chooser, self.close_side_panel,
+                      [("Help me calculate", "Step-by-step", self.show_calculate_guide)])
+        rail.add_tool("plot", "3  Plot", "The gallery of plots", nr.icon_plot,
+                      self.show_plot_chooser, self.close_side_panel,
+                      [("Help me draw", "Step-by-step", self.show_plot_guide)])
+        rail.add_stretch()
+        rail.add_card("Let's start!", "New here? A few questions, then your plot.", "Start here", self.show_start_here)
+        self._rail_buttons = rail.buttons
+        settings = self._layout_settings()
+        rail.set_folded(str(settings.value("layout/rail_folded", "false")).lower() == "true")
+        rail.folded_changed.connect(lambda folded: self._layout_settings().setValue(
+            "layout/rail_folded", "true" if folded else "false"))
         return rail
 
     def _sync_rail(self) -> None:
@@ -2021,12 +2006,11 @@ class MainWindow(QtWidgets.QMainWindow):
         owner = keys.get(id(panel)) or keys.get(id(getattr(panel, "back", None)))
         if panel is None:
             owner = None
-        editor = self._pipeline_editor
-        builder = editor is not None and not editor.isHidden()
         for key, button in buttons.items():
             button.blockSignals(True)  # only a press by the user opens or closes a tool
-            button.setChecked(builder if key == "sequence" else key == owner)
+            button.setChecked(key == owner)
             button.blockSignals(False)
+        self.rail.refresh()
 
     def show_import_panel(self) -> None:
         """Step 1 beside the table: open a file or folder, save the table, or choose a loader."""
@@ -2132,14 +2116,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self._update_lower_area()
 
     def _update_lower_area(self) -> None:
-        """The lower panels show unless the Pipeline Builder or *Bigger plot* has their place."""
-        editor = self._pipeline_editor
-        builder_open = editor is not None and not editor.isHidden()
+        """The lower panels show only when View > Show the bottom panels asks for them (and not with *Bigger plot*)."""
         bigger = getattr(self, "_plot_bigger", False)
         wanted = getattr(self, "_panels_wanted", False)
-        self.mode_manager.stack.setVisible(wanted and not builder_open and not bigger)
-        if builder_open and bigger:
-            editor.hide()  # the bigger plot takes the builder's place too; reopening it brings it back
+        self.mode_manager.stack.setVisible(wanted and not bigger)
         self._sync_rail()
 
     # built-in plots ---------------------------------------------------------------------------------
@@ -2295,42 +2275,38 @@ class MainWindow(QtWidgets.QMainWindow):
         self._sync_rail()
 
     def show_pipeline_builder(self) -> None:
-        """Open the Pipeline Builder below the table, in place of the lower panels.
+        """Open the Transformation Builder (*Edit > Transformation Builder...*) in a window of its own.
 
-        The diagram is kept when the builder is closed and opened again.
+        The diagram is kept when the window is closed and opened again.
         """
+        from physplot_gui.widgets.accessibility import style_window
         from physplot_gui.widgets.pipeline_editor import PipelineEditor
 
         if self._pipeline_editor is None:
-            self._pipeline_editor = PipelineEditor(self)
-            self._pipeline_editor.closed.connect(self.close_pipeline_builder)
-            self.work_split.addWidget(self._pipeline_editor)
-            self.work_split.setStretchFactor(1, 1)
+            editor = PipelineEditor(self)
+            editor.setParent(None)
+            editor.setWindowFlag(QtCore.Qt.WindowType.Window, True)
+            editor.setWindowTitle("Transformation Builder")
+            editor.title_label.setText("Transformation Builder")
+            style_window(editor, APP_STYLESHEET)
+            if LOGO_ICON.exists():
+                editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
+            fit_window_to_screen(editor, 1240, 780, center=True)
+            editor.closed.connect(self.close_pipeline_builder)
+            self._pipeline_editor = editor
         editor = self._pipeline_editor
-        was_open = editor.isVisible()
-        if getattr(self, "_plot_bigger", False):
-            self.set_plot_bigger(False)
-        editor.show()
-        self._update_lower_area()
         editor.fill_library()
         editor.refresh()
-        if not was_open:
-            total = sum(self.work_split.sizes()) or self.height()
-            height = int(self._layout_settings().value("layout/build_height", 0) or 0) or int(total * 0.62)
-            height = max(260, min(height, total - 140))
-            self.work_split.setSizes([max(1, total - height), height])
+        editor.show()
+        editor.raise_()
+        editor.activateWindow()
         editor.search.setFocus()
-        self._sync_rail()
 
     def close_pipeline_builder(self) -> None:
-        """Hide the Pipeline Builder (its diagram is kept) and bring back the lower panels."""
+        """Hide the Transformation Builder window (its diagram is kept)."""
         editor = self._pipeline_editor
-        if editor is None:
-            return
-        self._save_layout()
-        editor.hide()
-        self._update_lower_area()
-        self._sync_rail()
+        if editor is not None:
+            editor.hide()
 
     def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str] | None:
         """Run a wired pipeline: import, calculate, then plot and export if the diagram has those blocks.
@@ -3564,6 +3540,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 editor.close()
             except RuntimeError:
                 pass
+        builder = getattr(self, "_pipeline_editor", None)
+        if builder is not None:
+            builder.hide()
         super().closeEvent(event)
 
     def plot_canvas(self, index: int = -1):

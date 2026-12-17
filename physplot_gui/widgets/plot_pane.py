@@ -146,6 +146,8 @@ class PlotPane(QtWidgets.QFrame):
         title.setObjectName("PanelTitle")
         top.addWidget(title)
         top.addStretch(1)
+        tools = QtWidgets.QHBoxLayout()  # second row: the plot's own tools, so no button is squeezed
+        tools.setSpacing(4)
         self.live_button = tool_button("Live", "Keep this plot in step with the table: when a value, a column or "
                                        "the X/Y choice changes, the plot changes with it")
         self.live_button.setCheckable(True)
@@ -172,9 +174,12 @@ class PlotPane(QtWidgets.QFrame):
         self.pop_button = tool_button("Pop out", "Move the plots into their own window (for example on a second "
                                       "screen); its Dock into PhysPlot button brings them back",
                                       self.pop_out_requested.emit)
-        for button in (self.live_button, self.parts_button, self.export_button, self.style_button, self.copy_button,
-                       self.menu_button, help_button, self.bigger_button, self.pop_button):
+        for button in (self.live_button, self.bigger_button, self.pop_button):
             top.addWidget(button)
+        for button in (self.parts_button, self.export_button, self.style_button, self.copy_button,
+                       self.menu_button, help_button):
+            tools.addWidget(button)
+        tools.addStretch(1)
         close = QtWidgets.QToolButton()
         close.setObjectName("PanelClose")
         close.setText("×")
@@ -183,6 +188,7 @@ class PlotPane(QtWidgets.QFrame):
         close.clicked.connect(self.close_requested.emit)
         top.addWidget(close)
         outer.addLayout(top)
+        outer.addLayout(tools)
         self.body = QtWidgets.QVBoxLayout()
         self.body.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(self.body, 1)

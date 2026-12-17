@@ -264,9 +264,9 @@ def test_pipeline_builder_wires_by_mouse_drag():
 
     win = _window()
     win.show()
-    win.show_pipeline_builder()  # inside the main window, below the table
+    next(a for a in win.edit_menu.actions() if a.text().startswith("Transformation Builder")).trigger()
     editor = win._pipeline_editor
-    assert isinstance(editor, PipelineEditor) and editor.isVisible() and not win.mode_manager.stack.isVisible()
+    assert isinstance(editor, PipelineEditor) and editor.isVisible() and editor.isWindow()
     _APP.processEvents()
     column = editor.add_node("column", win.state.dataframe.columns[0])
     module = editor.add_node("module", "log10")
@@ -350,16 +350,15 @@ def test_tools_open_inside_the_main_window_not_as_separate_windows():
     assert win.side_panel() is win._guide and win._guide.window() is win
     win._guide.close_button.click()
     assert win.side_panel() is None and not win.side_stack.isVisible()
-    win.show_pipeline_builder()
+    win.show_pipeline_builder()  # the Transformation Builder is a window of its own (Edit menu)
     editor = win._pipeline_editor
-    assert isinstance(editor, PipelineEditor) and editor.window() is win
-    assert not win.mode_manager.stack.isVisible()
+    assert isinstance(editor, PipelineEditor) and editor.isWindow() and editor.windowTitle() == "Transformation Builder"
     editor.add_block("module", "log10")
     editor.close_button.click()
-    assert not editor.isVisible() and win.mode_manager.stack.isVisible()
+    assert not editor.isVisible()
     win.show_pipeline_builder()
     assert len(editor.pipeline.nodes) == 1  # the diagram is kept between openings
-    assert windows() == top_levels  # nothing opened as a window of its own
+    editor.close_button.click()
     win.close()
 
 
@@ -384,4 +383,46 @@ def test_pipeline_fields_open_a_real_menu_and_plugin_pins_use_their_names():
     assert editor.pipeline.input_column(block, 0) == win.state.dataframe.columns[0]
     assert item.in_boxes[0].text() == win.state.dataframe.columns[0]
     assert isinstance(editor, PipelineEditor)
+    win.close()
+
+
+def test_pipeline_builder_code_line_goes_both_ways():
+    win = _window()
+    win.set_column_role("Time (s)", "X")
+    win.set_column_role("V (V)", "Y")
+    win.show_pipeline_builder()
+    editor = win._pipeline_editor
+    editor.clear()
+    editor.code_box.setPlainText("plot(x, normalize(y))")
+    assert editor._code_dirty
+    assert editor.apply_code()
+    kinds = sorted(n["kind"] for n in editor.pipeline.nodes.values() if not n.get("hidden"))
+    assert kinds == ["module", "plot"] and not editor._code_dirty
+    assert editor.code_box.toPlainText() == "plot(x, normalize(y))"
+    editor.add_block("module", "derivative")  # a diagram change shows up in the code line
+    assert "derivative(" in editor.code_box.toPlainText()
+    editor.code_box.setPlainText("plot(x, nonsense(y))")
+    assert not editor.apply_code() and "nonsense" in editor.message.text()
+    assert "derivative(" not in editor.message.text()
+    editor.close_button.click()
+    win.close()
+
+
+def test_fully_wired_block_folds_to_its_function_name():
+    win = _window()
+    win.set_column_role("Time (s)", "X")
+    win.set_column_role("V (V)", "Y")
+    win.show_pipeline_builder()
+    editor = win._pipeline_editor
+    editor.clear()
+    editor.code_box.setPlainText('plot(x, normalize(derivative(y, x)))')
+    assert editor.apply_code()
+    editor.refresh()
+    items = {editor.pipeline.nodes[i]["name"]: it for i, it in editor.node_items.items()
+             if editor.pipeline.nodes[i]["kind"] == "module"}
+    assert items["normalize_max"].compact and items["normalize_max"].function_title() == "Normalize"
+    assert not items["derivative"].compact  # its inputs are picked columns: it keeps its fields
+    items["normalize_max"].mouseDoubleClickEvent(type("E", (), {"accept": lambda self: None})())
+    assert not items["normalize_max"].compact  # double-click opens it
+    editor.close_button.click()
     win.close()

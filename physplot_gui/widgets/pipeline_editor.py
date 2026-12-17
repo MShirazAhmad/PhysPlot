@@ -27,6 +27,7 @@ remembered. The model is :mod:`physplot.core.pipeline`.
 from __future__ import annotations
 
 from physplot.core import pipeline as pl
+from physplot.core import pipeline_code as pcode
 from physplot.core.pipeline import VALUE_PARAMS, Pipeline, find_spec, module_specs
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 from physplot_gui.style.theme import BLUE, GREEN
@@ -150,6 +151,16 @@ class PortItem(QtWidgets.QGraphicsEllipseItem):
         self.setCursor(QtCore.Qt.CursorShape.CrossCursor)
         self.setAcceptHoverEvents(True)
         self.setToolTip("Drag from here to an input dot" if is_output else "Drop a wire here; click to pick it up")
+        self.arrow = False  # a compact block draws its ports as arrows pointing the way the data flows
+
+    def paint(self, painter, option, widget=None):  # noqa: N802
+        if not self.arrow:
+            return super().paint(painter, option, widget)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        color = self.pen().color()
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(-6, -6), QtCore.QPointF(7, 0), QtCore.QPointF(-6, 6)]))
 
     def hoverEnterEvent(self, event):  # noqa: N802
         self.setBrush(QtGui.QColor(self.pen().color()))
@@ -344,6 +355,10 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
             port.setPos(0, self.row_y(self.input_rows[i]))
         for i, port in enumerate(self.out_ports):
             port.setPos(self.card_width, self.row_y(self.output_rows[i]))
+        self.proxies: list[QtWidgets.QGraphicsProxyWidget] = []
+        self.compact = False
+        self.pinned_full = False  # double-click keeps a block open
+        self._full_rect = QtCore.QRectF(self.rect())
         self.in_boxes: list[ChoiceField] = []
         self.out_edits: list[QtWidgets.QLineEdit] = []
         self.pin_labels: list[QtWidgets.QGraphicsSimpleTextItem] = []
@@ -351,6 +366,10 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         self.column_box: ChoiceField | None = None
         self.type_box: ChoiceField | None = None
         self._build_widgets(node, inputs, outputs, extra)
+        self.compact_label = QtWidgets.QGraphicsSimpleTextItem("", self)
+        self.compact_label.setFont(card_font(13, True))
+        self.compact_label.setBrush(QtGui.QColor("#0f172a"))
+        self.compact_label.hide()
         self.refresh_text()
 
     # layout --------------------------------------------------------------------------------
@@ -386,6 +405,7 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         proxy.setWidget(widget)
         proxy.setZValue(3)
         proxy.setPos(x, y - FIELD_H / 2)
+        self.proxies.append(proxy)
 
     def _field(self, x: float, row: int, width: float, on_pick, placeholder: str = "choose…") -> ChoiceField:
         field = ChoiceField(self, width, on_pick, placeholder)
@@ -531,6 +551,69 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
             if not edit.hasFocus():
                 edit.setText(node["outputs"][port] or "")
             edit.setPlaceholderText("→ next block" if wired else (names.get((self.node_id, port), "") or "new column"))
+        self._update_compact()
+
+    # compact form: once every input and output is wired the block is just its function name ---------
+
+    def function_title(self) -> str:
+        """The function's name in CamelCase, as it is written in the code line (``RemoveBackground``)."""
+        name = pcode.function_names().get(self.spec.name, self.spec.name)
+        return "".join(part[:1].upper() + part[1:] for part in name.split("_") if part)
+
+    def _should_be_compact(self) -> bool:
+        if self.kind != "module" or self.pinned_full or self.spec.name in VALUE_PARAMS:
+            return False
+        pipeline = self.editor.pipeline
+        for port in range(len(self.in_ports)):
+            if pipeline.source_of(self.node_id, port) is None or pipeline.input_column(self.node_id, port) is not None:
+                return False
+        used = {(e[0], e[1]) for e in pipeline.edges if pipeline.nodes[e[2]]["kind"] in ("module", "plot")}
+        return all((self.node_id, port) in used for port in range(len(self.out_ports)))
+
+    def _update_compact(self) -> None:
+        want = self._should_be_compact()
+        if want == self.compact:
+            return
+        self.compact = want
+        for item in [self.title, self.face, *self.in_boxes, *self.pin_labels, *self.proxies]:
+            item.setVisible(not want)
+        self.compact_label.setVisible(want)
+        if want:
+            text = self.function_title()
+            width = max(110, QtGui.QFontMetrics(card_font(13, True)).horizontalAdvance(text) + 36)
+            count = max(len(self.in_ports), len(self.out_ports), 1)
+            height = max(44, 26 * count + 14)
+            self.setRect(0, 0, width, height)
+            self.compact_label.setText(text)
+            bounds = self.compact_label.boundingRect()
+            self.compact_label.setPos((width - bounds.width()) / 2, (height - bounds.height()) / 2)
+            for ports, x in ((self.in_ports, 0), (self.out_ports, width)):
+                for i, port in enumerate(ports):
+                    port.arrow = True
+                    port.setPos(x, height * (i + 1) / (len(ports) + 1))
+        else:
+            self.setRect(self._full_rect)
+            for i, port in enumerate(self.in_ports):
+                port.arrow = False
+                port.setPos(0, self.row_y(self.input_rows[i]))
+            for i, port in enumerate(self.out_ports):
+                port.arrow = False
+                port.setPos(self.card_width, self.row_y(self.output_rows[i]))
+        for port in (*self.in_ports, *self.out_ports):
+            port.update()
+        self.update()
+        self.editor.update_wires()
+
+    def mouseDoubleClickEvent(self, event):  # noqa: N802 (Qt name)
+        """Double-click opens a compact block (to change its settings) or folds it again."""
+        if self.kind == "module" and self.spec.name not in VALUE_PARAMS:
+            self.pinned_full = not self.pinned_full
+            self._update_compact()
+            if not self.compact:
+                self.sync_io()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     def refresh_text(self) -> None:
         node = self.editor.pipeline.nodes[self.node_id]
@@ -547,6 +630,9 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         self.face.setText(chip)
         self.face.setPos(self.card_width - 14 - chip_w, (HEADER_H - self.face.boundingRect().height()) / 2)
         self.setToolTip(f"{title}\n{tip}" if tip and tip != title else title)
+        if self.spec is not None:
+            self.setToolTip(f"{pcode.signature(self.spec)}\n{title}" + (f"\n{tip}" if tip and tip != title else "")
+                            + "\nDouble-click to open or fold this block")
 
     # painting ------------------------------------------------------------------------------
 
@@ -561,6 +647,14 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
     def paint(self, painter, option, widget=None):  # noqa: N802
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         rect = self.rect()
+        if self.compact:
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(QtGui.QColor(15, 23, 42, 14))
+            painter.drawRoundedRect(rect.adjusted(-1, 2, 1, 4), 9, 9)
+            painter.setBrush(QtGui.QColor("#f6f8fc"))
+            painter.setPen(QtGui.QPen(QtGui.QColor(BLUE if self.isSelected() else self.accent), 2 if self.isSelected() else 1.6))
+            painter.drawRoundedRect(rect, 9, 9)
+            return
         for grow, alpha in ((4, 8), (2, 14)):  # a faint shadow
             painter.setPen(QtCore.Qt.PenStyle.NoPen)
             painter.setBrush(QtGui.QColor(15, 23, 42, alpha))
@@ -683,7 +777,7 @@ class PipelineEditor(SidePanel):
     """
 
     def __init__(self, window, parent=None):
-        super().__init__(window, "Pipeline Builder", parent)
+        super().__init__(window, "Transformation Builder", parent)
         self.pipeline = Pipeline()
         self.node_items: dict[int, NodeItem] = {}
         self.wires: list[WireItem] = []
@@ -740,6 +834,33 @@ class PipelineEditor(SidePanel):
             self.split.restoreState(state)
         self.split.splitterMoved.connect(lambda *_a: self._settings().setValue("pipeline/split", self.split.saveState()))
         self.body.addWidget(self.split, 1)
+        # code line: the same sequence as function calls, editable --------------------------------------
+        code_row = QtWidgets.QHBoxLayout()
+        code_row.setSpacing(6)
+        code_label = QtWidgets.QLabel("Code")
+        code_label.setObjectName("Muted")
+        code_label.setToolTip("The sequence as function calls. Edit it here and press Apply code, or edit the "
+                              "diagram: each one changes the other.")
+        self.code_box = QtWidgets.QPlainTextEdit()
+        self.code_box.setObjectName("Formula")
+        self.code_box.setFixedHeight(52)
+        self.code_box.setPlaceholderText('Write the sequence as calls, for example  plot(x, normalize(y))')
+        self.code_box.setAccessibleName("Code")
+        self.code_box.setToolTip("One call per line: plot(x, normalize(y))   d = derivative(y, x)\n"
+                                 "x and y are the columns with those roles; other columns by name (in quotes if "
+                                 "the name has spaces).")
+        self.apply_code_button = tool_button("Apply code", "Rebuild the diagram from this code (Ctrl+Shift+Return)",
+                                             self.apply_code)
+        self._code_dirty = False
+        self._setting_code = False
+        self.code_box.textChanged.connect(self._code_typed)
+        code_row.addWidget(code_label)
+        code_row.addWidget(self.code_box, 1)
+        code_row.addWidget(self.apply_code_button)
+        self.body.addLayout(code_row)
+        apply_key = QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Shift+Return"), self.code_box)
+        apply_key.setContext(QtCore.Qt.ShortcutContext.WidgetShortcut)
+        apply_key.activated.connect(self.apply_code)
         # bottom strip: equation, copy, status, keep, run ---------------------------------------------
         strip = QtWidgets.QHBoxLayout()
         strip.setSpacing(6)
@@ -813,7 +934,7 @@ class PipelineEditor(SidePanel):
             accent = ACCENTS["mine"] if spec.name.startswith(pl.CUSTOM_PREFIX) else (
                 ACCENTS["plugin"] if spec.category == "Plugins" else ACCENTS["math"])
             entries.append({"category": library_category(spec), "kind": "module", "key": spec.name,
-                            "label": nice_label(spec), "tip": spec.help or spec.label, "face": face_of(spec),
+                            "label": nice_label(spec), "tip": f"{pcode.signature(spec)}\n{spec.help or spec.label}", "face": face_of(spec),
                             "accent": accent})
         entries.append({"category": "Outputs", "kind": "plot", "key": "", "label": "Plot (optional)",
                         "tip": "Draw one column against another", "face": "Plot", "accent": ACCENTS["plot"]})
@@ -1059,6 +1180,7 @@ class PipelineEditor(SidePanel):
         super().keyPressEvent(event)
 
     def clear(self) -> None:
+        self._code_dirty = False
         self.pipeline = Pipeline()
         self.scene.clear()
         self.node_items, self.wires = {}, []
@@ -1095,8 +1217,61 @@ class PipelineEditor(SidePanel):
         else:
             self._say("Ready. Press Run.")
         self.formula_box.setPlainText("\n".join(self.formula_lines()) if not problems else "")
+        self.show_code()
         self.run_button.setEnabled(bool(self.pipeline.nodes) and not problems and not error)
         self.save_block.setEnabled(not problems and not error and bool(self.pipeline.results()))
+
+    # the code line ---------------------------------------------------------------------------------
+
+    def _roles(self) -> dict[str, str]:
+        """``{'x': column, 'y': column ...}`` from the table's column roles."""
+        try:
+            return {str(role).lower(): column for column, role in self.window_.state.roles.items()
+                    if role and str(role).lower() not in ("ignore", "")}
+        except Exception:
+            return {}
+
+    def _all_columns(self) -> list[str]:
+        frame = self.window_.state.dataframe
+        return [str(c) for c in frame.columns] if frame is not None else []
+
+    def code_text(self) -> str:
+        try:
+            return pcode.to_code(self.pipeline, self._all_columns(), self._roles())
+        except Exception:
+            return ""
+
+    def show_code(self) -> None:
+        """Write the diagram as code, unless the user has typed changes that are not applied yet."""
+        if self._code_dirty:
+            return
+        text = self.code_text()
+        if text != self.code_box.toPlainText():
+            self._setting_code = True
+            self.code_box.setPlainText(text)
+            self._setting_code = False
+
+    def _code_typed(self) -> None:
+        if not self._setting_code:
+            self._code_dirty = True
+            self.apply_code_button.setProperty("primary", True)
+            self.apply_code_button.style().unpolish(self.apply_code_button)
+            self.apply_code_button.style().polish(self.apply_code_button)
+
+    def apply_code(self) -> bool:
+        """Rebuild the diagram from the code line. On a mistake nothing changes and the message says what to fix."""
+        text = self.code_box.toPlainText()
+        try:
+            pipeline = pcode.from_code(text, self._all_columns(), self._roles())
+        except pcode.CodeError as exc:
+            self._say(str(exc), ok=False)
+            return False
+        self._code_dirty = False
+        self.apply_code_button.setProperty("primary", False)
+        self.apply_code_button.style().unpolish(self.apply_code_button)
+        self.apply_code_button.style().polish(self.apply_code_button)
+        self.load(pipeline)
+        return True
 
     def formula_lines(self, latex: bool = False) -> list[str]:
         try:

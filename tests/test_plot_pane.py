@@ -146,9 +146,5 @@ def test_sidebar_buttons_press_and_release_the_tools():
     assert buttons["import"].isChecked() and win.side_panel() is win._import_panel
     win.show_transform_chooser()  # opening from a menu presses the button too
     assert buttons["transform"].isChecked() and not buttons["import"].isChecked()
-    buttons["sequence"].click()
-    assert buttons["sequence"].isChecked() and win._pipeline_editor.isVisible()
-    buttons["sequence"].click()
-    assert not win._pipeline_editor.isVisible() and not buttons["sequence"].isChecked()
     win.close()
     APP.processEvents()
