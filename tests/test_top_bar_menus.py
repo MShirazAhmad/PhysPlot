@@ -30,7 +30,7 @@ def _texts(menu):
 def test_data_transform_and_plot_menus_work():
     win = _window()
     win._fill_data_menu()
-    assert {"Import Data...", "Import Folder...", "Export Data..."} <= set(_texts(win.data_menu))
+    assert {"Import Data...", "Import Folder...", "Export..."} <= set(_texts(win.data_menu))
     assert "Import with a specific loader" in _texts(win.data_menu)
 
     win.central_table.table.setCurrentCell(0, 1)

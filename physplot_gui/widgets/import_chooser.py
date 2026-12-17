@@ -2,7 +2,7 @@
 
 Categories (shown in the sidebar under *1 Import*): **Open** (a file, a folder, a new table), **Text & sheets**
 (CSV, TXT, Excel), **Instrument files** (XRD, nanoindentation ...), **Image analysis**, **Other formats** (plugins)
-and **Save**. Clicking a tile starts that import or export at once.
+and **Export** (save the table, plot or steps). Clicking a tile starts that import or export at once.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ MODULE_API_VERSION = "1"
 MODULE_COMPATIBILITY = "v1"
 MODULE_STATUS = "stable"
 
-ORDER = ["Open", "Text & sheets", "Instrument files", "Image analysis", "Other formats", "Save"]
+ORDER = ["Open", "Text & sheets", "Instrument files", "Image analysis", "Other formats", "Export"]
 #: Words in a loader's name -> its category.
 KINDS = (("Text & sheets", ("csv", "txt", "excel", "text")),
          ("Image analysis", ("imagej", "image")),
@@ -135,7 +135,7 @@ class ImportChooser(GalleryBase):
     """``window`` is the main window, which does the importing and saving."""
 
     def __init__(self, window, parent=None):
-        super().__init__("Import", "import", parent, window=window)
+        super().__init__("File: import and export", "import", parent, window=window)
         self.search.setPlaceholderText("Search (csv, xrd, folder, excel…)")
         self.build()
 
@@ -150,12 +150,19 @@ class ImportChooser(GalleryBase):
              win.import_folder),
             ("excel_tables", "Tables from an Excel file", "Open", "xlsx", "One table for every sheet of an Excel file.",
              win.import_tables_from_excel),
-            ("save", "Save this table", "Save", "SAVE", "Save the open table as a file.", win.export_data),
-            ("save_all", "Save all tables in one Excel file", "Save", "xlsx", "Every table becomes one sheet.",
+            ("save", "Save this table as a file", "Export", "csv", "CSV, Excel or text.",
+             lambda: win.export_sheet(win._sheet_index)),
+            ("save_all", "All tables in one Excel file", "Export", "xlsx", "Every table becomes one sheet.",
              win.export_all_tables),
+            ("save_plot", "The plot as a picture", "Export", "PNG", "PNG, PDF or SVG of the plot on screen.",
+             win.export_module_plot),
+            ("save_steps", "The steps as a Python script", "Export", "PY", "Run the same steps again later.",
+             win.save_workflow),
+            ("save_folder", "Everything to a folder", "Export", "DIR",
+             "Table, steps, fit and plot picture together.", win.export_data),
         ]
         tiles = [Tile(f"act|{key}", label, category,
-                      system_icon(tag) or file_icon(tag, "#0b8a5f" if category == "Save" else "#0b65d8"),
+                      system_icon(tag) or file_icon(tag, "#0b8a5f" if category == "Export" else "#0b65d8"),
                       tip, payload=run) for key, label, category, tag, tip, run in actions]
         for entry in win.backend_loader_entries():
             name = entry["display_name"]

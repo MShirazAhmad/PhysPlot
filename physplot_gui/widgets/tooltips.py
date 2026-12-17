@@ -49,10 +49,10 @@ BY_TEXT = {
     "Live": "Live plot: the plot follows the table as you change values.",
     "Bigger plot": "Give the plot the whole window.",
     "Pop out": "Open the plot in a window of its own.",
-    "Export…": "Save the plot as a picture or PDF.",
-    "Export style…": "Save this plot's look to use on other plots.",
+    "Save plot…": "Save the plot as a picture or PDF.",
+    "Save look…": "Save this plot's look to use on other plots.",
     "Copy": "Copy to the clipboard.",
-    "Parts & properties": "Click a part of the plot (axis, line, text) to change its look.",
+    "Parts": "Click a part of the plot (axis, line, text) to change its look.",
     "Menu ▾": "More plot actions.",
     "?": "Help with this part.",
 }

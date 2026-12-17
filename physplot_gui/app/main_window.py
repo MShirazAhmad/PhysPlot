@@ -816,7 +816,7 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addSeparator()
         self._add_menu_action(file_menu, "Import Data...", lambda: self.import_data("auto"), "Ctrl+O")
         self._add_menu_action(file_menu, "Import Folder...", self.import_folder)
-        self._add_menu_action(file_menu, "Export Data...", self.export_data, "Ctrl+E")
+        self._add_menu_action(file_menu, "Export...", self.show_export_dialog, "Ctrl+E")
         file_menu.addSeparator()
         self._add_menu_action(file_menu, "Save everything as one shareable file...", self.save_recipe)
         self._add_menu_action(file_menu, "Open a shared file...", self.open_recipe)
@@ -1395,6 +1395,12 @@ class MainWindow(QtWidgets.QMainWindow):
         frame = frame.loc[:, ~blank]
         keep = ~frame.replace("", np.nan).isna().all(axis=1)
         return frame.loc[keep]
+
+    def show_export_dialog(self) -> None:
+        """*File > Export...*: one window that says what can be saved (table, plot, steps, everything)."""
+        from physplot_gui.widgets.export_dialog import show_export_dialog
+
+        show_export_dialog(self)
 
     def export_sheet(self, index: int) -> None:
         """Save one table as .csv or .xlsx (its name becomes the suggested file name)."""
@@ -2092,7 +2098,7 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.clear()
         self._add_menu_action(menu, "Import Data...", lambda: self.import_data("auto"))
         self._add_menu_action(menu, "Import Folder...", self.import_folder)
-        self._add_menu_action(menu, "Export Data...", self.export_data)
+        self._add_menu_action(menu, "Export...", self.show_export_dialog)
         menu.addSeparator()
         tables = menu.addMenu("Tables")
         self._add_menu_action(tables, "New table", lambda: self.new_sheet(), "Ctrl+T")
@@ -2189,7 +2195,7 @@ class MainWindow(QtWidgets.QMainWindow):
         rail = nr.NavRail("PhysPlot", "Plotting made simple", LOGO_ICON if LOGO_ICON.exists() else None)
         self.rail = rail
         rail.add_section("Steps")
-        rail.add_tool("import", "1  Import", "Open a file or folder, or pick how it is read", nr.icon_import,
+        rail.add_tool("import", "1  File", "Open data (import) or save your work (export)", nr.icon_import,
                       self.show_import_panel, self.close_side_panel,
                       [("Help me start", "A few questions, then your plot", self.show_start_here)])
         rail.add_tool("transform", "2  Transform", "The gallery of calculations", nr.icon_transform,

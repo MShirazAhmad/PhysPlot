@@ -152,13 +152,13 @@ class PlotPane(QtWidgets.QFrame):
                                        "the X/Y choice changes, the plot changes with it")
         self.live_button.setCheckable(True)
         self.live_button.toggled.connect(self.live_toggled.emit)
-        self.parts_button = tool_button("Parts && properties",
+        self.parts_button = tool_button("Parts",
                                         "Show the list of the plot's parts and all their settings (advanced figure editor)")
         self.parts_button.setCheckable(True)
         self.parts_button.toggled.connect(self._parts_toggled)
-        self.export_button = tool_button("Export…", "Save the figure as an image or PDF (Ctrl+E in the plot window)",
+        self.export_button = tool_button("Save plot…", "Save this plot as a PNG, PDF or SVG file to use in a paper or slide",
                                          lambda: self._editor_call("export_figure"))
-        self.style_button = tool_button("Export style…", "Save the look of this figure as a template",
+        self.style_button = tool_button("Save look…", "Save only the look of this plot (fonts, colours, sizes) so other plots can use it",
                                         lambda: self._editor_call("export_style"))
         self.copy_button = tool_button("Copy", "Copy the figure as a picture", lambda: self._editor_call("copy_figure"))
         self.menu_button = tool_button("Menu ▾", "The plot window's menus: File, Edit, Figure Editor plugins, Help")
@@ -176,10 +176,14 @@ class PlotPane(QtWidgets.QFrame):
                                       self.pop_out_requested.emit)
         for button in (self.live_button, self.bigger_button, self.pop_button):
             top.addWidget(button)
-        for button in (self.parts_button, self.export_button, self.style_button, self.copy_button,
-                       self.menu_button, help_button):
+        tools3 = QtWidgets.QHBoxLayout()  # third row, so no button is squeezed or cut off
+        tools3.setSpacing(4)
+        for button in (self.parts_button, self.copy_button, self.menu_button, help_button):
             tools.addWidget(button)
         tools.addStretch(1)
+        for button in (self.export_button, self.style_button):
+            tools3.addWidget(button)
+        tools3.addStretch(1)
         close = QtWidgets.QToolButton()
         close.setObjectName("PanelClose")
         close.setText("×")
@@ -189,6 +193,7 @@ class PlotPane(QtWidgets.QFrame):
         top.addWidget(close)
         outer.addLayout(top)
         outer.addLayout(tools)
+        outer.addLayout(tools3)
         self.body = QtWidgets.QVBoxLayout()
         self.body.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(self.body, 1)
