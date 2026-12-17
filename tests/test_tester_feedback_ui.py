@@ -312,22 +312,37 @@ def test_deleting_a_column_keeps_placeholder_names_unique(window):
     panel._apply()
 
 
-def test_right_click_style_changes_are_recorded_and_replayed(window):
+def test_every_style_change_is_recorded_and_replayed(window):
     from physplot.core.edits import apply_edits
     from physplot_gui.figure_editor.easy_menu import build_menu
 
     canvas = _plot_canvas(window, plot_type="scatter_line")
     figure = canvas.figure
+    ax = figure.axes[0]
     manager = window._plot_editor.manager_for(figure)
-    line = figure.axes[0].lines[0]
-    menu = build_menu(manager, line)
-    red = next(a for a in menu.actions() if a.menu() is not None and a.text() == "Change colour")
-    next(a for a in red.menu().actions() if a.text() == "Red").trigger()
+    line = ax.lines[0]
+
+    def pick(artist, *path):
+        menu = build_menu(manager, artist)
+        for name in path[:-1]:
+            menu = next(a for a in menu.actions() if a.text() == name).menu()
+        next(a for a in menu.actions() if a.text() == path[-1]).trigger()
+
     step = window.state.pp.workflow[figure._physplot_workflow_index]
+    pick(line, "Change colour", "Red")
     assert step.config["edits"]["0.line.0|set_color"] == "#d62728"
+    ax.set_xlim(0, 10)  # what "Set the range" does underneath
+    manager.history.do("Set the range", lambda: ax.set_xlim(0, 10), lambda: ax.set_xlim(1, 4))
+    assert step.config["edits"]["0.axes|set_xlim"] == [0.0, 10.0]
+    pick(line, "Hide this line")
+    assert step.config["edits"]["0.line.0|set_visible"] is False
     manager.undo()
-    assert step.config["edits"]["0.line.0|set_color"] != "#d62728"  # the protocol follows the undo
-    manager.redo()
+    assert step.config["edits"].get("0.line.0|set_visible", True) is True
+    manager.undo()
+    manager.undo()
+    assert "0.axes|set_xlim" not in step.config["edits"] or step.config["edits"]["0.axes|set_xlim"] != [0.0, 10.0]
+    manager.redo(); manager.redo(); manager.redo()
     fresh = window.state.pp.plot_with_module(step.plotter_id, step.plot_type, record=False, **step.config)
-    assert fresh.axes[0].lines[0].get_color() == "#d62728"  # a replay draws the same colour
+    assert fresh.axes[0].lines[0].get_color() == "#d62728"
+    assert tuple(fresh.axes[0].get_xlim()) == (0.0, 10.0) and not fresh.axes[0].lines[0].get_visible()  # the redone hide is replayed too
     assert apply_edits(fresh, {"0.line.0|__class__": 1, "9.line.0|set_color": "red", "0.line.0|set_color": "blue"}) == 1

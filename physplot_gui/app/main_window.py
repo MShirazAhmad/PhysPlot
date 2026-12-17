@@ -1810,7 +1810,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return str(path)
 
     def open_recipe(self, path=None) -> bool:
-        """Open a file made by *Save everything as one shareable file*: its data and its steps."""
+        """Open a file made by *Save everything as one shareable file*: its data, then its plot."""
         import tempfile
         import zipfile
 
@@ -1828,13 +1828,27 @@ class MainWindow(QtWidgets.QMainWindow):
             if not self.load_file(folder / "data.csv", "auto"):
                 return False
             if (folder / "workflow.py").exists():
-                own_load = list(self.state.pp.workflow)  # the load of data.csv just recorded
-                shared = [s for s in self.state.pp.load_workflow(folder / "workflow.py")
-                          if type(s).__name__ != "LoadDataStep"]
-                self.state.pp.workflow = own_load + shared
-                self.state.timeline = self._sequence_rows_from_steps(self.state.pp.workflow)
+                # data.csv already holds every calculation, so only the column roles and the plot
+                # are repeated (repeating a calculation would apply it twice).
+                names = {"x": "X", "y": "Y", "z": "Z", "y2": "Y2", "u": "U", "v": "V", "w": "W",
+                         "xerr": "X Error", "yerr": "Y Error", "group": "Group", "label": "Label"}
+                shared = self.state.pp.load_workflow(folder / "workflow.py")
+                for step in shared:
+                    if type(step).__name__ == "SetRoleStep":
+                        for key, column in step.roles.items():
+                            if key in names and column in self.state.pp.dataset.dataframe.columns:
+                                self.set_column_role(column, names[key])
+                plots = [step for step in shared if type(step).__name__ == "PlotModuleStep"]
+                if plots:
+                    plot = plots[-1]
+                    self.sync_table_to_backend()
+                    figure = self.state.pp.plot_with_module(plot.plotter_id, plot.plot_type, record=False,
+                                                            **(plot.config or {}))
+                    self.state.pp.workflow.append(plot)
+                    figure._physplot_workflow_index = len(self.state.pp.workflow) - 1
+                    self._show_module_figure(figure, f"{plot.plotter_id}: {plot.plot_type}")
             self._refresh_all()
-            self.status.set_message("Shared file opened. The steps are listed; press Apply This Sequence to repeat them.")
+            self.status.set_message("Shared file opened.")
             return True
         except Exception as exc:
             self._error("Could not open the shared file", exc)
@@ -2794,7 +2808,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 on_change=lambda text, value: self._text_edited_in_place(manager, figure, text, value),
                 on_error=lambda message: editor.statusBar().showMessage(message, 8000),
             )
-        manager.record_edit = lambda key, value: self._style_edited(figure, key, value)
+        step = self._plot_step_of(figure)
+        manager.stored_edits = dict((step.config or {}).get("edits") or {}) if step is not None else {}
+        manager.record_edits = lambda edits: self._style_edited(figure, edits)
         canvas.draw_idle()
         self._plot_canvases = getattr(self, "_plot_canvases", [])
         self._plot_canvases.append(canvas)
@@ -2817,17 +2833,29 @@ class MainWindow(QtWidgets.QMainWindow):
         except IndexError:
             return None
 
-    def _style_edited(self, figure, key: str, value) -> None:
-        """Store a colour, thickness or similar change in the figure's plot step (``edits``)."""
+    def _plot_step_of(self, figure):
+        """The ``PlotModuleStep`` that drew ``figure``, or ``None``."""
         index = getattr(figure, "_physplot_workflow_index", None)
         workflow = self.state.pp.workflow
         if not isinstance(index, int) or not 0 <= index < len(workflow):
-            return
+            return None
         step = workflow[index]
-        if not isinstance(step, PlotModuleStep):
+        return step if isinstance(step, PlotModuleStep) else None
+
+    def _style_edited(self, figure, edits: dict) -> None:
+        """Store the colour, thickness, range, hide... changes of a plot in its step (``edits``)."""
+        step = self._plot_step_of(figure)
+        if step is None:
+            return
+        current = dict((step.config or {}).get("edits") or {})
+        if current == edits:
             return
         step.config = dict(step.config or {})
-        step.config["edits"] = {**(step.config.get("edits") or {}), key: value}
+        if edits:
+            step.config["edits"] = dict(edits)
+        else:
+            step.config.pop("edits", None)
+        index = figure._physplot_workflow_index
         for row in self.state.timeline:
             if index in (row.get("workflow_indices") or []):
                 row["code"] = self._sequence_code_for_indices(row["workflow_indices"])

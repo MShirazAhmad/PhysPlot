@@ -74,6 +74,16 @@ class FigureManager(QWidget):
         # PhysPlot: Undo/Redo of every edit, and the parts a person hid with the right-click menu.
         self.history = EditHistory(after=self._edit_finished)
         self.floating_bar = FloatingBar(self)
+        # PhysPlot: what the plot looked like when it opened, to tell which edits the person made.
+        from physplot.core.edits import snapshot
+
+        try:
+            self._edit_baseline = snapshot(self.figure)
+        except Exception:  # a plot type the snapshot does not know must still open
+            self._edit_baseline = {}
+        self.stored_edits: dict = {}
+        #: Set by PhysPlot: called with the full ``edits`` dict after every change to the plot.
+        self.record_edits = None
         self.hidden_parts: list = []
         self.canvas.mpl_connect("button_press_event", self.on_canvas_press)
         # PhysPlot: a legend can be dragged to where it fits better.
@@ -277,9 +287,21 @@ class FigureManager(QWidget):
                 pass
         if self.floating_bar.isVisible():
             self.floating_bar.refresh()
+        self.sync_edits()
         from .extras import autosave_figure
 
         autosave_figure(self.figure)  # so a crash never loses the edits
+
+    def sync_edits(self) -> None:
+        """PhysPlot: hand the protocol every style change made so far (for replays and bulk runs)."""
+        if self.record_edits is None:
+            return
+        from physplot.core.edits import changed_edits
+
+        try:
+            self.record_edits(changed_edits(self.figure, self._edit_baseline, self.stored_edits))
+        except Exception:
+            pass
 
     def undo(self) -> None:
         """PhysPlot: take back the last edit."""
@@ -394,6 +416,7 @@ class FigureManager(QWidget):
                 self.set_value(obj, set_method, wrap(old))
 
             self.history.record(f"Change {property_name}", redo, undo)
+        self.sync_edits()
 
         if self.preferences.get("debug"):
             print(f"Changed {property_name} to {value} on {obj_class}")

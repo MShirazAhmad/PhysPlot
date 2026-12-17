@@ -84,3 +84,22 @@ def test_first_time_banner_shows_until_dismissed(monkeypatch):
     editor.close()
     plt.close(figure)
     window.close()
+
+
+def test_plot_window_has_help_mode(monkeypatch):
+    import matplotlib.pyplot as plt
+
+    from physplot_gui.app.main_window import MainWindow
+
+    window = MainWindow()
+    figure, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    editor = window._open_figure_editor(figure)
+    entered = []
+    from PyQt6.QtWidgets import QWhatsThis
+    monkeypatch.setattr(QWhatsThis, "enterWhatsThisMode", staticmethod(lambda: entered.append(True)))
+    editor.enter_help_mode()
+    assert entered and "Click a line" in editor.fm.canvas.whatsThis()
+    editor.close()
+    plt.close(figure)
+    window.close()

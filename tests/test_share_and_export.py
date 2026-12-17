@@ -37,6 +37,9 @@ def test_save_and_open_a_shared_file(tmp_path):
     csv.write_text("Time (s),Voltage (V)\n" + "\n".join(f"{t},{5 * 0.7**t:.3f}" for t in range(10)))
     window = MainWindow()
     window.load_file(str(csv), "auto")
+    window.set_column_role("Time (s)", "X")
+    window.set_column_role("Voltage (V)", "Y")
+    window.generate_plot()
     out = tmp_path / "share.zip"
     assert window.save_recipe(str(out)) == str(out)
     with zipfile.ZipFile(out) as archive:
@@ -45,5 +48,6 @@ def test_save_and_open_a_shared_file(tmp_path):
     other = MainWindow()
     assert other.open_recipe(str(out))
     assert len(other.state.pp.dataset.dataframe) == 10
+    assert other.plot_canvas() is not None  # the shared plot was drawn on opening
     window.close()
     other.close()

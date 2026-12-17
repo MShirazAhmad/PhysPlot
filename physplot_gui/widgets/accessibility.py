@@ -94,6 +94,10 @@ def enable_help_mode(window) -> None:
     action.triggered.connect(enter)
     menu = getattr(window, "help_menu", None)
     if menu is not None:
-        menu.insertAction(menu.actions()[0], action)
-        menu.insertSeparator(menu.actions()[1])
+        existing = menu.actions()
+        if existing:
+            menu.insertAction(existing[0], action)
+            menu.insertSeparator(existing[0])
+        else:
+            menu.addAction(action)
     window._help_mode_action = action

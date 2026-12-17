@@ -249,6 +249,12 @@ class MainWindow(QMainWindow):
         issue_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(ISSUES_URL)))
         help_menu.addAction(issue_action)
 
+        what_action = QAction("What does this do? (then click a part of the window)", self)
+        what_action.setShortcut("Shift+F1")
+        what_action.triggered.connect(self.enter_help_mode)
+        help_menu.insertAction(help_action, what_action)
+        help_menu.insertSeparator(help_action)
+
         # Toolbar with the most used actions.
         toolbar = self.addToolBar("Figure")
         toolbar.setMovable(False)
@@ -320,6 +326,28 @@ class MainWindow(QMainWindow):
         if getattr(self, "click_guide", None) is not None:
             manager.selectionMessage.connect(self.show_click_guide)
         return manager
+
+    def enter_help_mode(self) -> None:
+        """PhysPlot: turn the pointer into a question mark; clicking a part explains it in words."""
+        from PyQt6.QtWidgets import QWhatsThis
+
+        from ..widgets.accessibility import copy_tooltips_to_help
+
+        texts = [
+            (self.fm.canvas, "The plot. Click a line, the title, an axis or the legend to select it and get a "
+                             "small bar of choices. Right-click for the full list. Double-click a title or axis "
+                             "name to type new words. Ctrl+Z takes back the last change."),
+            (getattr(self.fm, "fe", None), "A list of every part of the plot. Click a name to select that part."),
+            (getattr(self.fm, "pi", None), "Every detailed setting of the selected part. Most people only need "
+                                           "the bar or the right-click menu instead."),
+            (self.click_guide, "A reminder of how to change the plot. It also says what you have selected."),
+            (self.fm.floating_bar, "Choices for the part you clicked. Press a name; More has the rest."),
+        ]
+        for widget, text in texts:
+            if widget is not None and not widget.whatsThis():
+                widget.setWhatsThis(text)
+        copy_tooltips_to_help(self)
+        QWhatsThis.enterWhatsThisMode()
 
     def _add_first_time_banner(self, layout) -> None:
         """PhysPlot: a three-line "how to start" box shown until the person presses *Got it*."""
