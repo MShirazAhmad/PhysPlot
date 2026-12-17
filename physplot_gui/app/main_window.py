@@ -4219,7 +4219,19 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             results = self.state.pp.rerun_from(min(indices), allow_column_number_fallback=True)
         except Exception as exc:
-            self._error("Rerun failed", exc)
+            if "No saved state" not in str(exc):
+                self._error("Rerun failed", exc)
+                return
+            # nothing saved before this step (the first step, or earlier steps changed): run everything again
+            try:
+                failure = self._run_current_sequence(f"Ran all steps again (no saved state before row {row_index + 1})")
+            except Exception as exc2:
+                self._error("Rerun failed", exc2)
+                return
+            if failure is not None:
+                message = self._failure_message(failure)
+                self._error("Rerun failed", RuntimeError(message))
+                self.status.set_message(message)
             return
         self._show_sequence_results(results, f"Reran from row {row_index + 1}")
 
