@@ -1843,9 +1843,10 @@ class MainWindow(QtWidgets.QMainWindow):
         menu = self.transform_menu
         menu.clear()
         column = self._selected_column_name()
+        self._add_menu_action(menu, "Transformation Gallery...", self.show_transform_chooser, "Ctrl+Shift+T")
+        menu.addSeparator()
         header = menu.addAction(f"Applies to: {column}" if column else "Load data first")
         header.setEnabled(False)
-        menu.addSeparator()
         panel = self._simple_panel()
         for index in range(panel.function.count()):
             label = panel.function.itemText(index)
@@ -1855,10 +1856,20 @@ class MainWindow(QtWidgets.QMainWindow):
             action.setToolTip(f"{label}: {tip}" if tip else label)
             action.setEnabled(column is not None)
 
-    def transform_selected_column(self, index: int) -> None:
-        """Apply operation ``index`` of the Function list to the selected column (asks for a value if needed)."""
+    def show_transform_chooser(self) -> None:
+        """Open the Origin-style gallery of calculations: categories left, big tiles right."""
+        from physplot_gui.widgets.transform_chooser import TransformChooser
+
+        self._transform_chooser = TransformChooser(self)
+        self._transform_chooser.show()
+
+    def transform_selected_column(self, index: int, column: str | None = None) -> None:
+        """Apply operation ``index`` of the Function list to a column (asks for a value if needed).
+
+        ``column`` defaults to the column the table cursor is in.
+        """
         panel = self._simple_panel()
-        column = self._selected_column_name()
+        column = column or self._selected_column_name()
         if column is None:
             return
         panel.function.setCurrentIndex(index)

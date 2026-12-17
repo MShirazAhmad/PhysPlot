@@ -36,7 +36,7 @@ def test_data_transform_and_plot_menus_work():
     win.central_table.table.setCurrentCell(0, 1)
     win._fill_transform_menu()
     texts = _texts(win.transform_menu)
-    assert texts[0] == "Applies to: V (V)" and "ln" in texts
+    assert texts[0] == "Transformation Gallery..." and "Applies to: V (V)" in texts and "ln" in texts
     action = next(a for a in win.transform_menu.actions() if a.text() == "x²")
     action.trigger()
     assert any(c.startswith("V (V)") and c != "V (V)" for c in win.state.dataframe.columns)
@@ -70,4 +70,20 @@ def test_plot_gallery_picks_like_origin():
     chooser.choose(item)
     _APP.processEvents()
     assert win.plot_canvas() is not None
+    win.close()
+
+
+def test_transformation_gallery_applies_to_the_chosen_column():
+    from physplot_gui.widgets.transform_chooser import TransformChooser
+
+    win = _window()
+    chooser = TransformChooser(win)
+    names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
+    assert names[:3] == ["Basic", "Logs and powers", "Trigonometry"]
+    chooser.column.setCurrentText("V (V)")
+    chooser.categories.setCurrentRow(1)
+    item = next(chooser.grid.item(i) for i in range(chooser.grid.count()) if chooser.grid.item(i).toolTip()
+                and chooser.grid.item(i).text() == "Square")
+    chooser.choose(item)
+    assert list(win.state.dataframe.iloc[:, -1])[-1] == 64.0
     win.close()
