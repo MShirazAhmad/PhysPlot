@@ -1870,9 +1870,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mode_switcher.set_mode(mode)
         rail = getattr(self, "rail", None)
         if rail is not None:
-            rail.set_advanced(mode == "Advanced")  # the Advanced group of the sidebar
-            if mode != "Advanced" and self._side_current is getattr(self, "_recipe_panel", None):
-                self.close_side_panel()
+            rail.set_advanced(True)  # the Advanced group of the sidebar is always shown
         if getattr(self, "_plot_bigger", False):
             self.set_plot_bigger(False)  # show the panels of the mode just chosen
         self.status.set_message("Ready")
@@ -1909,7 +1907,7 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         QtCore.QTimer.singleShot(0, self._fill_tooltips)
         columns = self.central_table.column_names() if hasattr(self, "central_table") else list(self.state.dataframe.columns)
-        self.mode_switcher.setVisible(True)
+        self.mode_switcher.setVisible(False)  # no Simple/Advanced buttons: the Advanced group is always in the sidebar
         self.central_table.set_roles(self.state.roles)
         self.mode_manager.refresh_columns(columns)
         self.mode_manager.refresh_pipeline(self.state.transformations)
@@ -2240,6 +2238,7 @@ class MainWindow(QtWidgets.QMainWindow):
         rail.add_card("Let's start!", "New here? A few questions, then your plot.", "Start here", self.show_start_here)
         self._rail_buttons = rail.buttons
         settings = self._layout_settings()
+        rail.set_advanced(True)
         rail.set_folded(str(settings.value("layout/rail_folded", "false")).lower() == "true")
         rail.folded_changed.connect(lambda folded: self._layout_settings().setValue(
             "layout/rail_folded", "true" if folded else "false"))

@@ -217,14 +217,10 @@ def test_edit_and_delete_a_saved_transformation(tmp_path, monkeypatch):
     assert pl.list_custom() == []
 
 
-def test_advanced_button_adds_steps_and_repeat_to_the_sidebar():
+def test_advanced_group_is_always_in_the_sidebar():
     win = _window()
     rail = win.rail
-    assert not rail.buttons["recipe"].isVisibleTo(rail)
-    win.mode_manager.set_mode("Advanced")
     assert rail.buttons["recipe"].isVisibleTo(rail)
+    assert not win.mode_switcher.isVisible()
     rail.buttons["recipe"].click()
     assert win.side_panel() is win._recipe_panel
-    win.mode_manager.set_mode("Simple")
-    assert not rail.buttons["recipe"].isVisibleTo(rail)
-    assert win.side_panel() is not getattr(win, "_recipe_panel", object())
