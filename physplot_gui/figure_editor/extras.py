@@ -322,3 +322,41 @@ def export_for(figure, target: str, path) -> str:
     finally:
         figure.set_size_inches(*old_size)
     return f"Saved for {target.lower()}: {path}"
+
+
+# ---------------------------------------------------------------------------------------------
+# Autosave: reopen the last plot after a crash
+
+
+def autosave_path():
+    from pathlib import Path
+
+    folder = Path.home() / ".physplot" / "autosave"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "last_plot.pkl"
+
+
+def autosave_figure(figure) -> bool:
+    """Write ``figure`` to the autosave file; never raises (a failed save must not stop an edit)."""
+    import pickle
+
+    try:
+        path = autosave_path()
+        tmp = path.with_suffix(".tmp")
+        with open(tmp, "wb") as handle:
+            pickle.dump(figure, handle)
+        tmp.replace(path)
+        return True
+    except Exception:
+        return False
+
+
+def load_autosave():
+    """The figure saved by :func:`autosave_figure`, or ``None``."""
+    import pickle
+
+    try:
+        with open(autosave_path(), "rb") as handle:
+            return pickle.load(handle)
+    except Exception:
+        return None

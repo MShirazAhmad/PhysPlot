@@ -106,6 +106,18 @@ class EditHistory:
         self._finished(label)
         return label
 
+    def done_labels(self) -> list[str]:
+        """The edits now applied, oldest first."""
+        return [entry[0] for entry in self._undo]
+
+    def go_back_to(self, count: int) -> None:
+        """Undo (or redo) until exactly ``count`` edits are applied; 0 is the plot as it was opened."""
+        count = max(0, min(count, len(self._undo) + len(self._redo)))
+        while len(self._undo) > count:
+            self.undo()
+        while len(self._undo) < count and self._redo:
+            self.redo()
+
     @property
     def undo_label(self) -> str | None:
         return self._undo[-1][0] if self._undo else None

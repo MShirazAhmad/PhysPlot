@@ -171,6 +171,8 @@ class MainWindow(QMainWindow):
         self.redo_action.setShortcut("Ctrl+Shift+Z")
         self.redo_action.triggered.connect(lambda: self.fm.redo())
         edit_menu.addAction(self.redo_action)
+        self.history_menu = edit_menu.addMenu("Go back to an earlier step")
+        self.history_menu.aboutToShow.connect(self._fill_history_menu)
         edit_menu.addSeparator()
         edit_menu.aboutToShow.connect(self._update_undo_actions)
 
@@ -317,6 +319,19 @@ class MainWindow(QMainWindow):
         if getattr(self, "click_guide", None) is not None:
             manager.selectionMessage.connect(self.show_click_guide)
         return manager
+
+    def _fill_history_menu(self) -> None:
+        """List every edit made so far; choosing one takes the plot back to just after it."""
+        history = self.fm.history
+        self.history_menu.clear()
+        labels = history.done_labels()
+        start = self.history_menu.addAction("The plot as it was when opened")
+        start.triggered.connect(lambda _c=False: history.go_back_to(0))
+        for number, label in enumerate(labels, start=1):
+            action = self.history_menu.addAction(f"{number}. {label}")
+            action.triggered.connect(lambda _c=False, n=number: history.go_back_to(n))
+        if not labels:
+            start.setEnabled(False)
 
     def _update_undo_actions(self) -> None:
         """Name the edit Undo and Redo would act on, and grey them out when there is none."""

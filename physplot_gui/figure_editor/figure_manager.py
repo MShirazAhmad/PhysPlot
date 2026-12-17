@@ -277,6 +277,9 @@ class FigureManager(QWidget):
                 pass
         if self.floating_bar.isVisible():
             self.floating_bar.refresh()
+        from .extras import autosave_figure
+
+        autosave_figure(self.figure)  # so a crash never loses the edits
 
     def undo(self) -> None:
         """PhysPlot: take back the last edit."""

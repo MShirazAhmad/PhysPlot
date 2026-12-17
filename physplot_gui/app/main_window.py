@@ -759,6 +759,7 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addSeparator()
         self._add_menu_action(file_menu, "Save everything as one shareable file...", self.save_recipe)
         self._add_menu_action(file_menu, "Open a shared file...", self.open_recipe)
+        self._add_menu_action(file_menu, "Reopen my last plot after a crash", self.recover_autosave)
         file_menu.addSeparator()
         self._add_menu_action(file_menu, "Open Config Folder", self.open_user_config_folder)
         self._add_menu_action(file_menu, "Reload Config Modules", self.reload_config_modules, "Ctrl+Shift+R")
@@ -1827,6 +1828,17 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Could not open the shared file", exc)
             return False
+
+    def recover_autosave(self) -> bool:
+        """Open the plot the editor autosaved after its last edit (use after a crash)."""
+        from physplot_gui.figure_editor.extras import load_autosave
+
+        figure = load_autosave()
+        if figure is None:
+            self._error("Nothing to reopen", "No autosaved plot was found.")
+            return False
+        self._open_figure_editor(figure, title="Recovered plot")
+        return True
 
     def show_start_here(self) -> None:
         """Open the guided helper: choose a file, then click the plot you want to see."""

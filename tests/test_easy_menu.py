@@ -272,3 +272,23 @@ def test_menus_offer_the_new_choices(manager):
     assert "Draw the best-fit curve" in texts and "Find the peaks" in texts and "Show the average" in texts
     area = build_menu(manager, manager.figure.axes[0])
     assert _find(area, "Poster") is not None and "Shade a range of x…" in _texts(area)
+
+
+def test_go_back_to_an_earlier_step_and_autosave(manager, tmp_path, monkeypatch):
+    from physplot_gui.figure_editor import extras
+
+    monkeypatch.setattr(extras, "autosave_path", lambda: tmp_path / "last.pkl")
+    line = manager.figure.axes[0].lines[0]
+    _find(build_menu(manager, line), "Red").trigger()
+    _find(build_menu(manager, line), "Very thick").trigger()
+    _find(build_menu(manager, line), "Dashed").trigger()
+    assert manager.history.done_labels()[0].startswith("Line colour")
+    manager.history.go_back_to(1)
+    assert line.get_linewidth() != 4.0 and line.get_linestyle() == "-"
+    assert matplotlib.colors.to_hex(line.get_color()) == "#d62728"
+    manager.history.go_back_to(0)
+    assert matplotlib.colors.to_hex(line.get_color()) == "#1f77b4"
+    manager.history.go_back_to(3)
+    assert line.get_linestyle() == "--"
+    recovered = extras.load_autosave()
+    assert recovered is not None and recovered.axes[0].lines[0].get_linestyle() == "--"
