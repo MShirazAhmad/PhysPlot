@@ -197,6 +197,10 @@ class PipelineEditor(QtWidgets.QDialog):
         self.message = QtWidgets.QLabel("Drag from a round dot on the right of a box to a dot on the left of another.")
         self.message.setWordWrap(True)
         right.addWidget(self.message)
+        self.keep = QtWidgets.QCheckBox("Keep the in-between columns")
+        self.keep.setChecked(True)
+        self.keep.setToolTip("Untick to keep only the final results; the columns that only feed another module are removed.")
+        right.addWidget(self.keep)
         row = QtWidgets.QHBoxLayout()
         for text, slot in (("Save...", self.save_dialog), ("Open...", self.open_dialog), ("Clear", self.clear)):
             button = QtWidgets.QPushButton(text)
@@ -373,7 +377,7 @@ class PipelineEditor(QtWidgets.QDialog):
     # run, save, open ------------------------------------------------------------------------
 
     def run(self) -> None:
-        added = self.window_.apply_pipeline(self.pipeline)
+        added = self.window_.apply_pipeline(self.pipeline, keep_intermediate=self.keep.isChecked())
         if added:
             self.message.setText(f"Added {len(added)} column(s): {', '.join(added)}")
             self.refresh()

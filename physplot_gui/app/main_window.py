@@ -1870,17 +1870,21 @@ class MainWindow(QtWidgets.QMainWindow):
         self._pipeline_editor = PipelineEditor(self)
         self._pipeline_editor.show()
 
-    def apply_pipeline(self, pipeline) -> list[str]:
+    def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str]:
         """Run a wired pipeline: one new column per module output, one protocol row per module."""
         self.sync_table_to_backend()
         before = len(self.state.pp.workflow)
         try:
-            added = pipeline.run(self.state.pp)
+            added = pipeline.run(self.state.pp, keep_intermediate=keep_intermediate)
         except Exception as exc:
             self._error("Pipeline failed", exc)
             return []
         for index in range(before, len(self.state.pp.workflow)):
             step = self.state.pp.workflow[index]
+            if not hasattr(step, "function_name"):  # the delete-columns step of "hide the in-between columns"
+                self._append_sequence("Delete columns", "in-between columns", ", ".join(step.columns),
+                                      workflow_index=index)
+                continue
             outputs = getattr(step, "outputs", None) or [getattr(step, "output", "")]
             inputs = getattr(step, "input_columns", None) or [getattr(step, "input_column", "")]
             self.state.transformations.append({"input": ", ".join(inputs), "function": step.function_name,

@@ -193,7 +193,8 @@ def test_pipeline_builder_wires_modules_and_runs(tmp_path):
     editor.open_from(path)
     assert len(editor.wires) == 3
     before = len(win.state.dataframe.columns)
+    editor.keep.setChecked(False)
     editor.run()
-    assert len(win.state.dataframe.columns) == before + 2
+    assert len(win.state.dataframe.columns) == before + 1  # only the final result stays
     assert len(win.state.pp.workflow) >= 2
     win.close()

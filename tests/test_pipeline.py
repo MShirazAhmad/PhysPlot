@@ -99,3 +99,15 @@ def test_refused_wire_keeps_the_old_one():
     with pytest.raises(ValueError):
         p.connect(b, 0, a, 0)
     assert (c, 0, a, 0) in p.edges and len(p.edges) == 2
+
+
+def test_hiding_in_between_columns_deletes_them_and_replays():
+    p, div = _density()
+    pp = _pp()
+    added = p.run(pp, keep_intermediate=False)
+    frame = pp.dataset.dataframe
+    assert len(added) == 1 and list(frame.columns) == ["m", "d", "t", added[0]]
+    fresh = _pp()
+    fresh.run_workflow(list(pp.workflow))
+    assert list(fresh.dataset.dataframe.columns) == list(frame.columns)
+    assert np.allclose(fresh.dataset.dataframe[added[0]], frame[added[0]])

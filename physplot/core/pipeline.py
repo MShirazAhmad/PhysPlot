@@ -278,8 +278,12 @@ class Pipeline:
         value = VALUE_PARAMS.get(node["name"])
         return {value[0]: node["value"] if node.get("value") is not None else value[1]} if value else {}
 
-    def run(self, pp) -> list[str]:
-        """Add a new column for every module output to ``pp`` (recording workflow steps); return their names."""
+    def run(self, pp, keep_intermediate: bool = True) -> list[str]:
+        """Add a new column for every module output to ``pp`` (recording workflow steps); return their names.
+
+        With ``keep_intermediate=False`` the columns that only feed another module are deleted at the end
+        (recorded as a delete-columns step, so a replay ends the same way) and only the final results are returned.
+        """
         issues = self.problems()
         if issues:
             raise ValueError(" ".join(issues))
@@ -297,6 +301,16 @@ class Pipeline:
             else:
                 pp.transform(inputs[0], spec.name, output=outputs[0], **self._params(node))
             added.extend(outputs)
+        if not keep_intermediate:
+            used = {(e[0], e[1]) for e in self.edges}
+            hidden = [names[key] for key in names if key in used]
+            if hidden:
+                from ..steps.delete_columns import DeleteColumnsStep
+
+                numbers = [pp.dataset.get_column_number(c) for c in hidden]
+                pp.delete_columns(hidden)
+                pp.workflow.append(DeleteColumnsStep(columns=hidden, column_numbers=numbers))
+                added = [c for c in added if c not in hidden]
         return added
 
     # saving ----------------------------------------------------------------------------------
