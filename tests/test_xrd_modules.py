@@ -57,3 +57,20 @@ def test_xrd_chain_recovers_the_lattice_parameter(tmp_path):
     smooth = frame[names[1]]
     assert np.std(np.diff(smooth)) < np.std(np.diff(frame["Intensity"]))
     assert frame[names[2]].max() > 300  # fitted peaks column
+
+
+def test_live_preview_sees_the_whole_pattern(tmp_path):
+    angle, y = pattern()
+    path = tmp_path / "scan.xy"
+    path.write_text("\n".join(f"{a:.5f} {v:.3f}" for a, v in zip(angle, y)))
+    pp = PhysPlot()
+    pp.load(str(path))
+    p = Pipeline()
+    fit = p.add_module("16_xrd_peak_fit")
+    p.set_input_column(fit, 0, "2θ (deg)")
+    p.set_input_column(fit, 1, "Intensity")
+    lattice = p.add_module("17_xrd_lattice_parameter")
+    p.set_input_column(lattice, 0, "2θ (deg)")
+    p.connect(fit, 0, lattice, 1)
+    values, error = p.preview(pp.dataset.dataframe)
+    assert error == "" and values[(lattice, 0)][0] == pytest.approx(A_TRUE, abs=0.02)

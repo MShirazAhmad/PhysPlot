@@ -454,8 +454,8 @@ class Pipeline:
         node = self.nodes[node_id]
         return node["column"] if node["kind"] == "column" else names[(node_id, port)]
 
-    def preview(self, frame: pd.DataFrame, rows: int = 200):
-        """Values on every wire from the first ``rows`` rows: ``({(node, port): array}, error or "")``."""
+    def preview(self, frame: pd.DataFrame, rows: int = 100000):
+        """Values on every wire, computed on up to ``rows`` rows (whole patterns, so peak finders see their peaks): ``({(node, port): array}, error or "")``."""
         values: dict[tuple[int, int], np.ndarray] = {}
         try:
             for node_id in self.order():
