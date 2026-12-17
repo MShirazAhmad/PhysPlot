@@ -749,7 +749,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mode_manager = ModeManager(self)
         self.mode_manager.mode_changed.connect(self._mode_changed)
         layout.addLayout(self._header())
-        layout.addSpacing(10)
+        layout.addSpacing(2)
         self.central_table = CentralTable()
         self.central_table.role_changed.connect(self.set_column_role)
         self.central_table.column_renamed.connect(self.rename_column)
@@ -1174,7 +1174,7 @@ class MainWindow(QtWidgets.QMainWindow):
         left_logos = QtWidgets.QHBoxLayout()
         left_logos.setContentsMargins(0, 0, 0, 0)
         left_logos.setSpacing(10)
-        for path, height in ((LSF_LOGO, 72), (PHYSLAB_LOGO, 46)):
+        for path, height in ((LSF_LOGO, 46), (PHYSLAB_LOGO, 30)):
             label = self._logo_label(path, height)
             if label is not None:
                 left_logos.addWidget(label)
@@ -1183,7 +1183,7 @@ class MainWindow(QtWidgets.QMainWindow):
         title_wrap = QtWidgets.QHBoxLayout()
         title_wrap.setContentsMargins(0, 0, 0, 0)
         if LOGO_WIDE.exists():
-            logo = self._logo_label(LOGO_WIDE, 72)
+            logo = self._logo_label(LOGO_WIDE, 46)
             if logo is not None:
                 title_wrap.addWidget(logo)
         else:

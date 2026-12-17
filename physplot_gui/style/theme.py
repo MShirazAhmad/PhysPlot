@@ -274,9 +274,81 @@ QPlainTextEdit#Formula {
     padding: 2px 6px;
 }
 QGraphicsView#Canvas {
-    border: 1px solid #d8d8d8;
-    border-radius: 4px;
+    border: 1px solid #e1e6ee;
+    border-radius: 10px;
 }
+/* ---- one calm look: soft grey window, white cards, 10 px corners, thin blue-grey lines ---- */
+QMainWindow, QWidget {
+    background: #f3f5f9;
+    color: #1e293b;
+}
+QPushButton {
+    border: 1px solid #d3dae6;
+    border-radius: 8px;
+    min-height: 30px;
+    padding: 3px 12px;
+}
+QPushButton:hover { background: #eef3fb; border-color: #b9c6dc; }
+QPushButton:pressed { background: #e1eafa; }
+QPushButton:disabled { color: #a3adbd; background: #f6f8fb; }
+QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
+    border: 1px solid #d3dae6;
+    border-radius: 8px;
+    min-height: 30px;
+    padding: 2px 9px;
+}
+QComboBox:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #0b65d8; }
+QFrame#SidePanel {
+    background: #ffffff;
+    border: 1px solid #e1e6ee;
+    border-radius: 12px;
+}
+QFrame#SidePanel QLabel { background: transparent; }
+QLabel#PanelTitle { font-size: 15px; font-weight: 700; color: #0f172a; padding: 2px 2px 4px 2px; }
+QToolButton#Tool {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    min-height: 26px;
+    padding: 1px 9px;
+    color: #334155;
+    font-weight: 600;
+}
+QToolButton#Tool:hover { background: #eef3fb; border-color: #d3dae6; }
+QToolButton#Tool:checked { background: #e6f0fd; color: #0b65d8; border-color: #c7dcf8; }
+QToolButton#PanelClose { color: #94a3b8; font-size: 18px; border-radius: 6px; }
+QToolButton#PanelClose:hover { background: #fdecec; color: #d21f2b; }
+QTableWidget {
+    background: #ffffff;
+    alternate-background-color: #fafbfd;
+    border: 1px solid #e1e6ee;
+    border-radius: 10px;
+    gridline-color: #edf0f5;
+    selection-background-color: #dbe9fd;
+}
+QHeaderView::section {
+    background: #f6f8fb;
+    color: #475569;
+    border: 0;
+    border-right: 1px solid #e6eaf1;
+    border-bottom: 1px solid #e1e6ee;
+    padding: 5px 6px;
+    font-weight: 600;
+}
+QListWidget#SideList, QTreeWidget#SideList, QListWidget#PlotGallery {
+    border: 1px solid #e6eaf1;
+    border-radius: 10px;
+    background: #ffffff;
+}
+QListWidget#SideList::item, QTreeWidget#SideList::item { padding: 5px 6px; border-radius: 6px; }
+QListWidget#SideList::item:hover, QTreeWidget#SideList::item:hover { background: #f1f5fb; }
+QListWidget#SideList::item:selected, QTreeWidget#SideList::item:selected,
+QListWidget#PlotGallery::item:selected { background: #e1ecfd; color: #0b4fb0; }
+QPlainTextEdit#Formula { border: 1px solid #d3dae6; border-radius: 8px; background: #ffffff; }
+QStatusBar, QStatusBar QLabel { background: transparent; color: #64748b; font-size: 12px; }
+QMenuBar { background: #ffffff; border-bottom: 1px solid #e1e6ee; }
+QMenuBar::item { padding: 4px 10px; border-radius: 6px; }
+QMenuBar::item:selected { background: #eef3fb; }
 """
 
 BLUE = "#0b65d8"
