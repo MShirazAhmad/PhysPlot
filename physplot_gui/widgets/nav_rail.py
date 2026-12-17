@@ -133,6 +133,9 @@ class NavRail(QtWidgets.QFrame):
         self._subs: dict[str, QtWidgets.QFrame] = {}
         self._texts: dict[QtWidgets.QAbstractButton, str] = {}
         self._sections: list[QtWidgets.QLabel] = []
+        self._adv_labels: list[QtWidgets.QLabel] = []  # the Advanced group: shown only in Advanced mode
+        self._adv_keys: set[str] = set()
+        self.advanced_on = False
         self.folded = False
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(10, 12, 10, 12)
@@ -179,14 +182,17 @@ class NavRail(QtWidgets.QFrame):
 
     # building ------------------------------------------------------------------------------------------
 
-    def add_section(self, text: str) -> None:
+    def add_section(self, text: str, advanced: bool = False) -> None:
         label = QtWidgets.QLabel(text.upper())
         label.setObjectName("NavSection")
         self._sections.append(label)
+        if advanced:
+            self._adv_labels.append(label)
+            label.setVisible(False)
         self.column.addSpacing(6)
         self.column.addWidget(label)
 
-    def add_tool(self, key: str, text: str, tip: str, draw, opener, closer, children=()) -> QtWidgets.QPushButton:
+    def add_tool(self, key: str, text: str, tip: str, draw, opener, closer, children=(), advanced: bool = False) -> QtWidgets.QPushButton:
         button = QtWidgets.QPushButton(text)
         button.setObjectName("NavItem")
         button.setCheckable(True)
@@ -205,6 +211,9 @@ class NavRail(QtWidgets.QFrame):
         self._subs[key] = frame
         self.column.addWidget(frame)
         self.set_children(key, children)
+        if advanced:
+            self._adv_keys.add(key)
+            button.setVisible(False)
         return button
 
     def set_children(self, key: str, children) -> None:
@@ -286,7 +295,7 @@ class NavRail(QtWidgets.QFrame):
             widget.setVisible(not self.folded)
         self.logo.setVisible(not self.folded)
         for label in self._sections:
-            label.setVisible(not self.folded)
+            label.setVisible(not self.folded and (label not in self._adv_labels or self.advanced_on))
         for button, text in self._texts.items():
             button.setText("" if self.folded else text)
             button.setStyleSheet("padding: 9px 0px 9px 0px;" if self.folded else "")
@@ -301,4 +310,14 @@ class NavRail(QtWidgets.QFrame):
     def refresh(self) -> None:
         """Show the sub-actions of the pressed row (not while folded)."""
         for key, frame in self._subs.items():
-            frame.setVisible(self.buttons[key].isChecked() and not self.folded and frame.layout().count() > 0)
+            allowed = self.advanced_on or key not in self._adv_keys
+            frame.setVisible(allowed and self.buttons[key].isChecked() and not self.folded and frame.layout().count() > 0)
+
+    def set_advanced(self, on: bool) -> None:
+        """Show or hide the Advanced group (the header's Advanced button)."""
+        self.advanced_on = bool(on)
+        for label in self._adv_labels:
+            label.setVisible(self.advanced_on and not self.folded)
+        for key in self._adv_keys:
+            self.buttons[key].setVisible(self.advanced_on)
+        self.refresh()

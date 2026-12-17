@@ -1868,6 +1868,11 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         self.state.mode = mode
         self.mode_switcher.set_mode(mode)
+        rail = getattr(self, "rail", None)
+        if rail is not None:
+            rail.set_advanced(mode == "Advanced")  # the Advanced group of the sidebar
+            if mode != "Advanced" and self._side_current is getattr(self, "_recipe_panel", None):
+                self.close_side_panel()
         if getattr(self, "_plot_bigger", False):
             self.set_plot_bigger(False)  # show the panels of the mode just chosen
         self.status.set_message("Ready")
@@ -1909,6 +1914,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mode_manager.refresh_columns(columns)
         self.mode_manager.refresh_pipeline(self.state.transformations)
         self.mode_manager.refresh_timeline(self.state.timeline)
+        panel = getattr(self, "_recipe_panel", None)
+        if panel is not None and self._side_current is panel:
+            row = panel.categories.currentRow()
+            panel.build()
+            if 0 <= row < panel.categories.count():
+                panel.categories.setCurrentRow(row)
         self.mode_manager.set_recording(bool(getattr(self.state.pp, "recording", False)))
         self.mode_manager.refresh_plots()
         self.status.update_state(self.state)
@@ -2204,6 +2215,10 @@ class MainWindow(QtWidgets.QMainWindow):
         rail.add_tool("plot", "3  Plot", "The gallery of plots", nr.icon_plot,
                       self.show_plot_chooser, self.close_side_panel,
                       [("Help me draw", "Step-by-step", self.show_plot_guide)])
+        rail.add_section("Advanced", advanced=True)
+        rail.add_tool("recipe", "Steps and repeat", "Every recorded step, run them again, do the same on a folder, "
+                      "save or open a recipe, see the code", nr.icon_sequence,
+                      self.show_recipe_panel, self.close_side_panel, [], advanced=True)
         rail.add_stretch()
         rail.add_card("Let's start!", "New here? A few questions, then your plot.", "Start here", self.show_start_here)
         self._rail_buttons = rail.buttons
@@ -2221,7 +2236,8 @@ class MainWindow(QtWidgets.QMainWindow):
         panel = self._side_current
         keys = {id(getattr(self, "_import_panel", None)): "import",
                 id(getattr(self, "_transform_chooser", None)): "transform",
-                id(getattr(self, "_plot_chooser", None)): "plot"}
+                id(getattr(self, "_plot_chooser", None)): "plot",
+                id(getattr(self, "_recipe_panel", None)): "recipe"}
         owner = keys.get(id(panel)) or keys.get(id(getattr(panel, "back", None)))
         if panel is None:
             owner = None
@@ -2231,8 +2247,16 @@ class MainWindow(QtWidgets.QMainWindow):
             button.blockSignals(False)
             if key != owner and key in getattr(self, "_rail_categories", set()):
                 self._rail_categories.discard(key)
-                self.rail.set_children(key, [self._rail_guide(key)])
+                self.rail.set_children(key, [g for g in [self._rail_guide(key)] if g])
         self.rail.refresh()
+
+    def show_recipe_panel(self) -> None:
+        """Advanced: recorded steps, repeat, recipes and code, as a gallery like File, Transform and Plot."""
+        from physplot_gui.widgets.advanced_chooser import AdvancedChooser
+
+        self._recipe_panel = AdvancedChooser(self)
+        self.show_side_panel(self._recipe_panel)
+        self._rail_fill_categories("recipe", self._recipe_panel)
 
     def show_import_panel(self) -> None:
         """Step 1 beside the table: the Import gallery (open, spreadsheets, instrument files, save ...)."""
@@ -2477,7 +2501,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.central_table.setFocus()
         self._sync_rail()
 
-    def _rail_guide(self, key: str) -> tuple:
+    def _rail_guide(self, key: str) -> tuple | None:
+        if key == "recipe":
+            return None
         if key == "import":
             return ("Help me start", "A few questions, then your plot", self.show_start_here)
         if key == "transform":
@@ -2498,7 +2524,7 @@ class MainWindow(QtWidgets.QMainWindow):
             items = [(name, name, lambda i=i: chooser.categories.setCurrentRow(i), i == current)
                      for i, name in enumerate(names)]
             self._rail_categories.add(key)
-            self.rail.set_children(key, items + [self._rail_guide(key)])
+            self.rail.set_children(key, items + [g for g in [self._rail_guide(key)] if g])
 
         chooser.categories_changed.connect(fill)
         chooser.categories.currentRowChanged.connect(lambda _row: key in self._rail_categories and fill())
