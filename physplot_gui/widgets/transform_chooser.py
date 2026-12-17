@@ -36,15 +36,15 @@ ICON_DIR = Path(__file__).resolve().parents[1] / "resources" / "transform_icons"
 
 #: Category of each built-in operation, by its function name or label.
 CATEGORIES = {
-    "Scaling and cleaning": ["identity", "normalize_max", "baseline_subtract", "subtract first value", "x"],
+    "Scaling & cleaning": ["identity", "normalize_max", "baseline_subtract", "subtract first value", "x"],
     "Arithmetic": ["multiply", "divide", "add", "subtract"],
     "Powers and logs": ["log", "log10", "x^2", "x^3", "1/x", "e^x", "log10(x)", "ln(x)", "sqrt", "abs"],
     "Trigonometry": ["cos(x)", "sin(x)", "tan(x)", "arccos(x)", "arcsin(x)", "arctan(x)"],
 }
 
 #: The categories in the order the gallery and the sidebar list them.
-CATEGORY_ORDER = ["Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals and extremes", "Calculus",
-                  "Coordinates", "Scaling and cleaning", "Special numbers", "XRD", "My transformations"]
+CATEGORY_ORDER = ["Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals & extremes", "Calculus",
+                  "Coordinates", "Scaling & cleaning", "Special numbers", "XRD", "My transformations"]
 
 #: Plain names under the tiles for operations whose menu label is code-like.
 FRIENDLY = {
@@ -77,7 +77,7 @@ def category_of(key: str, label: str) -> str:
     from physplot.core.transformations import plugin_category
 
     domain = plugin_category(label)  # "XRD: Peak Fit" belongs to the XRD category
-    return domain if domain != "Plugins" else "Scaling and cleaning"
+    return domain if domain != "Plugins" else "Scaling & cleaning"
 
 
 def without_twins(tiles: list[Tile]) -> list[Tile]:

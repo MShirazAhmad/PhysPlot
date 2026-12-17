@@ -112,8 +112,8 @@ def test_transformation_gallery_applies_to_several_columns_with_a_value():
     win = _window()
     chooser = TransformChooser(win)
     names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
-    order = ["Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals and extremes", "Calculus",
-             "Coordinates", "Scaling and cleaning", "Special numbers", "XRD"]
+    order = ["Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals & extremes", "Calculus",
+             "Coordinates", "Scaling & cleaning", "Special numbers", "XRD"]
     assert [n for n in names if n in order] == order and "Other" not in names  # every category, in this order
     labels = [t.label for t in chooser.tiles if not t.key.startswith("multi|my:")]
     assert len(labels) == len(set(labels))  # one tile per calculation: no NumPy or plugin twin beside it

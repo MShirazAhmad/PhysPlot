@@ -36,8 +36,8 @@ from physplot_gui.style.theme import BLUE, GREEN
 from physplot_gui.widgets.side_panel import SidePanel, tool_button
 from physplot_gui.widgets.transform_chooser import FRIENDLY, category_of, numeric_columns
 
-LIB_ORDER = ["Sources", "Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals and extremes", "Calculus",
-             "Coordinates", "Scaling and cleaning", "Special numbers", "XRD", "Plugins", "My transformations", "Outputs"]
+LIB_ORDER = ["Sources", "Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals & extremes", "Calculus",
+             "Coordinates", "Scaling & cleaning", "Special numbers", "XRD", "Plugins", "My transformations", "Outputs"]
 PLOT_TYPES = [("scatter_line", "Points joined by a line"), ("line", "A line"), ("scatter", "Dots only")]
 TITLES = {"sum_columns": "Add", "difference_columns": "Subtract", "product_columns": "Multiply",
           "ratio_columns": "Divide", "power_columns": "Power", "derivative": "Slope (dy/dx)",

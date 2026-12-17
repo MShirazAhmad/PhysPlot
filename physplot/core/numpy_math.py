@@ -81,11 +81,11 @@ SECTION_NAMES: set[str] = set()
 #: The page's sections sit in the gallery's own categories; a few functions go elsewhere by name.
 CATEGORY_OF_SECTION = {
     "Trigonometric functions": "Trigonometry", "Hyperbolic functions": "Trigonometry", "Rounding": "Rounding",
-    "Sums, products, differences": "Totals and extremes", "Exponents and logarithms": "Powers and logs",
+    "Sums, products, differences": "Totals & extremes", "Exponents and logarithms": "Powers and logs",
     "Other special functions": "Special numbers", "Floating point routines": "Special numbers",
     "Rational routines": "Special numbers", "Arithmetic operations": "Arithmetic",
-    "Handling complex numbers": "Special numbers", "Extrema finding": "Totals and extremes",
-    "Miscellaneous": "Scaling and cleaning",
+    "Handling complex numbers": "Special numbers", "Extrema finding": "Totals & extremes",
+    "Miscellaneous": "Scaling & cleaning",
 }
 CATEGORY_OF_FUNCTION = {
     "diff": "Calculus", "ediff1d": "Calculus", "gradient": "Calculus", "trapezoid": "Calculus",
