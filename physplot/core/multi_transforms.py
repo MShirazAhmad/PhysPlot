@@ -36,7 +36,7 @@ class MultiTransform:
     outputs: tuple
     function: object
     help: str = ""
-    category: str = "Calculate"
+    category: str = "Arithmetic"
 
 
 def _sum(a, b):
@@ -83,15 +83,15 @@ MULTI_TRANSFORMS = {
     item.name: item
     for item in [
         MultiTransform("sum_columns", "A + B", ("First column (A)", "Second column (B)"), ("A + B",), _sum,
-                       "Add two columns row by row."),
+                       "Add two columns row by row.", "Arithmetic"),
         MultiTransform("difference_columns", "A − B", ("First column (A)", "Second column (B)"), ("A - B",),
-                       _difference, "Subtract the second column from the first, row by row."),
+                       _difference, "Subtract the second column from the first, row by row.", "Arithmetic"),
         MultiTransform("product_columns", "A × B", ("First column (A)", "Second column (B)"), ("A * B",), _product,
-                       "Multiply two columns row by row."),
+                       "Multiply two columns row by row.", "Arithmetic"),
         MultiTransform("ratio_columns", "A ÷ B", ("Top (A)", "Bottom (B)"), ("A / B",), _ratio,
-                       "Divide the first column by the second, row by row."),
+                       "Divide the first column by the second, row by row.", "Arithmetic"),
         MultiTransform("power_columns", "u^v", ("Base (u)", "Exponent (v)"), ("u^v",), _power,
-                       "Raise the first column to the power of the second, row by row."),
+                       "Raise the first column to the power of the second, row by row.", "Powers and logs"),
         MultiTransform("derivative", "dy/dx", ("y column", "x column"), ("dy/dx",), _derivative,
                        "The slope of y against x at every point.", "Calculus"),
         MultiTransform("integral", "∫ y dx", ("y column", "x column"), ("Integral of y",), _integral,

@@ -35,6 +35,44 @@ ALIASES = {
 }
 
 A, B, C = "Column A", "Column B", "Column C"
+
+#: Plain names for the gallery; the function name stays in the tooltip and in the code line.
+FRIENDLY = {
+    "sin": "Sine", "cos": "Cosine", "tan": "Tangent", "arcsin": "Inverse sine", "arccos": "Inverse cosine",
+    "arctan": "Inverse tangent", "hypot": "Hypotenuse", "arctan2": "Angle of a point (x, y)",
+    "degrees": "Radians to degrees", "radians": "Degrees to radians", "unwrap": "Unwrap angles",
+    "deg2rad": "Degrees to radians", "rad2deg": "Radians to degrees",
+    "sinh": "Hyperbolic sine", "cosh": "Hyperbolic cosine", "tanh": "Hyperbolic tangent",
+    "arcsinh": "Inverse hyperbolic sine", "arccosh": "Inverse hyperbolic cosine",
+    "arctanh": "Inverse hyperbolic tangent",
+    "round": "Round to decimals", "rint": "Round to nearest whole", "fix": "Round towards zero",
+    "floor": "Round down", "ceil": "Round up", "trunc": "Cut off decimals",
+    "prod": "Product of all", "sum": "Sum of all", "nanprod": "Product (skip empty)", "nansum": "Sum (skip empty)",
+    "cumsum": "Running total", "cumprod": "Running product", "nancumprod": "Running product (skip empty)",
+    "nancumsum": "Running total (skip empty)", "diff": "Difference between rows",
+    "ediff1d": "Difference between rows", "gradient": "Slope (gradient)", "cross": "Cross product",
+    "trapezoid": "Area under the curve",
+    "exp": "e to the power x", "expm1": "e^x − 1", "exp2": "2 to the power x", "log": "Natural log",
+    "log10": "Log base 10", "log2": "Log base 2", "log1p": "ln(1 + x)", "logaddexp": "ln(e^A + e^B)",
+    "logaddexp2": "log2(2^A + 2^B)",
+    "i0": "Bessel function I0", "sinc": "Sinc",
+    "signbit": "Is negative (1 or 0)", "copysign": "Copy the sign", "frexp": "Split mantissa and exponent",
+    "ldexp": "Mantissa × 2^exponent", "nextafter": "Next number after", "spacing": "Gap to next number",
+    "lcm": "Least common multiple", "gcd": "Greatest common divisor",
+    "add": "A + B", "reciprocal": "One over x", "positive": "Keep sign", "negative": "Change sign",
+    "multiply": "A × B", "divide": "A ÷ B", "power": "Power", "subtract": "A − B",
+    "floor_divide": "Divide and round down", "float_power": "Power (decimal)", "fmod": "Remainder (sign of A)",
+    "remainder": "Remainder (sign of B)", "modf": "Split whole and fraction", "divmod": "Quotient and remainder",
+    "angle": "Angle of complex", "real": "Real part", "imag": "Imaginary part", "conj": "Complex conjugate",
+    "maximum": "Larger of A and B", "max": "Largest value", "fmax": "Larger (skip empty)",
+    "nanmax": "Largest (skip empty)", "minimum": "Smaller of A and B", "min": "Smallest value",
+    "fmin": "Smaller (skip empty)", "nanmin": "Smallest (skip empty)",
+    "convolve": "Smooth / convolve", "clip": "Limit between two values", "sqrt": "Square root",
+    "cbrt": "Cube root", "square": "Square", "absolute": "Absolute value", "fabs": "Absolute value (decimal)",
+    "sign": "Sign (−1, 0, +1)", "heaviside": "Step function", "nan_to_num": "Fill empty cells with 0",
+    "real_if_close": "Drop tiny imaginary part", "interp": "Interpolate", "not_equal": "Are different (1 or 0)",
+}
+
 _SECTIONS: list[tuple[str, list[tuple]]] = []
 
 
@@ -42,19 +80,21 @@ SECTION_NAMES: set[str] = set()
 
 #: The page's sections sit in the gallery's own categories; a few functions go elsewhere by name.
 CATEGORY_OF_SECTION = {
-    "Trigonometric functions": "Trigonometry", "Hyperbolic functions": "Trigonometry", "Rounding": "Basic",
-    "Sums, products, differences": "Calculus", "Exponents and logarithms": "Logs and powers",
-    "Other special functions": "Other", "Floating point routines": "Other", "Rational routines": "Other",
-    "Arithmetic operations": "Calculate", "Handling complex numbers": "Other", "Extrema finding": "Calculate",
-    "Miscellaneous": "Other",
+    "Trigonometric functions": "Trigonometry", "Hyperbolic functions": "Trigonometry", "Rounding": "Rounding",
+    "Sums, products, differences": "Totals and extremes", "Exponents and logarithms": "Powers and logs",
+    "Other special functions": "Special numbers", "Floating point routines": "Special numbers",
+    "Rational routines": "Special numbers", "Arithmetic operations": "Arithmetic",
+    "Handling complex numbers": "Special numbers", "Extrema finding": "Totals and extremes",
+    "Miscellaneous": "Scaling and cleaning",
 }
 CATEGORY_OF_FUNCTION = {
-    "prod": "Calculate", "sum": "Calculate", "nanprod": "Calculate", "nansum": "Calculate",
-    "hypot": "Coordinates", "arctan2": "Coordinates", "degrees": "Coordinates", "radians": "Coordinates",
-    "deg2rad": "Coordinates", "rad2deg": "Coordinates", "square": "Logs and powers", "sqrt": "Logs and powers",
-    "cbrt": "Logs and powers", "power": "Logs and powers", "float_power": "Logs and powers",
-    "reciprocal": "Logs and powers", "absolute": "Basic", "fabs": "Basic", "sign": "Basic", "clip": "Basic",
-    "positive": "Basic", "negative": "Basic",
+    "diff": "Calculus", "ediff1d": "Calculus", "gradient": "Calculus", "trapezoid": "Calculus",
+    "cross": "Coordinates", "hypot": "Coordinates", "arctan2": "Coordinates", "degrees": "Coordinates",
+    "radians": "Coordinates", "deg2rad": "Coordinates", "rad2deg": "Coordinates",
+    "square": "Powers and logs", "sqrt": "Powers and logs", "cbrt": "Powers and logs", "power": "Powers and logs",
+    "float_power": "Powers and logs", "reciprocal": "Powers and logs",
+    "absolute": "Arithmetic", "fabs": "Arithmetic", "sign": "Arithmetic", "positive": "Arithmetic",
+    "negative": "Arithmetic", "not_equal": "Arithmetic", "unwrap": "Trigonometry",
 }
 
 
@@ -239,7 +279,7 @@ def numpy_transforms() -> list:
         for name, inputs, outputs, text in items:
             if not hasattr(np, name) and name not in _SPECIAL:
                 continue  # a function this NumPy version does not have
-            found.append(MultiTransform(f"np_{name}", f"{name}", tuple(inputs), tuple(outputs),
-                                        _runner(name, len(outputs)), text,
+            found.append(MultiTransform(f"np_{name}", FRIENDLY.get(name, name), tuple(inputs), tuple(outputs),
+                                        _runner(name, len(outputs)), f"{text} (function name: {name})",
                                         CATEGORY_OF_FUNCTION.get(name) or CATEGORY_OF_SECTION[section]))
     return found
