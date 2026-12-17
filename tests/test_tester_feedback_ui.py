@@ -200,6 +200,28 @@ def test_bad_mathtext_in_plot_window_is_refused(window):
     assert messages and messages[0].startswith("Text not changed")
 
 
+def test_in_place_edit_refreshes_the_explorer_and_inspector(window):
+    from PyQt6.QtTest import QTest
+
+    canvas = _plot_canvas(window)
+    ax = canvas.figure.axes[0]
+    manager = window._plot_editor.manager_for(canvas.figure)
+    manager.select_artist(ax.title)
+    editor = canvas.inline_text_editor.edit(ax.title)
+    editor.setText("Renamed title")
+    QTest.keyClick(editor, QtCore.Qt.Key.Key_Return)
+    tree = manager.fe.tree
+    labels = []
+    stack = [tree.topLevelItem(0)]
+    while stack:
+        item = stack.pop()
+        labels.append(item.text(0))
+        stack.extend(item.child(i) for i in range(item.childCount()))
+    assert any("Renamed title" in label for label in labels)
+    assert not any("Current" in label and "Title" in label for label in labels)
+    assert manager.selected_obj is ax.title
+
+
 def test_plot_window_edits_are_recorded_and_replay(window):
     from PyQt6.QtTest import QTest
     from physplot import PhysPlot

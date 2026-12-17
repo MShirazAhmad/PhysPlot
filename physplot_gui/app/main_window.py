@@ -383,6 +383,33 @@ LOGO_ICON = Path(__file__).resolve().parents[2] / "physplot" / "inc" / "PhysPlot
 LSF_LOGO = Path(__file__).resolve().parents[2] / "physplot" / "inc" / "lsf.jpeg"
 PHYSLAB_LOGO = Path(__file__).resolve().parents[2] / "physplot" / "inc" / "physlab.png"
 FIGUREFORGE_PLUGIN_DIR = bundled_plugin_dir("figureforge_plugins")
+
+
+def fit_window_to_screen(window, width: int, height: int, *, center: bool = False) -> None:
+    """Resize ``window`` to ``width`` x ``height``, but never larger than the usable screen.
+
+    The usable screen is the one holding the window (the primary screen before it is shown),
+    without the menu bar and Dock. With ``center`` the window is also moved fully on screen,
+    so its bottom controls are not hidden under the Dock on a laptop display.
+    """
+    screen = None
+    try:
+        screen = window.screen() or QtGui.QGuiApplication.primaryScreen()
+    except Exception:
+        screen = QtGui.QGuiApplication.primaryScreen()
+    if screen is None:
+        window.resize(width, height)
+        return
+    area = screen.availableGeometry()
+    margin = 16
+    width = max(window.minimumWidth(), min(width, area.width() - 2 * margin))
+    height = max(window.minimumHeight(), min(height, area.height() - 2 * margin))
+    window.resize(width, height)
+    if center:
+        window.move(
+            area.x() + max(0, (area.width() - width) // 2),
+            area.y() + max(0, min(margin, area.height() - height)),
+        )
 #: PhysPlot's own copy of FigureForge (the Figure Editor), on the same PyQt6 as the rest of
 #: the GUI.
 FIGURE_EDITOR_PACKAGE_DIR = Path(__file__).resolve().parents[1] / "figure_editor"
@@ -666,7 +693,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.data_warnings: list[str] = []
         ensure_user_physplot_dirs()
         self.setWindowTitle("PhysPlot")
-        self.resize(1500, 900)
+        fit_window_to_screen(self, 1500, 900)
         self.setStyleSheet(APP_STYLESHEET)
         if LOGO_ICON.exists():
             self.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
@@ -1955,7 +1982,7 @@ class MainWindow(QtWidgets.QMainWindow):
             editor.setWindowTitle(f"PhysPlot Plots - {self.windowTitle() or 'PhysPlot'}")
             if LOGO_ICON.exists():
                 editor.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
-            editor.resize(1300, 820)
+            fit_window_to_screen(editor, 1300, 820, center=True)
 
             def forget_editor():
                 try:
@@ -2659,7 +2686,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if getattr(canvas, "inline_text_editor", None) is None:
             canvas.inline_text_editor = InlineTextEditor(
                 canvas,
-                on_change=lambda text, value: self._record_plot_text(figure, text, value),
+                on_change=lambda text, value: self._text_edited_in_place(manager, figure, text, value),
                 on_error=lambda message: editor.statusBar().showMessage(message, 8000),
             )
         canvas.draw_idle()
@@ -2683,6 +2710,19 @@ class MainWindow(QtWidgets.QMainWindow):
             return canvases[index]
         except IndexError:
             return None
+
+    def _text_edited_in_place(self, manager, figure, text, value: str) -> None:
+        """Record an in-place text edit and bring the plot window's side panels up to date.
+
+        The Figure Explorer names a part by its text and the Property Inspector shows its text,
+        so both would still show the old words after a double-click edit. They are rebuilt with
+        the edited part selected.
+        """
+        self._record_plot_text(figure, text, value)
+        try:
+            manager.refresh_selection(text)
+        except Exception:  # a stale side panel must never break the edit that was just kept
+            pass
 
     def _record_plot_text(self, figure, text, value: str) -> None:
         """Store a title or axis label edited in the plot window in the figure's plot step.

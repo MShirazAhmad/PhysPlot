@@ -44,10 +44,11 @@ from physplot_gui.figure_editor.preferences import Preferences, PreferencesDialo
 
 #: PhysPlot: the guide shown above the figure before anything is clicked.
 CLICK_GUIDE = (
-    "<b>Tip:</b> click any part of the figure (title, axis label, data, legend…) to edit "
-    "it in the Property Inspector. Where parts overlap, click the same spot again to "
-    "cycle through them: top part first, then the ones underneath, then back to the top. "
-    "<b>Double-click</b> a title, axis label or legend entry to type new text."
+    "<b>Tip:</b> <b>right-click</b> any part of the plot (a line, the title, an axis, the "
+    "legend, the empty area) to change its colour, thickness, text and more. "
+    "<b>Double-click</b> a title, axis name or legend entry to type new words. "
+    "Where parts overlap, click the same spot again to reach the one underneath. "
+    "Made a mistake? <b>Edit &gt; Undo</b> (Ctrl+Z)."
 )
 
 
@@ -151,6 +152,17 @@ class MainWindow(QMainWindow):
         file_menu.addAction(quit_action)
 
         edit_menu = menubar.addMenu("Edit")
+
+        self.undo_action = QAction("Undo", self)
+        self.undo_action.setShortcut("Ctrl+Z")
+        self.undo_action.triggered.connect(lambda: self.fm.undo())
+        edit_menu.addAction(self.undo_action)
+        self.redo_action = QAction("Redo", self)
+        self.redo_action.setShortcut("Ctrl+Shift+Z")
+        self.redo_action.triggered.connect(lambda: self.fm.redo())
+        edit_menu.addAction(self.redo_action)
+        edit_menu.addSeparator()
+        edit_menu.aboutToShow.connect(self._update_undo_actions)
 
         open_plt_action = QAction("Open in Matplotlib", self)
         open_plt_action.triggered.connect(self.try_open_matplotlib)
@@ -296,6 +308,14 @@ class MainWindow(QMainWindow):
             manager.selectionMessage.connect(self.show_click_guide)
         return manager
 
+    def _update_undo_actions(self) -> None:
+        """Name the edit Undo and Redo would act on, and grey them out when there is none."""
+        history = self.fm.history
+        self.undo_action.setText(f"Undo {history.undo_label}" if history.undo_label else "Undo")
+        self.undo_action.setEnabled(history.undo_label is not None)
+        self.redo_action.setText(f"Redo {history.redo_label}" if history.redo_label else "Redo")
+        self.redo_action.setEnabled(history.redo_label is not None)
+
     def add_figure_tab(self, figure, title: str, linked: bool = True) -> FigureManager:
         """PhysPlot: show ``figure`` (edited in place) in a new tab and select it.
 
@@ -398,7 +418,9 @@ class MainWindow(QMainWindow):
 
     def show_click_guide(self, message):
         """PhysPlot: show what a click selected, with the cycling hint where parts overlap."""
-        if re.search(r"\(\d+ of \d+, click again", message):
+        if message.startswith(("Undone:", "Done again:", "Nothing to")):
+            self.click_guide.setText(f"<b>{message}</b><br>{CLICK_GUIDE}")
+        elif re.search(r"\(\d+ of \d+, click again", message):
             self.click_guide.setText(
                 f"<b>Selected:</b> {message}<br>"
                 "Click the same spot again to move to the next part there; after the last "

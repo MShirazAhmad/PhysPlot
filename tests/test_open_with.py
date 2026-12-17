@@ -154,9 +154,14 @@ def test_right_click_on_the_figure_opens_the_part_under_the_mouse(monkeypatch):
     assert fm.artists_at(label_event)[0] is axes.xaxis.label
     assert fm.describe_artist(axes.xaxis.label) == 'X label "Angle"'
 
+    # A right-click selects the part and opens the plain-language menu for it (not shown here).
+    shown = []
+    monkeypatch.setattr("physplot_gui.figure_editor.figure_manager.exec_menu",
+                        lambda manager, artist, event: shown.append(artist))
     fm.on_canvas_press(event_at((0.5, 0.5)))
     assert fm.selected_obj is line
     assert fm.fe.tree.currentItem().reference is line
+    assert shown == [line]
 
     axes.set_title("Scan")
     fm.canvas.draw()

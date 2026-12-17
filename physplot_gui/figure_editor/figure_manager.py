@@ -18,6 +18,7 @@ import numpy as np
 from physplot_gui.figure_editor import CURRENT_DIR
 from physplot_gui.figure_editor.property_inspector import PropertyInspector
 from physplot_gui.figure_editor.figure_explorer import FigureExplorer, friendly_name, is_hidden_part
+from physplot_gui.figure_editor.easy_menu import EditHistory, exec_menu
 
 
 class FigureManager(QWidget):
@@ -70,6 +71,9 @@ class FigureManager(QWidget):
         # PhysPlot: click a part of the figure to edit its properties; clicking the same
         # spot again cycles through the parts that overlap there.
         self._last_click = None  # ((x, y), parts under the mouse, index shown)
+        # PhysPlot: Undo/Redo of every edit, and the parts a person hid with the right-click menu.
+        self.history = EditHistory(after=self._edit_finished)
+        self.hidden_parts: list = []
         self.canvas.mpl_connect("button_press_event", self.on_canvas_press)
 
         # Connect signals to slots
@@ -209,6 +213,12 @@ class FigureManager(QWidget):
         artists = self.artists_at(event)
         if not artists:
             return
+        if event.button == 3:
+            # PhysPlot: right-click opens a menu in plain words for the part under the mouse.
+            self.select_artist(artists[0])
+            self.selectionMessage.emit(self.describe_artist(artists[0]))
+            exec_menu(self, artists[0], event)
+            return
         index = 0
         if self._last_click is not None:
             (x, y), previous, previous_index = self._last_click
@@ -227,6 +237,42 @@ class FigureManager(QWidget):
         """PhysPlot: show ``obj`` in the Property Inspector and highlight it in the explorer."""
         if not self.fe.select_object(obj):
             self.fe.build_tree(self.figure, obj)
+        self.on_item_selected(obj)
+
+    def _edit_finished(self, label: str) -> None:
+        """PhysPlot: after an edit, undo or redo: redraw, mark the figure changed, refresh the panels."""
+        try:
+            self.canvas.draw()
+        except Exception as exc:  # leave the figure drawable: take the last edit back
+            self.editError.emit(f"{label} could not be drawn: {' '.join(str(exc).split())[:160]}")
+            return
+        self.unsaved_changes = True
+        self.updateLabel.emit(
+            f"{self.file_name.split('/')[-1] if self.file_name is not None else 'New Figure'} *"
+        )
+        if self.selected_obj is not None:
+            try:
+                self.refresh_selection(self.selected_obj)
+            except Exception:
+                pass
+
+    def undo(self) -> None:
+        """PhysPlot: take back the last edit."""
+        label = self.history.undo()
+        self.selectionMessage.emit(f"Undone: {label}" if label else "Nothing to undo")
+
+    def redo(self) -> None:
+        """PhysPlot: bring back the edit that was just undone."""
+        label = self.history.redo()
+        self.selectionMessage.emit(f"Done again: {label}" if label else "Nothing to redo")
+
+    def refresh_selection(self, obj) -> None:
+        """PhysPlot: rebuild the explorer and inspector after ``obj`` changed outside them.
+
+        Used after a title, label or legend text is edited in place, so the explorer entry
+        and the inspector's Text field show the new words. ``obj`` stays selected.
+        """
+        self.fe.build_tree(self.figure, obj)
         self.on_item_selected(obj)
 
     def on_item_selected(self, obj) -> None:
@@ -314,6 +360,15 @@ class FigureManager(QWidget):
         self.updateLabel.emit(
             f"{self.file_name.split('/')[-1] if self.file_name is not None else 'New Figure'} *"
         )
+        if old_value is not None:
+            # PhysPlot: the inspector's edits can be undone too (Edit > Undo).
+            def redo(obj=obj, value=value):
+                self.set_value(obj, set_method, wrap(value))
+
+            def undo(obj=obj, old=old_value):
+                self.set_value(obj, set_method, wrap(old))
+
+            self.history.record(f"Change {property_name}", redo, undo)
 
         if self.preferences.get("debug"):
             print(f"Changed {property_name} to {value} on {obj_class}")
