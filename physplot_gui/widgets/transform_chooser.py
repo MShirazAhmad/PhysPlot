@@ -77,6 +77,112 @@ def tile_icon(text: str) -> QtGui.QIcon:
     return QtGui.QIcon(pixmap)
 
 
+_DOMAINS = ((0.05, 6.28), (-1.0, 1.0), (-3.0, 3.0))
+_ICON_CACHE: dict[str, QtGui.QIcon | None] = {}
+
+
+def _sample_curve(run, inputs: int):
+    """``(x, y)`` of the function drawn over a sample range, or ``None`` when it makes no picture.
+
+    The first input sweeps the range; the others are held at a constant. Functions that need a slope or
+    an area (several inputs in the order y, x) get a sine for y and the sweep for x.
+    """
+    import numpy as np
+
+    for low, high in _DOMAINS:
+        x = np.linspace(low, high, 160)
+        tries = [[x] + [np.full_like(x, 1.5 + k) for k in range(inputs - 1)]]
+        if inputs >= 2:
+            tries.append([np.sin(x), x] + [np.full_like(x, 1.5)] * (inputs - 2))
+        else:
+            tries.append([x * x])  # a straight line gives a flat difference: try a curve
+        for args in tries:
+            try:
+                with np.errstate(all="ignore"):
+                    y = np.asarray(run(*args), dtype=float)
+            except Exception:
+                continue
+            if y.shape != x.shape:
+                continue
+            good = np.isfinite(y) & (np.abs(y) < 1e9)
+            if good.mean() >= 0.7 and np.ptp(y[good]) > 1e-9:
+                return x[good], y[good]
+    return None
+
+
+def curve_icon(run, inputs: int = 1, cache_key: str = "") -> QtGui.QIcon | None:
+    """A tile that shows what the function does: the curve it draws over a sample range (like a plot thumbnail)."""
+    if cache_key and cache_key in _ICON_CACHE:
+        return _ICON_CACHE[cache_key]
+    curve = _sample_curve(run, inputs)
+    icon = None
+    if curve is not None:
+        import numpy as np
+
+        x, y = curve
+        pixmap = QtGui.QPixmap(TILE * 2)
+        pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+        painter = QtGui.QPainter(pixmap)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setPen(QtGui.QPen(QtGui.QColor("#cfcfcf"), 2))
+        painter.setBrush(QtGui.QColor("#ffffff"))
+        box = pixmap.rect().adjusted(3, 3, -3, -3)
+        painter.drawRoundedRect(box, 16, 16)
+        inner = box.adjusted(18, 16, -18, -16)
+        lo, hi = (float(v) for v in np.percentile(y, (2, 98)))  # a few huge values (tan) must not flatten the rest
+        if hi - lo < 1e-9:
+            lo, hi = float(np.min(y)), float(np.max(y))
+        y = np.clip(y, lo, hi)
+        span = (hi - lo) or 1.0
+
+        def point(xv, yv):
+            return QtCore.QPointF(inner.left() + (xv - x[0]) / ((x[-1] - x[0]) or 1.0) * inner.width(),
+                                  inner.bottom() - (yv - lo) / span * inner.height())
+
+        painter.setPen(QtGui.QPen(QtGui.QColor("#e3e8ef"), 2))  # the two axes through zero, when in range
+        if lo <= 0 <= hi:
+            painter.drawLine(point(x[0], 0), point(x[-1], 0))
+        if x[0] <= 0 <= x[-1]:
+            painter.drawLine(point(0, lo), point(0, hi))
+        path = QtGui.QPainterPath()
+        jump = 0.45 * span
+        for i, (xv, yv) in enumerate(zip(x, y)):
+            here = point(xv, yv)
+            if i == 0 or abs(yv - y[i - 1]) > jump:  # a break in the curve (tan, floor ...): lift the pen
+                path.moveTo(here)
+            else:
+                path.lineTo(here)
+        pen = QtGui.QPen(QtGui.QColor("#0b65d8"), 4)
+        pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.drawPath(path)
+        painter.end()
+        icon = QtGui.QIcon(pixmap)
+    if cache_key:
+        _ICON_CACHE[cache_key] = icon
+    return icon
+
+
+def _single_icon(key: str, label: str, short: str) -> QtGui.QIcon:
+    """The curve of a one-column operation; operations with a typed value, and plugins, keep their text tile."""
+    import pandas as pd
+
+    from physplot.core.transformations import get_transform
+
+    text_only = key in VALUE_OPERATIONS or category_of(key, label) == "Other" and ":" in label
+    if not text_only:
+        try:
+            function = get_transform(key)
+            icon = curve_icon(lambda x: function(pd.Series(x)).to_numpy(), 1, "one|" + key)
+            if icon is not None:
+                return icon
+        except Exception:
+            pass
+    return tile_icon(short)
+
+
 def numeric_columns(frame: pd.DataFrame | None) -> list[str]:
     if frame is None:
         return []
@@ -321,7 +427,10 @@ def multi_tile(spec: MultiTransform, numbers: int) -> Tile:
     example = _example(spec)
     if example:
         tip += f"\nExample: {example}"
-    return Tile(f"multi|{spec.name}", spec.label, spec.category, tile_icon(spec.label), tip, numbers >= need,
+    icon = None
+    if not spec.name.startswith(("my:",)) and spec.category != "XRD":
+        icon = curve_icon(lambda *a: spec.function(*a)[0], need, spec.name)
+    return Tile(f"multi|{spec.name}", spec.label, spec.category, icon or tile_icon(spec.label), tip, numbers >= need,
                 f"needs {need} number columns; your data has {numbers}", payload=spec, extra={"kind": "multi"})
 
 
@@ -345,8 +454,9 @@ class TransformChooser(GalleryBase):
             short = panel.OPERATION_LABELS.get(label, panel.OPERATION_LABELS.get(key, label))
             tip = str(panel.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole) or label)
             ok = numbers >= 1
+            icon = _single_icon(key, label, short)
             tiles.append(Tile(f"one|{key}|{label}", FRIENDLY.get(label, FRIENDLY.get(key, plugin_short_name(label))),
-                              category_of(key, label), tile_icon(short), tip, ok,
+                              category_of(key, label), icon, tip, ok,
                               "load a column of numbers first", payload=None,
                               extra={"kind": "single", "index": index, "function_name": key,
                                      "entry": entry if isinstance(entry, dict) else {"function_name": key}}))
