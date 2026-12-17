@@ -326,6 +326,7 @@ def test_tools_open_inside_the_main_window_not_as_separate_windows():
     from physplot_gui.widgets.pipeline_editor import PipelineEditor
 
     win = _window()
+    win._set_panels_wanted(True)
     win.show()
     _APP.processEvents()
 

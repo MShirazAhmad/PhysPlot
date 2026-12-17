@@ -774,6 +774,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._pipeline_editor = None
         layout.addWidget(self.work_split, 1)
         layout.addWidget(self.mode_manager.stack, 0)
+        self.mode_manager.stack.hide()
         self.status = PhysPlotStatusBar()
         layout.addWidget(self.status)
 
@@ -824,9 +825,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
         view_menu.addSeparator()
         panels_action = self._add_menu_action(view_menu, "Show the bottom panels",
-                                              lambda: self.mode_manager.stack.setVisible(panels_action.isChecked()))
+                                              lambda: self._set_panels_wanted(panels_action.isChecked()))
         panels_action.setCheckable(True)
-        panels_action.setChecked(True)
+        panels_action.setChecked(False)
+        self._panels_action = panels_action
         classic = self._add_menu_action(
             view_menu, "Classic plot window (original manner)",
             lambda: QtCore.QSettings("PhysLab", "PhysPlot").setValue("plot/classic", "true" if classic.isChecked() else "false"))
@@ -1955,12 +1957,19 @@ class MainWindow(QtWidgets.QMainWindow):
             sizes[self.top_split.indexOf(pane)] = plot
         self.top_split.setSizes(sizes)
 
+    def _set_panels_wanted(self, on: bool) -> None:
+        """The three working panels stay hidden unless View > Show the bottom panels asks for them;
+        Data, Transform and Plot in the top bar open their own screens instead."""
+        self._panels_wanted = bool(on)
+        self._update_lower_area()
+
     def _update_lower_area(self) -> None:
         """The lower panels show unless the Pipeline Builder or *Bigger plot* has their place."""
         editor = self._pipeline_editor
         builder_open = editor is not None and not editor.isHidden()
         bigger = getattr(self, "_plot_bigger", False)
-        self.mode_manager.stack.setVisible(not builder_open and not bigger)
+        wanted = getattr(self, "_panels_wanted", False)
+        self.mode_manager.stack.setVisible(wanted and not builder_open and not bigger)
         if builder_open and bigger:
             editor.hide()  # the bigger plot takes the builder's place too; reopening it brings it back
 

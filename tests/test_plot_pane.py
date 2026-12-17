@@ -23,6 +23,7 @@ def _window(width=1500, height=930):
     win.state.load_dataframe(pd.DataFrame({"t (s)": [1.0, 2, 3, 4], "v (V)": [2.0, 4, 6, 9]}), name="d")
     win.central_table.set_dataframe(win.state.dataframe, win.state.roles)
     win._refresh_all()
+    win._set_panels_wanted(True)  # the bottom panels are off by default
     win.resize(width, height)
     win.show()
     APP.processEvents()

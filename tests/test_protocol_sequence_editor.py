@@ -311,6 +311,7 @@ def test_long_status_message_does_not_widen_window():
 def test_main_window_fits_laptop_screens_and_simple_mode_scrolls():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     window = MainWindow()
+    window._set_panels_wanted(True)
     window.show()
     app.processEvents()
     panel = window.mode_manager.panels["Simple"]
