@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import matplotlib.colors as mcolors
 from PyQt6.QtCore import Qt
+
+from . import extras
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import QColorDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMenu, QToolButton
 
@@ -264,7 +266,29 @@ class _Builder:
         self.choice_menu("Marker size", MARKER_SIZES, line, "get_markersize", "set_markersize", "Marker size")
         self.act(self.menu, "Rename in the legend…", lambda: self.rename_line(line))
         self.menu.addSeparator()
+        self.analysis_menu(line)
+        self.menu.addSeparator()
         self.act(self.menu, "Hide this line", lambda: self.hide(line, "line"))
+
+    def say(self, sentence):
+        """Show a plain sentence in the line above the plot."""
+        self.manager.selectionMessage.emit(f"Result: {sentence}")
+
+    def analysis_menu(self, line):
+        fit = self.menu.addMenu("Draw the best-fit curve")
+        for kind in extras.FITS:
+            self.act(fit, kind, lambda k=kind: self.say(extras.fit_curve(self.history, line, k)))
+        self.act(self.menu, "Find the peaks", lambda: self.say(extras.find_peaks_on(self.history, line)))
+        self.act(self.menu, "Show the average", lambda: self.say(extras.average_line(self.history, line)))
+        x, y = getattr(self.event, "xdata", None), getattr(self.event, "ydata", None)
+        if x is not None and y is not None and line.axes is not None:
+            self.act(self.menu, "Mark the point nearest here",
+                     lambda: self.mark_here(line, x, y))
+
+    def mark_here(self, line, x, y):
+        point = extras.nearest_point(line, x, y, line.axes)
+        if point is not None:
+            self.say(extras.mark_point(self.history, line.axes, point))
 
     def rename_line(self, line):
         old = line.get_label()
@@ -464,6 +488,11 @@ class _Builder:
             if not (title.get_visible() and title.get_text().strip()):
                 self.act(self.menu, "Add a title…", lambda: self.edit_text(title))
             self.act(self.menu, "Add a note here…", lambda: self.add_note(ax))
+            self.act(self.menu, "Add an arrow and note…", lambda: self.add_arrow(ax))
+            self.act(self.menu, "Shade a range of x…", lambda: self.shade(ax))
+            looks = self.menu.addMenu("Look of the whole plot")
+            for name in extras.LOOKS:
+                self.act(looks, name, lambda n=name: self.say(extras.look_step(self.history, figure, n)))
             legend = ax.get_legend()
             if legend is not None and not legend.get_visible():
                 self.act(self.menu, "Show the legend", lambda: self.show_part(legend, "legend"))
@@ -525,6 +554,27 @@ class _Builder:
             self.manager.hidden_parts[:] = parts
 
         self.history.do("Show hidden parts", redo, undo)
+
+    def add_arrow(self, ax):
+        text = self.ask_text("Add an arrow and note", "Text of the note:")
+        if not text:
+            return
+        x, y = getattr(self.event, "xdata", None), getattr(self.event, "ydata", None)
+        if x is None or y is None:
+            xlim, ylim = ax.get_xlim(), ax.get_ylim()
+            x, y = sum(xlim) / 2, sum(ylim) / 2
+        self.say(extras.add_arrow_note(self.history, ax, text, (x, y)))
+
+    def shade(self, ax):
+        answer = self.ask_text("Shade a range", "Shade from x = … to x = … (for example 2, 5):")
+        if not answer:
+            return
+        try:
+            lo, hi = [float(part) for part in answer.replace(" to ", ",").replace(";", ",").split(",")]
+        except ValueError:
+            self.say("Please type two numbers, like 2, 5.")
+            return
+        self.say(extras.shade_range(self.history, ax, lo, hi))
 
     def add_note(self, ax):
         note_text = self.ask_text("Add a note", "Text of the note:")

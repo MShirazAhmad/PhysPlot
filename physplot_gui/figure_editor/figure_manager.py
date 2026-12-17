@@ -248,6 +248,9 @@ class FigureManager(QWidget):
 
     def _make_legends_draggable(self, _event=None) -> None:
         """PhysPlot: let every legend be dragged with the left mouse button."""
+        from .extras import make_notes_draggable
+
+        make_notes_draggable(self.figure)
         for ax in self.figure.axes:
             legend = ax.get_legend()
             if legend is not None and not legend.get_draggable():

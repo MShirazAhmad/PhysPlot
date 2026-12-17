@@ -418,7 +418,7 @@ class MainWindow(QMainWindow):
 
     def show_click_guide(self, message):
         """PhysPlot: show what a click selected, with the cycling hint where parts overlap."""
-        if message.startswith(("Undone:", "Done again:", "Nothing to")):
+        if message.startswith(("Undone:", "Done again:", "Nothing to", "Result:")):
             self.click_guide.setText(f"<b>{message}</b><br>{CLICK_GUIDE}")
         elif re.search(r"\(\d+ of \d+, click again", message):
             self.click_guide.setText(

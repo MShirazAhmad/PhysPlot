@@ -206,3 +206,69 @@ def test_floating_bar_follows_a_left_click_and_edits_undoably(manager):
     assert bar.artist is not line and bar.isVisibleTo(manager.canvas)
     {b.text(): b for b in bar.findChildren(QToolButton)}["✕"].click()
     assert not bar.isVisibleTo(manager.canvas)
+
+
+def _fresh_manager(y_of_x):
+    from matplotlib.figure import Figure
+
+    figure = Figure()
+    ax = figure.add_subplot(111)
+    x = np.linspace(0, 10, 60)
+    ax.plot(x, y_of_x(x), label="data")
+    manager = FigureManager({}, figure)
+    manager.canvas.draw()
+    return manager, ax, ax.lines[0]
+
+
+def test_fits_peaks_average_and_look_are_undoable():
+    from physplot_gui.figure_editor import extras
+
+    manager, ax, line = _fresh_manager(lambda x: 3 * np.exp(-x / 2) + 1)
+    n = len(ax.lines)
+    said = extras.fit_curve(manager.history, line, "Falling or rising curve (exponential)")
+    assert "half-way" in said and "1.39" in said  # ln2 * 2 = 1.386
+    assert len(ax.lines) == n + 1 and ax.lines[-1].get_visible()
+    manager.undo()
+    assert not ax.lines[-1].get_visible()
+    manager.redo()
+    assert ax.lines[-1].get_visible()
+    assert "falls" in extras.fit_curve(manager.history, line, "Straight line")
+
+    manager, ax, line = _fresh_manager(lambda x: np.exp(-((x - 5) ** 2)) + 0.05)
+    assert "Found 1 peak" in extras.find_peaks_on(manager.history, line)
+    assert "Average" in extras.average_line(manager.history, line)
+    said = extras.fit_curve(manager.history, line, "Peak (bell shape)")
+    assert "Peak at x = 5" in said
+
+    before = ax.xaxis.label.get_fontsize()
+    extras.look_step(manager.history, manager.figure, "Poster")
+    assert ax.xaxis.label.get_fontsize() == 22
+    manager.undo()
+    assert ax.xaxis.label.get_fontsize() == before
+    extras.look_step(manager.history, manager.figure, "Colour-blind safe")
+    assert ax.lines[0].get_color() == extras.OKABE_ITO[0]
+
+
+def test_shade_mark_and_arrow_notes():
+    from physplot_gui.figure_editor import extras
+
+    manager, ax, line = _fresh_manager(lambda x: x)
+    extras.shade_range(manager.history, ax, 5, 2)
+    assert ax.patches[-1].get_width() == 3
+    point = extras.nearest_point(line, 5.0, 5.0, ax)
+    assert abs(point[0] - 5) < 0.2
+    extras.mark_point(manager.history, ax, point)
+    note = [c for c in ax.get_children() if getattr(c, "_easy_note", False)][-1]
+    assert note.get_visible() and hasattr(note, "_easy_drag")
+    manager.undo()
+    assert not note.get_visible()
+    extras.add_arrow_note(manager.history, ax, "look here", (3, 3))
+    assert "arrow" in manager.history.undo_label.lower()
+
+
+def test_menus_offer_the_new_choices(manager):
+    line = manager.figure.axes[0].lines[0]
+    texts = _texts(build_menu(manager, line))
+    assert "Draw the best-fit curve" in texts and "Find the peaks" in texts and "Show the average" in texts
+    area = build_menu(manager, manager.figure.axes[0])
+    assert _find(area, "Poster") is not None and "Shade a range of x…" in _texts(area)
