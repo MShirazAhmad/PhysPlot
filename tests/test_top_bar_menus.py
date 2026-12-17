@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pandas as pd  # noqa: E402
 
-from physplot.qt_compat import QtWidgets  # noqa: E402
+from physplot.qt_compat import QtCore, QtWidgets  # noqa: E402
 
 _APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
@@ -62,28 +62,138 @@ def test_plot_gallery_picks_like_origin():
     win.set_column_role("Time (s)", "X")
     win.set_column_role("V (V)", "Y")
     chooser = PlotChooser(win._simple_panel(), win)
-    assert chooser.categories.count() >= 5 and chooser.grid.count() > 5
-    chooser.categories.setCurrentRow(1)
-    chooser.categories.setCurrentRow(0)
+    names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
+    assert "Suggested for your data" in names and chooser.categories.count() >= 6
+    assert chooser.grid.count() >= 3
+    chooser.categories.setCurrentRow(names.index("Suggested for your data"))
     item = next(chooser.grid.item(i) for i in range(chooser.grid.count())
                 if chooser.grid.item(i).text() == "scatter(x, y)")
-    chooser.choose(item)
+    chooser.tile_chosen(chooser.tile_for(item))
     _APP.processEvents()
     assert win.plot_canvas() is not None
     win.close()
 
 
-def test_transformation_gallery_applies_to_the_chosen_column():
-    from physplot_gui.widgets.transform_chooser import TransformChooser
+def test_plot_gallery_search_recents_favourites_and_greyed_tiles():
+    from physplot_gui.widgets.plot_chooser import PlotChooser
+
+    win = _window()
+    chooser = PlotChooser(win._simple_panel(), win)
+    chooser.search.setText("histogram")
+    assert 0 < chooser.grid.count() and all("histogram" in (chooser.tile_for(chooser.grid.item(i)).label
+                                                           + chooser.tile_for(chooser.grid.item(i)).tip).lower()
+                                            for i in range(chooser.grid.count()))
+    chooser.search.setText("")
+    key = chooser.tiles[0].key
+    chooser.toggle_favourite(key)
+    assert key in chooser.favourites and chooser.categories.item(0).text().endswith("Favourites")
+    chooser.toggle_favourite(key)
+    assert key not in chooser.favourites
+    chooser.record_use("basic|scatter")
+    assert chooser.recent[0] == "basic|scatter"
+    # a plot that needs three number columns is greyed out for two-column data
+    grey = [t for t in chooser.tiles if not t.enabled and "number columns" in t.reason]
+    assert grey and all(t.category for t in grey)
+    chooser.live.setChecked(True)  # thumbnails from the data must not crash
+    for _ in range(40):
+        _APP.processEvents()
+        chooser._draw_next()
+    chooser.live.setChecked(False)
+    win.close()
+
+
+def _gallery_tile(chooser, label):
+    return next(t for t in chooser.tiles if t.label == label)
+
+
+def test_transformation_gallery_applies_to_several_columns_with_a_value():
+    from physplot_gui.widgets.transform_chooser import ApplyDialog, TransformChooser
 
     win = _window()
     chooser = TransformChooser(win)
     names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
-    assert names[:3] == ["Basic", "Logs and powers", "Trigonometry"]
-    chooser.column.setCurrentText("V (V)")
-    chooser.categories.setCurrentRow(1)
-    item = next(chooser.grid.item(i) for i in range(chooser.grid.count()) if chooser.grid.item(i).toolTip()
-                and chooser.grid.item(i).text() == "Square")
-    chooser.choose(item)
-    assert list(win.state.dataframe.iloc[:, -1])[-1] == 64.0
+    assert {"Basic", "Logs and powers", "Trigonometry", "Calculate", "Coordinates", "Calculus"} <= set(names)
+    dialog = ApplyDialog(win, _gallery_tile(chooser, "Multiply by a value"))
+    for i in range(dialog.checks.count()):
+        dialog.checks.item(i).setCheckState(QtCore.Qt.CheckState.Checked)
+    dialog.value.setValue(10.0)
+    before = len(win.state.dataframe.columns)
+    dialog.apply()
+    assert len(win.state.dataframe.columns) == before + len(dialog.checked_columns())
+    chooser.search.setText("square")
+    assert chooser.grid.count() == 1
+    win.close()
+
+
+def test_two_input_and_two_output_transforms_ask_for_their_columns():
+    from physplot_gui.widgets.transform_chooser import ApplyDialog, TransformChooser
+
+    win = _window()
+    chooser = TransformChooser(win)
+    ratio = _gallery_tile(chooser, "A ÷ B")
+    assert ratio.enabled
+    dialog = ApplyDialog(win, ratio)
+    assert len(dialog.inputs) == 2 and len(dialog.outputs) == 1
+    first, second = dialog.columns[0], dialog.columns[1]
+    dialog.inputs[0].setCurrentText(first)
+    dialog.inputs[1].setCurrentText(second)
+    assert dialog.apply_button.isEnabled() and dialog.preview.rowCount() == 5
+    dialog.inputs[1].setCurrentText(first)
+    assert not dialog.apply_button.isEnabled() and "different" in dialog.message.text()
+    dialog.inputs[1].setCurrentText(second)
+    name = dialog.outputs[0].text()
+    dialog.apply()
+    assert name in win.state.dataframe.columns
+    # two outputs: one name box each, both columns appear
+    polar = ApplyDialog(win, _gallery_tile(chooser, "r, θ → x, y"))
+    assert len(polar.inputs) == 2 and len(polar.outputs) == 2
+    polar.outputs[1].setText(polar.outputs[0].text())
+    assert not polar.apply_button.isEnabled()
+    polar.outputs[1].setText("my y")
+    polar.outputs[0].setText("my x")
+    polar.apply()
+    assert {"my x", "my y"} <= set(win.state.dataframe.columns)
+    assert "TransformColumnsStep" in repr(win.state.pp.workflow[-1].__class__)
+    win.close()
+
+
+def test_transform_gallery_greys_out_what_the_data_cannot_do():
+    from physplot_gui.widgets.transform_chooser import TransformChooser
+
+    win = _window()
+    chooser = TransformChooser(win)
+    win.state.dataframe[win.state.dataframe.columns[1:]] = "text"
+    chooser.build()
+    assert any(not t.enabled and "number columns" in t.reason for t in chooser.tiles)
+    win.close()
+
+
+def test_pipeline_builder_wires_modules_and_runs(tmp_path):
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    win = _window()
+    editor = PipelineEditor(win)
+    cols = [editor.palette.topLevelItem(0).child(i).data(0, QtCore.Qt.ItemDataRole.UserRole)[1]
+            for i in range(editor.palette.topLevelItem(0).childCount())]
+    a, b = editor.add_node("column", cols[0]), editor.add_node("column", cols[1])
+    ratio = editor.add_node("module", "ratio_columns")
+    assert not editor.run_button.isEnabled() and "needs a wire" in editor.message.text()
+    items = editor.node_items
+    assert editor.wire(items[a].out_ports[0], items[ratio].in_ports[0])
+    assert editor.wire(items[b].out_ports[0], items[ratio].in_ports[1])
+    assert editor.run_button.isEnabled() and editor.wires and editor.wires[0].label.text() != ""
+    assert "ratio_columns(" in editor.message.text()
+    twice = editor.add_node("module", "multiply")
+    editor.pipeline.nodes[twice]["value"] = 2.0
+    assert editor.wire(items[ratio].out_ports[0], items[twice].in_ports[0])
+    assert not editor.wire(items[twice].out_ports[0], items[ratio].in_ports[0])  # loop refused
+    path = str(tmp_path / "p.json")
+    editor.save_to(path)
+    editor.clear()
+    editor.open_from(path)
+    assert len(editor.wires) == 3
+    before = len(win.state.dataframe.columns)
+    editor.run()
+    assert len(win.state.dataframe.columns) == before + 2
+    assert len(win.state.pp.workflow) >= 2
     win.close()

@@ -27,6 +27,7 @@ from .steps.rename_column import RenameColumnStep
 from .steps.set_cell_value import SetCellValueStep
 from .steps.set_role import SetRoleStep
 from .steps.transform_column import TransformColumnStep
+from .steps.transform_columns import TransformColumnsStep
 
 MODULE_ID = "physplot.api"
 MODULE_VERSION = "1.0.0"
@@ -120,6 +121,58 @@ class PhysPlot:
                 )
             )
         return self.dataset.dataframe[output]
+
+    def transform_many(self, input_columns, function_name, outputs, record=True):
+        """Run a transformation with several input and/or output columns (see ``multi_transforms``).
+
+        ``input_columns`` are column references (one per input the function names), ``outputs`` the
+        names of the new columns (one per output). Returns the new columns as a list of Series.
+        """
+        from .core.multi_transforms import get_multi_transform
+
+        self._require_dataset()
+        spec = get_multi_transform(function_name)
+        if len(input_columns) != len(spec.inputs):
+            raise ValueError(f"'{spec.label}' needs {len(spec.inputs)} input column(s): {', '.join(spec.inputs)}.")
+        if len(outputs) != len(spec.outputs):
+            raise ValueError(f"'{spec.label}' gives {len(spec.outputs)} output column(s): {', '.join(spec.outputs)}.")
+        if len({str(o) for o in outputs}) != len(outputs) or any(not str(o).strip() for o in outputs):
+            raise ValueError("Give every output column its own, non-empty name.")
+        sources = [self.dataset.resolve_column(ref) for ref in input_columns]
+        numbers = [self.dataset.get_column_number(c) for c in sources]
+        arrays = []
+        for column in sources:
+            values = pd.to_numeric(self.dataset.dataframe[column], errors="coerce")
+            if not values.notna().any():
+                raise ValueError(f"Column '{column}' does not contain numeric values for transformation.")
+            arrays.append(values.to_numpy(dtype=float, copy=True))
+        try:
+            results = spec.function(*arrays)
+        except (Exception, SystemExit) as exc:
+            raise RuntimeError(f"Transformation '{spec.label}' failed: {type(exc).__name__}: {exc}") from exc
+        if len(results) != len(outputs):
+            raise ValueError(f"'{spec.label}' returned {len(results)} column(s); expected {len(outputs)}.")
+        index = self.dataset.dataframe.index
+        added = []
+        for name, result in zip(outputs, results):
+            result = np.asarray(result, dtype=float)
+            if result.shape != (len(index),):
+                raise ValueError(f"'{spec.label}' returned an array of shape {result.shape}; one value per row is needed.")
+            values = pd.Series(result, index=index)
+            warn_new_nonfinite(pd.Series(arrays[0], index=index), values, function_name, name)
+            self.dataset.add_column(name, values, {
+                "title": name, "source_label": name,
+                "column_number": len(self.dataset.dataframe.columns) + 1, "unit": None,
+                "dtype": str(values.dtype), "suggested_role": "Ignore", "derived": True,
+                "source_columns": list(sources), "source_column_numbers": list(numbers),
+                "transformation": {"function": function_name, "params": {}}, "formula": None,
+            })
+            self.dataset.column_metadata[name]["column_number"] = self.dataset.get_column_number(name)
+            added.append(self.dataset.dataframe[name])
+        if record:
+            self.workflow.append(TransformColumnsStep(input_columns=sources, input_column_numbers=numbers,
+                                                      function_name=function_name, outputs=list(outputs)))
+        return added
 
     def calculate(self, formula: str, output: str, record=True):
         self._require_dataset()
@@ -285,6 +338,7 @@ class PhysPlot:
             "    SetCellValueStep,\n"
             "    SetRoleStep,\n"
             "    TransformColumnStep,\n"
+            "    TransformColumnsStep,\n"
             ")\n"
             "from physplot.steps.load_data import load_input\n\n"
             f"WORKFLOW_STEPS = [\n{steps_code}\n]\n\n"

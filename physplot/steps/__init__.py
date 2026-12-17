@@ -10,11 +10,13 @@ from .rename_column import RenameColumnStep
 from .set_cell_value import SetCellValueStep
 from .set_role import SetRoleStep
 from .transform_column import TransformColumnStep
+from .transform_columns import TransformColumnsStep
 
 # Step types offered by the GUI "Insert Step..." action, in menu order.
 STEP_TYPES = [
     SetRoleStep,
     TransformColumnStep,
+    TransformColumnsStep,
     CalculateColumnStep,
     RenameColumnStep,
     SetCellValueStep,
@@ -37,4 +39,5 @@ __all__ = [
     "SetCellValueStep",
     "SetRoleStep",
     "TransformColumnStep",
+    "TransformColumnsStep",
 ]

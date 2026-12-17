@@ -1,23 +1,37 @@
 """*Transform > Transformation Gallery...*: pick a calculation the way the Plot Gallery picks a plot.
 
-Categories on the left (Basic, Logs and powers, Trigonometry, Other), big labelled tiles on the
-right, and a column box at the top saying which column the calculation is applied to. A click
-applies it and closes the window. The operations are those of panel 2 (built-ins and plugins).
+Search, recents, favourites and the remembered size come from :mod:`gallery_base`. Clicking a
+tile opens a small *Apply* window that asks for what that calculation needs:
+
+* one column in, one out: one or **several columns** to apply it to (tick them), and a value when
+  the calculation uses one (multiply, add, ...);
+* **two or more columns in** (A + B, dy/dx, ...): one picker per input, named in plain words;
+* **two or more columns out** (r, θ → x, y): one name box per output.
+
+Every window shows a before/after **preview** of the first rows, and *Cancel* changes nothing.
+Tiles that need more number columns than the data has are greyed out and say so.
 """
 
 from __future__ import annotations
 
+import numpy as np
+import pandas as pd
+
+from physplot.core.multi_transforms import MultiTransform, all_multi_transforms
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
+from physplot_gui.widgets.gallery_base import GalleryBase, Tile
 
 TILE = QtCore.QSize(96, 64)
+VALUE_OPERATIONS = {"multiply": 1.0, "divide": 1.0, "add": 0.0, "subtract": 0.0}
+PREVIEW_ROWS = 5
 
-#: Category of each built-in operation, by its menu label.
+#: Category of each built-in operation, by its function name or label.
 CATEGORIES = {
-    "Basic": ["identity", "normalize_max", "multiply", "divide", "add", "subtract", "subtract first value", "baseline_subtract"],
+    "Basic": ["identity", "normalize_max", "multiply", "divide", "add", "subtract", "baseline_subtract",
+              "subtract first value"],
     "Logs and powers": ["log", "log10", "x^2", "x^3", "1/x", "e^x", "log10(x)", "ln(x)", "sqrt", "abs"],
     "Trigonometry": ["cos(x)", "sin(x)", "tan(x)", "arccos(x)", "arcsin(x)", "arctan(x)"],
 }
-
 
 #: Plain names under the tiles for operations whose menu label is code-like.
 FRIENDLY = {
@@ -48,7 +62,7 @@ def tile_icon(text: str) -> QtGui.QIcon:
     painter.setBrush(QtGui.QColor("#f5f9ff"))
     painter.drawRoundedRect(pixmap.rect().adjusted(3, 3, -3, -3), 16, 16)
     font = painter.font()
-    font.setPointSize(30)
+    font.setPointSize(26 if len(text) <= 9 else 18)
     font.setBold(True)
     painter.setFont(font)
     painter.setPen(QtGui.QColor("#1f3b66"))
@@ -57,77 +71,249 @@ def tile_icon(text: str) -> QtGui.QIcon:
     return QtGui.QIcon(pixmap)
 
 
-class TransformChooser(QtWidgets.QDialog):
+def numeric_columns(frame: pd.DataFrame | None) -> list[str]:
+    if frame is None:
+        return []
+    return [str(c) for c in frame.columns if pd.api.types.is_numeric_dtype(frame[c])]
+
+
+def preview_single(entry: dict, series: pd.Series, value: float) -> pd.Series:
+    """What operation ``entry`` (a Function-list entry) would give for ``series`` (no data is changed)."""
+    from physplot.core.transformations import get_transform
+
+    name = entry.get("function_name") or entry.get("display_name", "")
+    numbers = pd.to_numeric(series, errors="coerce")
+    if entry.get("module") is not None:
+        return get_transform(entry.get("name") or name)(numbers)
+    if name == "identity":
+        return numbers.copy()
+    if name == "multiply":
+        return get_transform(name)(numbers, factor=value)
+    if name == "divide":
+        return get_transform(name)(numbers, divisor=value or 1)
+    if name in ("add", "subtract"):
+        return get_transform(name)(numbers, value=value)
+    return get_transform(name)(numbers)
+
+
+class ApplyDialog(QtWidgets.QDialog):
+    """Asks for the columns, names and value one calculation needs, shows a preview, then applies it."""
+
+    def __init__(self, window, tile: Tile, parent=None):
+        super().__init__(parent or window)
+        self.window_ = window
+        self.tile = tile
+        self.kind = tile.extra["kind"]  # "single" or "multi"
+        self.frame = window.state.dataframe
+        self.columns = numeric_columns(self.frame)
+        self.setWindowTitle(tile.label)
+        self.setMinimumWidth(520)
+        layout = QtWidgets.QVBoxLayout(self)
+        about = QtWidgets.QLabel(tile.tip)
+        about.setWordWrap(True)
+        layout.addWidget(about)
+        form = QtWidgets.QFormLayout()
+        layout.addLayout(form)
+        self.value = None
+        self.inputs: list[QtWidgets.QComboBox] = []
+        self.outputs: list[QtWidgets.QLineEdit] = []
+        self.checks: QtWidgets.QListWidget | None = None
+        if self.kind == "multi":
+            spec: MultiTransform = tile.payload
+            guess = self._guess_columns(len(spec.inputs))
+            for position, label in enumerate(spec.inputs):
+                combo = QtWidgets.QComboBox()
+                combo.addItems(self.columns)
+                if guess:
+                    combo.setCurrentText(guess[position])
+                combo.currentTextChanged.connect(self._inputs_changed)
+                self.inputs.append(combo)
+                form.addRow(f"{label}:", combo)
+            for label in spec.outputs:
+                edit = QtWidgets.QLineEdit()
+                edit.textChanged.connect(self._refresh)
+                self.outputs.append(edit)
+                form.addRow(f"Name of the new column ({label}):" if len(spec.outputs) > 1
+                            else "Name of the new column:", edit)
+            self._inputs_changed()
+        else:
+            self.checks = QtWidgets.QListWidget()
+            self.checks.setMaximumHeight(130)
+            chosen = window._selected_column_name()
+            for name in self.columns:
+                item = QtWidgets.QListWidgetItem(name)
+                item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(QtCore.Qt.CheckState.Checked if name == chosen else QtCore.Qt.CheckState.Unchecked)
+                self.checks.addItem(item)
+            self.checks.itemChanged.connect(self._refresh)
+            form.addRow("Apply to these columns (tick one or more):", self.checks)
+            name = tile.extra["function_name"]
+            if name in VALUE_OPERATIONS:
+                self.value = QtWidgets.QDoubleSpinBox()
+                self.value.setRange(-1e12, 1e12)
+                self.value.setDecimals(6)
+                self.value.setValue(VALUE_OPERATIONS[name])
+                self.value.valueChanged.connect(self._refresh)
+                form.addRow("Value:", self.value)
+        layout.addWidget(QtWidgets.QLabel("Preview (first rows):"))
+        self.preview = QtWidgets.QTableWidget()
+        self.preview.setMaximumHeight(170)
+        self.preview.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        layout.addWidget(self.preview)
+        self.message = QtWidgets.QLabel("")
+        self.message.setWordWrap(True)
+        layout.addWidget(self.message)
+        buttons = QtWidgets.QDialogButtonBox()
+        self.apply_button = buttons.addButton("Apply", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton("Cancel", QtWidgets.QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.apply)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._refresh()
+
+    # --- input handling ---------------------------------------------------------------------
+
+    def _guess_columns(self, count: int) -> list[str]:
+        """First columns that differ, starting with the one the table cursor is in."""
+        if len(self.columns) < count:
+            return []
+        start = self.window_._selected_column_name()
+        order = ([start] if start in self.columns else []) + [c for c in self.columns if c != start]
+        return order[:count]
+
+    def _default_output_names(self) -> list[str]:
+        spec: MultiTransform = self.tile.payload
+        chosen = [c.currentText() for c in self.inputs]
+        if len(spec.outputs) == 1:
+            names = [f"{spec.label}: {' , '.join(chosen)}"]
+            names = [f"{chosen[0]} {self._symbol(spec)} {chosen[1]}"] if self._symbol(spec) else names
+        else:
+            names = [f"{out} ({chosen[0]})" for out in spec.outputs]
+        return [self.window_.unique_column_name(n) for n in names]
+
+    @staticmethod
+    def _symbol(spec: MultiTransform) -> str:
+        return {"sum_columns": "+", "difference_columns": "−", "product_columns": "×", "ratio_columns": "÷"}.get(spec.name, "")
+
+    def _inputs_changed(self, *_args) -> None:
+        for edit, name in zip(self.outputs, self._default_output_names()):
+            edit.blockSignals(True)
+            edit.setText(name)
+            edit.blockSignals(False)
+        self._refresh()
+
+    def checked_columns(self) -> list[str]:
+        return [self.checks.item(i).text() for i in range(self.checks.count())
+                if self.checks.item(i).checkState() == QtCore.Qt.CheckState.Checked]
+
+    def _show_table(self, headers: list[str], columns: list[list]) -> None:
+        self.preview.clear()
+        self.preview.setColumnCount(len(headers))
+        self.preview.setRowCount(PREVIEW_ROWS)
+        self.preview.setHorizontalHeaderLabels(headers)
+        for c, values in enumerate(columns):
+            for r in range(PREVIEW_ROWS):
+                text = ""
+                if r < len(values):
+                    v = values[r]
+                    text = f"{v:.6g}" if isinstance(v, (int, float, np.floating)) and pd.notna(v) else str(v)
+                self.preview.setItem(r, c, QtWidgets.QTableWidgetItem(text))
+
+    def _refresh(self, *_args) -> None:
+        if not hasattr(self, "message"):
+            return  # still being built
+        problem = ""
+        try:
+            if self.kind == "multi":
+                spec: MultiTransform = self.tile.payload
+                chosen = [c.currentText() for c in self.inputs]
+                arrays = [pd.to_numeric(self.frame[c], errors="coerce").to_numpy(dtype=float)[:200] for c in chosen]
+                results = spec.function(*arrays)
+                names = [e.text().strip() for e in self.outputs]
+                self._show_table(chosen + names, [list(a[:PREVIEW_ROWS]) for a in arrays]
+                                 + [list(np.asarray(r)[:PREVIEW_ROWS]) for r in results])
+                if len(set(chosen)) < len(chosen) and len(chosen) > 1:
+                    problem = "Pick two different columns."
+                elif any(not n for n in names) or len(set(names)) < len(names):
+                    problem = "Give every new column its own name."
+                elif any(n in self.frame.columns for n in names):
+                    problem = "A column with that name already exists; choose another name."
+            else:
+                columns = self.checked_columns()
+                if not columns:
+                    problem = "Tick at least one column."
+                    self._show_table([], [])
+                else:
+                    value = self.value.value() if self.value is not None else 0.0
+                    heads, cols = [], []
+                    for column in columns[:3]:
+                        heads += [column, f"{column} (new)"]
+                        cols += [list(pd.to_numeric(self.frame[column], errors="coerce").head(PREVIEW_ROWS)),
+                                 list(preview_single(self.tile.extra["entry"], self.frame[column], value).head(PREVIEW_ROWS))]
+                    self._show_table(heads, cols)
+        except Exception as exc:
+            problem = f"This cannot be calculated yet: {exc}"
+        self.message.setText(problem)
+        self.message.setStyleSheet("color:#b42318;" if problem else "")
+        self.apply_button.setEnabled(not problem)
+
+    # --- apply -------------------------------------------------------------------------------
+
+    def apply(self) -> None:
+        self.tile_applied = True
+        self.accept()
+        if self.kind == "multi":
+            spec: MultiTransform = self.tile.payload
+            self.window_.apply_multi_transform([c.currentText() for c in self.inputs], spec.name,
+                                               [e.text().strip() for e in self.outputs])
+        else:
+            value = self.value.value() if self.value is not None else 0.0
+            for column in self.checked_columns():
+                self.window_.transform_selected_column(self.tile.extra["index"], column, value=value)
+
+
+def multi_tile(spec: MultiTransform, numbers: int) -> Tile:
+    """The gallery tile of a calculation with several input and/or output columns."""
+    need = len(spec.inputs)
+    tip = (f"{spec.help}\nTakes {need} column(s): {', '.join(spec.inputs)}.\n"
+           f"Gives {len(spec.outputs)} new column(s): {', '.join(spec.outputs)}.")
+    return Tile(f"multi|{spec.name}", spec.label, spec.category, tile_icon(spec.label), tip, numbers >= need,
+                f"needs {need} number columns; your data has {numbers}", payload=spec, extra={"kind": "multi"})
+
+
+class TransformChooser(GalleryBase):
     """Two-pane picker. ``window`` is the main window, which applies the chosen operation."""
 
     def __init__(self, window, parent=None):
-        super().__init__(parent or window)
-        self.window = window
+        super().__init__("Transformation Gallery", "transform", parent or window)
+        self.window_ = window
         self.panel = window._simple_panel()
-        self.setWindowTitle("Transformation Gallery")
-        self.resize(820, 460)
-        outer = QtWidgets.QHBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
-        self.categories = QtWidgets.QListWidget()
-        self.categories.setFixedWidth(190)
-        self.categories.setStyleSheet(
-            "QListWidget{border:none;background:#f3f4f6;font-size:14px;}"
-            "QListWidget::item{padding:10px 8px;}"
-            "QListWidget::item:selected{background:#4f81bd;color:white;}")
-        right = QtWidgets.QVBoxLayout()
-        top = QtWidgets.QHBoxLayout()
-        top.setContentsMargins(10, 8, 10, 0)
-        top.addWidget(QtWidgets.QLabel("Apply to column:"))
-        self.column = QtWidgets.QComboBox()
-        top.addWidget(self.column, 1)
-        right.addLayout(top)
-        self.grid = QtWidgets.QListWidget()
-        self.grid.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
-        self.grid.setIconSize(TILE)
-        self.grid.setGridSize(QtCore.QSize(TILE.width() + 40, TILE.height() + 44))
-        self.grid.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
-        self.grid.setMovement(QtWidgets.QListView.Movement.Static)
-        self.grid.setWordWrap(True)
-        self.grid.setStyleSheet("QListWidget{border:none;background:white;}"
-                                "QListWidget::item:hover{background:#e6f0fb;}")
-        right.addWidget(self.grid, 1)
-        outer.addWidget(self.categories)
-        outer.addLayout(right, 1)
+        self.ICON = TILE
+        self.build()
 
-        names = list(window.state.dataframe.columns) if window.state.dataframe is not None else []
-        self.column.addItems([str(n) for n in names])
-        chosen = window._selected_column_name()
-        if chosen in names:
-            self.column.setCurrentIndex(names.index(chosen))
-
-        self.groups: dict[str, list[tuple[int, str, str, str]]] = {}
-        for index in range(self.panel.function.count()):
-            label = self.panel.function.itemText(index)
-            entry = self.panel.function.itemData(index) or {}
+    def build(self) -> None:
+        frame = self.window_.state.dataframe
+        numbers = len(numeric_columns(frame))
+        tiles = []
+        panel = self.panel
+        for index in range(panel.function.count()):
+            label = panel.function.itemText(index)
+            entry = panel.function.itemData(index) or {}
             key = entry.get("function_name", label) if isinstance(entry, dict) else label
-            short = self.panel.OPERATION_LABELS.get(label, self.panel.OPERATION_LABELS.get(key, label))
-            tip = self.panel.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole) or label
-            self.groups.setdefault(category_of(key, label), []).append((index, short, label, str(tip)))
-        for name in [*CATEGORIES, "Other"]:
-            if name in self.groups:
-                self.categories.addItem(name)
-        self.categories.currentTextChanged.connect(self.show_group)
-        self.grid.itemClicked.connect(self.choose)
-        if self.categories.count():
-            self.categories.setCurrentRow(0)
+            short = panel.OPERATION_LABELS.get(label, panel.OPERATION_LABELS.get(key, label))
+            tip = str(panel.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole) or label)
+            ok = numbers >= 1
+            tiles.append(Tile(f"one|{key}|{label}", FRIENDLY.get(label, FRIENDLY.get(key, label)),
+                              category_of(key, label), tile_icon(short), tip, ok,
+                              "load a column of numbers first", payload=None,
+                              extra={"kind": "single", "index": index, "function_name": key,
+                                     "entry": entry if isinstance(entry, dict) else {"function_name": key}}))
+        tiles += [multi_tile(spec, numbers) for spec in all_multi_transforms()]
+        self.set_tiles(tiles)
 
-    def show_group(self, name: str) -> None:
-        self.grid.clear()
-        for index, short, label, tip in self.groups.get(name, []):
-            item = QtWidgets.QListWidgetItem(tile_icon(short), FRIENDLY.get(label, FRIENDLY.get(short, label)))
-            item.setData(QtCore.Qt.ItemDataRole.UserRole, index)
-            item.setToolTip(tip)
-            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop)
-            self.grid.addItem(item)
-
-    def choose(self, item) -> None:
-        index = item.data(QtCore.Qt.ItemDataRole.UserRole)
-        column = self.column.currentText() or None
-        self.accept()
-        self.window.transform_selected_column(index, column)
+    def tile_chosen(self, tile: Tile) -> None:
+        dialog = ApplyDialog(self.window_, tile, self)
+        self._apply_dialog = dialog
+        if dialog.exec():
+            self.record_use(tile.key)
+            self.accept()

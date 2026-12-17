@@ -1844,6 +1844,13 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.clear()
         column = self._selected_column_name()
         self._add_menu_action(menu, "Transformation Gallery...", self.show_transform_chooser, "Ctrl+Shift+T")
+        from physplot.core.multi_transforms import all_multi_transforms
+
+        self._add_menu_action(menu, "Pipeline Builder...", self.show_pipeline_builder, "Ctrl+Shift+B")
+        several = menu.addMenu("Using two or more columns")
+        for spec in all_multi_transforms():
+            action = several.addAction(f"{spec.label}  ({spec.help})" if spec.help else spec.label)
+            action.triggered.connect(lambda _c=False, spec=spec: self.open_multi_transform(spec))
         menu.addSeparator()
         header = menu.addAction(f"Applies to: {column}" if column else "Load data first")
         header.setEnabled(False)
@@ -1856,17 +1863,86 @@ class MainWindow(QtWidgets.QMainWindow):
             action.setToolTip(f"{label}: {tip}" if tip else label)
             action.setEnabled(column is not None)
 
+    def show_pipeline_builder(self) -> None:
+        """Open the canvas where columns and modules are wired into a pipeline."""
+        from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+        self._pipeline_editor = PipelineEditor(self)
+        self._pipeline_editor.show()
+
+    def apply_pipeline(self, pipeline) -> list[str]:
+        """Run a wired pipeline: one new column per module output, one protocol row per module."""
+        self.sync_table_to_backend()
+        before = len(self.state.pp.workflow)
+        try:
+            added = pipeline.run(self.state.pp)
+        except Exception as exc:
+            self._error("Pipeline failed", exc)
+            return []
+        for index in range(before, len(self.state.pp.workflow)):
+            step = self.state.pp.workflow[index]
+            outputs = getattr(step, "outputs", None) or [getattr(step, "output", "")]
+            inputs = getattr(step, "input_columns", None) or [getattr(step, "input_column", "")]
+            self.state.transformations.append({"input": ", ".join(inputs), "function": step.function_name,
+                                               "params": "", "output": ", ".join(outputs)})
+            self._append_sequence("Transform", step.function_name, f"{', '.join(inputs)} -> {', '.join(outputs)}",
+                                  workflow_index=index)
+        self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
+        self.status.set_message(f"Pipeline applied: {len(added)} new column(s)")
+        self._refresh_all()
+        return added
+
+    def open_multi_transform(self, spec) -> None:
+        """Ask which columns a several-column calculation reads and what to call its results."""
+        from physplot_gui.widgets.transform_chooser import ApplyDialog, multi_tile, numeric_columns
+
+        tile = multi_tile(spec, len(numeric_columns(self.state.dataframe)))
+        if not tile.enabled:
+            QtWidgets.QMessageBox.information(self, spec.label, f"This needs more columns: {tile.reason}.")
+            return
+        self._multi_dialog = ApplyDialog(self, tile)
+        self._multi_dialog.open()
+
     def show_transform_chooser(self) -> None:
         """Open the Origin-style gallery of calculations: categories left, big tiles right."""
         from physplot_gui.widgets.transform_chooser import TransformChooser
 
         self._transform_chooser = TransformChooser(self)
         self._transform_chooser.show()
+        self._transform_chooser.search.setFocus()
 
-    def transform_selected_column(self, index: int, column: str | None = None) -> None:
+    def unique_column_name(self, name: str) -> str:
+        """``name``, or ``name (2)``, ``name (3)``... when a column of that name exists."""
+        existing = {str(c) for c in self.state.dataframe.columns} if self.state.dataframe is not None else set()
+        candidate, number = name, 2
+        while candidate in existing:
+            candidate, number = f"{name} ({number})", number + 1
+        return candidate
+
+    def apply_multi_transform(self, input_columns: list[str], function_name: str, outputs: list[str]) -> None:
+        """Run a calculation with several input and/or output columns and record it in the protocol.
+
+        See :mod:`physplot.core.multi_transforms`. Errors are shown in plain words.
+        """
+        self.sync_table_to_backend()
+        try:
+            self.state.pp.transform_many(input_columns, function_name, outputs)
+            workflow_index = len(self.state.pp.workflow) - 1 if self.state.pp.workflow else None
+            self.state.transformations.append({"input": ", ".join(input_columns), "function": function_name,
+                                               "params": "", "output": ", ".join(outputs)})
+            self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
+            self._append_sequence("Transform", function_name, f"{', '.join(input_columns)} -> {', '.join(outputs)}",
+                                  workflow_index=workflow_index)
+            self.status.set_message("Transformation applied")
+            self._refresh_all()
+        except Exception as exc:
+            self._error("Transformation failed", exc)
+
+    def transform_selected_column(self, index: int, column: str | None = None, value: float | None = None) -> None:
         """Apply operation ``index`` of the Function list to a column (asks for a value if needed).
 
-        ``column`` defaults to the column the table cursor is in.
+        ``column`` defaults to the column the table cursor is in. A ``value`` given by the caller
+        replaces the question for multiply, divide, add and subtract.
         """
         panel = self._simple_panel()
         column = column or self._selected_column_name()
@@ -1877,14 +1953,15 @@ class MainWindow(QtWidgets.QMainWindow):
         if position >= 0:
             panel.input_column.setCurrentIndex(position)
         name = panel._function_name()
-        value = 0.0
-        if name in {"multiply", "divide", "add", "subtract"}:
+        if value is not None:
+            pass
+        elif name in {"multiply", "divide", "add", "subtract"}:
             value, ok = QtWidgets.QInputDialog.getDouble(
                 self, "Value", f"{panel.function.currentText()}: type the value", 1.0 if name in {"multiply", "divide"} else 0.0,
                 -1e12, 1e12, 6)
             if not ok:
                 return
-        panel.offset.setText(str(value))
+        panel.offset.setText(str(value if value is not None else 0.0))
         panel.output_column.setCurrentText("")
         panel._apply()
 
@@ -1894,6 +1971,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._plot_chooser = PlotChooser(self._simple_panel(), self)
         self._plot_chooser.show()
+        self._plot_chooser.search.setFocus()
 
     def _fill_choose_plot_menu(self) -> None:
         """*Plot > Choose a plot*: panel 3's gallery as menus, one per tab."""
