@@ -713,7 +713,7 @@ class SimpleModePanel(QtWidgets.QWidget):
         # Groups are set up in their own dialog, not by typing into the sheet.
         self.groups_button = QtWidgets.QPushButton("Groups…")
         self.groups_button.setToolTip("Choose which rows form each group (one curve or panel per group).")
-        self.groups_button.clicked.connect(self._open_groups)
+        self.groups_button.clicked.connect(lambda _c=False: self._open_groups())
 
         # Left column: what to plot, as a gallery of clickable plot pictures.
         layout.addWidget(self.gallery, 1, 0, 4, 2)
@@ -1005,9 +1005,15 @@ class SimpleModePanel(QtWidgets.QWidget):
         group_column = getattr(self.actions, "group_column", lambda: None)()
         return required and group_column is None
 
-    def _open_groups(self) -> bool:
+    def _open_groups(self, then=None) -> bool:
+        """Show *Group Setup* beside the table; ``then`` runs once the groups are applied."""
         opener = getattr(self.actions, "open_group_setup", None)
-        return bool(opener and opener())
+        if opener is None:
+            return False
+        try:
+            return bool(opener(then=then))
+        except TypeError:  # an actions object whose open_group_setup takes no callback
+            return bool(opener())
 
     def _gallery_plot_chosen(self, plotter_id: str, plot_type: str) -> None:
         """A gallery picture was clicked: select it, fill in its roles and draw it at once."""
@@ -1019,7 +1025,9 @@ class SimpleModePanel(QtWidgets.QWidget):
         if not self.select_plot_type(plot_type):
             return
         self._plot_type_chosen()
-        if self._needs_groups(plotter_id, plot_type) and not self._open_groups():
+        if self._needs_groups(plotter_id, plot_type):
+            # The groups are chosen in a panel beside the table; the plot is drawn after Apply.
+            self._open_groups(then=lambda: self._gallery_plot_chosen(plotter_id, plot_type))
             return
         self._generate_plot()
         self.gallery.set_current(plotter_id, plot_type)

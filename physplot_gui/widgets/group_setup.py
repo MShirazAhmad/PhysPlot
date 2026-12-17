@@ -1,15 +1,16 @@
 """Group Setup: decide which rows belong to which group, outside the data sheet.
 
 Plots such as *overlay by group* or *subplots by group* draw one curve or panel per group.
-Instead of typing group names into a column of the table, the dialog offers two ways:
+Instead of typing group names into a column of the table, a panel beside the table (in the
+main window, not a separate window) offers two ways:
 
 * **By a column**: use a column that already holds the group names. The dialog lists
   the groups it finds and how many rows each has.
 * **By rows**: give each group a name and a row range (*A: rows 1–4, B: rows 5–8*).
   PhysPlot then writes a *Group* column for you.
 
-The dialog only collects the choice; :meth:`GroupSetupDialog.result_spec` returns it and
-the main window applies and records it (one *Set Groups* protocol row).
+The panel only collects the choice; :meth:`GroupSetupDialog.result_spec` returns it and
+``on_apply(spec)`` (the main window) applies and records it (one *Set Groups* protocol row).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import pandas as pd
 
 from physplot.qt_compat import QtCore, QtWidgets
+from physplot_gui.widgets.side_panel import SidePanel
 
 
 def _clean(values: pd.Series) -> pd.Series:
@@ -30,19 +32,20 @@ def group_summary(values: pd.Series) -> list[tuple[str, int]]:
     return [(str(name), int(count)) for name, count in values.value_counts(sort=False).items()]
 
 
-class GroupSetupDialog(QtWidgets.QDialog):
-    """Choose groups by an existing column or by row ranges."""
+class GroupSetupDialog(SidePanel):
+    """Choose groups by an existing column or by row ranges (a side panel of the main window)."""
 
-    def __init__(self, dataframe: pd.DataFrame, current_group_column: str | None = None, parent=None, roles=None):
-        super().__init__(parent)
-        self.setWindowTitle("Group Setup")
-        self.resize(560, 420)
+    def __init__(self, dataframe: pd.DataFrame, current_group_column: str | None = None, parent=None, roles=None,
+                 on_apply=None):
+        super().__init__(parent, "Group Setup")
+        self.on_apply = on_apply
         self.dataframe = dataframe
         self.rows = len(dataframe.index)
-        layout = QtWidgets.QVBoxLayout(self)
+        layout = self.body
         intro = QtWidgets.QLabel(
             "Plots by group draw one curve (or panel) per group. Choose how rows are grouped."
         )
+        intro.setObjectName("Muted")
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
@@ -61,7 +64,8 @@ class GroupSetupDialog(QtWidgets.QDialog):
             if roles.get(column, "Ignore") in ("Ignore", "Group", "Label"):
                 self.column.addItem(str(column), column)
         self.column_groups = QtWidgets.QListWidget()
-        self.column_groups.setMaximumHeight(110)
+        self.column_groups.setObjectName("SideList")
+        self.column_groups.setMaximumHeight(130)
         column_layout.addWidget(self.column)
         column_layout.addWidget(self.column_groups)
         layout.addWidget(column_box)
@@ -87,15 +91,20 @@ class GroupSetupDialog(QtWidgets.QDialog):
         layout.addWidget(rows_box)
 
         self.message = QtWidgets.QLabel("")
-        self.message.setStyleSheet("color: #b91c1c;")
+        self.message.setObjectName("Problem")
+        self.message.setWordWrap(True)
         layout.addWidget(self.message)
-        box = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel
-        )
-        box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText("Apply Groups")
-        box.accepted.connect(self._accept)
-        box.rejected.connect(self.reject)
-        layout.addWidget(box)
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch(1)
+        cancel = QtWidgets.QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+        self.apply_button = QtWidgets.QPushButton("Apply Groups")
+        self.apply_button.setProperty("primary", True)
+        self.apply_button.setDefault(True)
+        self.apply_button.clicked.connect(self._accept)
+        row.addWidget(cancel)
+        row.addWidget(self.apply_button)
+        layout.addLayout(row)
 
         self.column.currentIndexChanged.connect(self._show_column_groups)
         self.by_column.toggled.connect(lambda on: column_box.setEnabled(on))
@@ -220,3 +229,5 @@ class GroupSetupDialog(QtWidgets.QDialog):
             self.message.setText(str(exc))
             return
         self.accept()
+        if self.on_apply is not None:
+            self.on_apply(spec)
