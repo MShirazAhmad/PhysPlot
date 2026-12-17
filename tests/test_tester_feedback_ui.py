@@ -157,6 +157,23 @@ def test_group_dialog_requires_every_row_and_hides_plotted_columns():
     app.processEvents()
 
 
+def test_group_dialog_refuses_names_the_protocol_cannot_store():
+    from physplot_gui.widgets.group_setup import GroupSetupDialog
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    frame = pd.DataFrame({"t": [1, 2, 3, 4], "v": [1, 2, 3, 4]})
+    dialog = GroupSetupDialog(frame, None, roles={"t": "X", "v": "Y"})
+    dialog.by_rows.setChecked(True)
+    for bad in ("A;B", "run: 1"):
+        dialog.ranges.item(0, 0).setText(bad)
+        with pytest.raises(ValueError, match="cannot contain"):
+            dialog.result_spec()
+    dialog.ranges.item(0, 0).setText("run 1")
+    assert dialog.result_spec()["ranges"][0][0] == "run 1"
+    dialog.close()
+    app.processEvents()
+
+
 def _plot_canvas(window, plotter="basic", plot_type="scatter"):
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
@@ -235,6 +252,11 @@ def test_unit_edge_cases():
     assert unit_html("$\\mu$A") == "μA"
     assert unit_html("V_{max}") == "V<sub>max</sub>"
     assert label_mathtext("Sample (run_1)") == "Sample (run_1)"
+    # a degree sign written the LaTeX way, and indices after a Greek letter
+    assert unit_html("^\\circ C") == "°C"
+    assert unit_mathtext("^{\\circ}C") == "$\\mathregular{^{\\circ}C}$"
+    assert unit_html("\\mu_0") == "μ<sub>0</sub>"
+    assert unit_mathtext("\\mu_0") == "$\\mathregular{\\mu{}_{0}}$"
 
 
 def test_deleting_a_column_keeps_placeholder_names_unique(window):

@@ -190,6 +190,9 @@ class GroupSetupDialog(QtWidgets.QDialog):
                 raise ValueError(f"Group {row + 1}: rows must be whole numbers.") from None
             if not name:
                 raise ValueError(f"Group {row + 1} needs a name.")
+            if ";" in name or ":" in name:
+                # The protocol step stores the groups as "A: 1-4; B: 5-end".
+                raise ValueError(f"Group '{name}': a name cannot contain ':' or ';'.")
             if not 1 <= start <= stop <= self.rows:
                 raise ValueError(f"Group '{name}': rows must run from 1 to {self.rows}, first ≤ last.")
             for index in range(start - 1, stop):

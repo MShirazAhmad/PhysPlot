@@ -45,9 +45,11 @@ _NAMES = "|".join(sorted([*GREEK, *SYMBOLS], key=len, reverse=True)).replace("%"
 _COMMAND_RE = re.compile(rf"\\({_NAMES}) ?")
 # ``^`` anywhere; ``_`` only after a one-letter symbol (T_0, V_{max}), so a name such as
 # ``run_1`` is not turned into a subscript.
-_SCRIPT_RE = re.compile(r"(\^|(?:(?<=^[A-Za-z])|(?<=[^A-Za-z0-9][A-Za-z]))_)(\{[^{}]*\}|-?[0-9]+(?:/[0-9]+)?|[A-Za-z+\-])")
+_SCRIPT_RE = re.compile(r"(\^|(?:(?<=^[A-Za-zα-ωΑ-Ω])|(?<=[^A-Za-z0-9α-ωΑ-Ω][A-Za-zα-ωΑ-Ω])|(?<=\{\}))_)(\{[^{}]*\}|-?[0-9]+(?:/[0-9]+)?|[A-Za-z+\-])")
+# ``^\\circ`` / ``^{\\circ}`` is the LaTeX way to write a degree sign; it means ``\\circ`` here.
+_DEGREE_POWER_RE = re.compile(r"\^\s*\{?\s*\\(?:circ|degree)\s*\}?")
 _OHM_RE = re.compile(r"\bohms?\b", re.IGNORECASE)
-_CODES_RE = re.compile(rf"\\({_NAMES})|\^|(?:(?<=^[A-Za-z])|(?<=[^A-Za-z0-9][A-Za-z]))_|\bohms?\b", re.IGNORECASE)
+_CODES_RE = re.compile(rf"\\({_NAMES})|\^|(?:(?<=^[A-Za-zα-ωΑ-Ω])|(?<=[^A-Za-z0-9α-ωΑ-Ω][A-Za-zα-ωΑ-Ω])|(?<=\{{\}}))_|\bohms?\b", re.IGNORECASE)
 
 
 def has_unit_codes(unit: str | None) -> bool:
@@ -57,7 +59,7 @@ def has_unit_codes(unit: str | None) -> bool:
 
 def _plain(unit: str) -> str:
     """Replace the letter and symbol codes by their characters (powers untouched)."""
-    unit = str(unit).replace("$", "")
+    unit = _DEGREE_POWER_RE.sub(r"\\circ", str(unit).replace("$", ""))
     unit = _OHM_RE.sub("Ω", unit)
 
     def command(match: re.Match) -> str:
@@ -96,7 +98,8 @@ def unit_mathtext(unit: str) -> str:
     """
     if not has_unit_codes(unit):
         return unit
-    text = _COMMAND_RE.sub(lambda m: f"\\{m.group(1)}{{}}", str(unit).replace("$", ""))
+    text = _DEGREE_POWER_RE.sub(r"\\circ", str(unit).replace("$", ""))
+    text = _COMMAND_RE.sub(lambda m: f"\\{m.group(1)}{{}}", text)
     text = _OHM_RE.sub(r"\\Omega", text)
     text = text.replace("\\degree{}", "^{\\circ}").replace("\\circ{}", "^{\\circ}").replace("\\degree", "^{\\circ}")
     text = _SCRIPT_RE.sub(lambda m: f"{m.group(1)}{{{m.group(2).strip('{}')}}}", text)
