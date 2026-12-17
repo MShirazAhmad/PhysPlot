@@ -51,6 +51,7 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
                       | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
                       | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
         self.setPos(*node["pos"])
+        self.setZValue(2)  # boxes (and their dots) above the wires so a wired dot can still be grabbed
         if node["kind"] == "column":
             title, sub = node["column"], "column"
         else:
@@ -112,7 +113,8 @@ class WireItem(QtWidgets.QGraphicsPathItem):
         self.label.setBrush(QtGui.QColor("#f2f2f2"))
         self.label.setScale(0.85)
         self.label.setZValue(2)
-        self.update_path()
+        if target is not None:  # a wire still being dragged has no end yet
+            self.update_path()
 
     def update_path(self, end: QtCore.QPointF | None = None) -> None:
         a = self.source.center()

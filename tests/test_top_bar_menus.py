@@ -198,3 +198,35 @@ def test_pipeline_builder_wires_modules_and_runs(tmp_path):
     assert len(win.state.dataframe.columns) == before + 1  # only the final result stays
     assert len(win.state.pp.workflow) >= 2
     win.close()
+
+
+def test_pipeline_builder_wires_by_mouse_drag():
+    """Real press-move-release on the canvas, as a hand does it (a drag from a dot once crashed the app)."""
+    from physplot.qt_compat import QtGui as _QtGui
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    win = _window()
+    editor = PipelineEditor(win)
+    editor.show()
+    column = editor.add_node("column", win.state.dataframe.columns[0])
+    module = editor.add_node("module", "log10")
+    out = editor.node_items[column].out_ports[0]
+    target = editor.node_items[module].in_ports[0]
+
+    from PyQt6.QtTest import QTest
+
+    view = editor.view
+
+    def at(port):
+        return view.mapFromScene(port.scenePos())
+
+    QTest.mousePress(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=at(out))
+    assert editor.scene.drag is not None
+    QTest.mouseMove(view.viewport(), at(target))
+    QTest.mouseRelease(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=at(target))
+    assert editor.scene.drag is None and editor.pipeline.edges == [(column, 0, module, 0)]
+    # picking up the wire at the input removes it
+    QTest.mousePress(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=at(target))
+    QTest.mouseRelease(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=at(target))
+    assert editor.pipeline.edges == []
+    win.close()
