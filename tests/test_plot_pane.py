@@ -148,3 +148,39 @@ def test_sidebar_buttons_press_and_release_the_tools():
     assert buttons["transform"].isChecked() and not buttons["import"].isChecked()
     win.close()
     APP.processEvents()
+
+
+def test_tables_like_excel_sheets():
+    import pandas as pd
+
+    win = _window()
+    assert win.sheet_bar.names() == ["Table1"]
+    win.central_table.table.item(1, 1).setText("7")
+    win.central_table.table_edited.emit()
+    index = win.new_sheet()  # a blank Table2, opened
+    assert win.sheet_bar.names() == ["Table1", "Table2"] and win._sheet_index == index
+    assert win.state is win.sheets[1]["state"] and win.state.row_count == 0
+    # work on Table2 only: Table1 keeps its data
+    win.state.load_dataframe(pd.DataFrame({"a": [1.0, 2, 3]}), name="Table2")
+    win.central_table.set_dataframe(win.state.dataframe, win.state.roles)
+    win.rename_sheet(1, "Peaks")
+    assert win.sheet_bar.names() == ["Table1", "Peaks"]
+    win.rename_sheet(1, "table1")  # a name already taken is refused
+    assert win.sheet_bar.names()[1] == "Peaks"
+    win.switch_sheet(0)
+    assert win.state is win.sheets[0]["state"] and list(win.state.dataframe.columns)[:2] == ["t (s)", "v (V)"]
+    assert str(win.state.dataframe["v (V)"].iloc[0]) in ("7", "7.0")
+    win.switch_sheet(1)
+    assert list(win.state.dataframe.columns) == ["a"]
+    frame = win.sheet_frame(1)
+    assert frame.shape == (3, 1)
+    win.duplicate_sheet(1)
+    assert win.sheet_bar.names()[-1] == "Peaks copy"
+    # a calculation lands in the open table only
+    win.switch_sheet(1)
+    win.apply_multi_transform(["a", "a"], "sum_columns", ["a+a"])
+    assert "a+a" in win.state.dataframe.columns
+    win.switch_sheet(0)
+    assert "a+a" not in win.state.dataframe.columns
+    win.close()
+    APP.processEvents()

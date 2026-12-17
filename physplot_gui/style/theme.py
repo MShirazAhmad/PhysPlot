@@ -148,6 +148,13 @@ QHeaderView::section {
     padding: 4px;
     font-weight: 700;
 }
+QScrollBar:horizontal { height: 12px; background: transparent; margin: 0; border: none; }
+QScrollBar:vertical { width: 12px; background: transparent; margin: 0; border: none; }
+QScrollBar::handle:horizontal { background: #c3cbd8; border-radius: 5px; min-width: 36px; margin: 2px; }
+QScrollBar::handle:vertical { background: #c3cbd8; border-radius: 5px; min-height: 36px; margin: 2px; }
+QScrollBar::handle:horizontal:hover, QScrollBar::handle:vertical:hover { background: #9aa6b8; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QTabBar::tab {
     background: #ffffff;
     border: 1px solid #d4d9e1;

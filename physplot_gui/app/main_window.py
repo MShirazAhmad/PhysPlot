@@ -708,6 +708,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setAcceptDrops(True)
         self._build_ui()
         self._bootstrap_blank_table()
+        self.sheets = [{"name": "Table1", "state": self.state}]
+        self._sheet_index = 0
+        self.sheet_bar.add_tab("Table1")
         self._refresh_all()
         # macOS hides a top-level menu that is empty, so fill them once now (they refresh when opened)
         self._fill_data_menu()
@@ -763,7 +766,22 @@ class MainWindow(QtWidgets.QMainWindow):
         self._side_current = None
         self.top_split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         self.top_split.setChildrenCollapsible(False)
-        self.top_split.addWidget(self.central_table)
+        from physplot_gui.widgets.sheet_bar import SheetBar
+
+        self.sheet_bar = SheetBar()
+        self.table_area = QtWidgets.QWidget()
+        area = QtWidgets.QVBoxLayout(self.table_area)
+        area.setContentsMargins(0, 0, 0, 0)
+        area.setSpacing(0)
+        area.addWidget(self.central_table, 1)
+        area.addWidget(self.sheet_bar, 0)
+        self.sheet_bar.current_changed.connect(self.switch_sheet)
+        self.sheet_bar.add_requested.connect(lambda: self.new_sheet())
+        self.sheet_bar.renamed.connect(self.rename_sheet)
+        self.sheet_bar.delete_requested.connect(self.delete_sheet)
+        self.sheet_bar.duplicate_requested.connect(self.duplicate_sheet)
+        self.sheet_bar.export_requested.connect(self.export_sheet)
+        self.top_split.addWidget(self.table_area)
         self.top_split.addWidget(self.side_stack)
         self.top_split.setStretchFactor(0, 1)
         self.top_split.splitterMoved.connect(lambda *_a: self._save_layout())
@@ -1262,6 +1280,182 @@ class MainWindow(QtWidgets.QMainWindow):
         :param url: The address to open.
         """
         QtGui.QDesktopServices.openUrl(QtCore.QUrl(url))
+
+    # tables (sheets) ----------------------------------------------------------------------------------
+
+    def _unique_sheet_name(self, wanted: str | None = None) -> str:
+        taken = {sheet["name"].lower() for sheet in self.sheets}
+        if wanted:
+            name, number = wanted, 2
+            while name.lower() in taken:
+                name, number = f"{wanted} ({number})", number + 1
+            return name
+        number = len(self.sheets) + 1
+        while f"table{number}" in taken:
+            number += 1
+        return f"Table{number}"
+
+    def new_sheet(self, df: pd.DataFrame | None = None, name: str | None = None, roles: dict | None = None) -> int:
+        """Add a table (a blank one, or ``df``), name it Table2, Table3 ... and open it."""
+        from .gui_state import GuiState
+
+        state = GuiState()
+        state.mode = self.state.mode
+        if df is None:
+            df = pd.DataFrame("", index=range(17), columns=[f"Column {i}" for i in range(1, 20)])
+        sheet_name = self._unique_sheet_name(name)
+        state.load_dataframe(df, name=sheet_name)
+        for column, role in (roles or {}).items():
+            if column in state.dataframe.columns and role and role != "Ignore":
+                state.set_role(column, role)
+        self.sheets.append({"name": sheet_name, "state": state})
+        index = len(self.sheets) - 1
+        self.sheet_bar.add_tab(sheet_name)
+        self.switch_sheet(index)
+        return index
+
+    def switch_sheet(self, index: int) -> None:
+        """Open table ``index``: every calculation, plot and export now works on it."""
+        if not 0 <= index < len(self.sheets):
+            return
+        if index != getattr(self, "_sheet_index", 0):
+            try:
+                self.sync_table_to_backend()  # keep what was typed in the table being left
+            except Exception:
+                pass
+            self._live_spec = None
+            if self._side_current is not None:
+                self.close_side_panel()  # galleries and forms hold the columns of the table they opened on
+            self._sheet_index = index
+            self.state = self.sheets[index]["state"]
+            self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
+            self._active_loader_entry = None
+            self._refresh_all()
+            self.status.set_message(f"{self.sheets[index]['name']} opened")
+        self.sheet_bar.set_current(index)
+
+    def rename_sheet(self, index: int, name: str) -> None:
+        name = name.strip()
+        if not name or not 0 <= index < len(self.sheets):
+            return
+        if any(i != index and s["name"].lower() == name.lower() for i, s in enumerate(self.sheets)):
+            self.status.set_message(f"Another table is already called “{name}”.")
+            return
+        self.sheets[index]["name"] = name
+        self.sheet_bar.set_name(index, name)
+        self.status.set_message(f"Table renamed to {name}")
+
+    def delete_sheet(self, index: int) -> None:
+        if len(self.sheets) <= 1:
+            self.status.set_message("Keep at least one table: this is the last one.")
+            return
+        sheet = self.sheets[index]
+        filled = sheet["state"].row_count or (index == self._sheet_index and self.state.row_count)
+        if filled:
+            answer = QtWidgets.QMessageBox.question(
+                self, "Delete table", f"Delete “{sheet['name']}” and its data? This cannot be undone.",
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No)
+            if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+        was_open = index == self._sheet_index
+        self.sheets.pop(index)
+        self.sheet_bar.remove_tab(index)
+        if was_open:
+            self._sheet_index = -1  # the table that was open is gone: nothing to save from it
+            target = min(index, len(self.sheets) - 1)
+            self.state = self.sheets[target]["state"]
+            self._sheet_index = target
+            self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
+            self._live_spec = None
+            self._refresh_all()
+        else:
+            self._sheet_index = self._sheet_index - 1 if index < self._sheet_index else self._sheet_index
+        self.sheet_bar.set_current(self._sheet_index)
+
+    def duplicate_sheet(self, index: int) -> None:
+        if index == self._sheet_index:
+            self.sync_table_to_backend()
+        source = self.sheets[index]
+        self.new_sheet(source["state"].dataframe.copy(), name=f"{source['name']} copy", roles=source["state"].roles)
+
+    def sheet_frame(self, index: int) -> pd.DataFrame:
+        """The data of table ``index`` without its blank padding rows and columns."""
+        if index == self._sheet_index:
+            self.sync_table_to_backend()
+        frame = self.sheets[index]["state"].dataframe.copy()
+        blank = frame.replace("", np.nan).isna().all(axis=0)
+        frame = frame.loc[:, ~blank]
+        keep = ~frame.replace("", np.nan).isna().all(axis=1)
+        return frame.loc[keep]
+
+    def export_sheet(self, index: int) -> None:
+        """Save one table as .csv or .xlsx (its name becomes the suggested file name)."""
+        frame = self.sheet_frame(index)
+        name = self.sheets[index]["name"]
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "Export table", f"{name}.csv", "CSV (*.csv);;Excel (*.xlsx);;Tab separated (*.tsv)")
+        if not path:
+            return
+        try:
+            if path.lower().endswith(".xlsx"):
+                frame.to_excel(path, index=False, sheet_name=name[:31])
+            else:
+                frame.to_csv(path, index=False, sep="\t" if path.lower().endswith(".tsv") else ",")
+            self.status.set_message(f"{name} saved to {path}")
+        except Exception as exc:
+            self._error("Export failed", exc)
+
+    def export_all_tables(self) -> None:
+        """Save every table as a sheet of one Excel file."""
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Export all tables", "tables.xlsx", "Excel (*.xlsx)")
+        if not path:
+            return
+        try:
+            used = set()
+            with pd.ExcelWriter(path) as writer:
+                for index, sheet in enumerate(self.sheets):
+                    title = re.sub(r"[\[\]:*?/\\]", "_", sheet["name"])[:31] or f"Table{index + 1}"
+                    while title.lower() in used:
+                        title = (title[:28] + f"_{index + 1}")[:31]
+                    used.add(title.lower())
+                    self.sheet_frame(index).to_excel(writer, index=False, sheet_name=title)
+            self.status.set_message(f"{len(self.sheets)} table(s) saved to {path}")
+        except Exception as exc:
+            self._error("Export failed", exc)
+
+    def import_tables_from_excel(self) -> None:
+        """Open every sheet of an Excel file as its own table."""
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Import tables", "", "Excel (*.xlsx *.xls)")
+        if not path:
+            return
+        try:
+            book = pd.read_excel(path, sheet_name=None)
+        except Exception as exc:
+            self._error("Import failed", exc)
+            return
+        for name, frame in book.items():
+            self.new_sheet(frame, name=str(name))
+        self.status.set_message(f"{len(book)} table(s) imported from {Path(path).name}")
+
+    def import_into_new_table(self, loader="auto") -> None:
+        """Import a file into a new table, leaving the open one alone."""
+        previous = self._sheet_index
+        index = self.new_sheet()
+        before = self.state.current_file
+        self.import_data(loader)
+        if self.state.current_file == before:  # cancelled or failed: take the empty table away again
+            self.sheets.pop(index)
+            self.sheet_bar.remove_tab(index)
+            self._sheet_index = -1
+            self.state = self.sheets[previous]["state"]
+            self._sheet_index = previous
+            self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
+            self.sheet_bar.set_current(previous)
+            self._refresh_all()
+        else:
+            if self.state.current_file is not None:  # the table takes the file's name
+                self.rename_sheet(index, self._unique_sheet_name(self.state.current_file.stem))
 
     def _bootstrap_blank_table(self) -> None:
         """Load an empty 17-row by 19-column table as the "Untitled" dataset.
@@ -1886,6 +2080,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self._add_menu_action(menu, "Import Folder...", self.import_folder)
         self._add_menu_action(menu, "Export Data...", self.export_data)
         menu.addSeparator()
+        tables = menu.addMenu("Tables")
+        self._add_menu_action(tables, "New table", lambda: self.new_sheet(), "Ctrl+T")
+        self._add_menu_action(tables, "Import a file into a new table...", self.import_into_new_table)
+        self._add_menu_action(tables, "Import tables from an Excel file...", self.import_tables_from_excel)
+        self._add_menu_action(tables, "Export this table...", lambda: self.export_sheet(self._sheet_index))
+        self._add_menu_action(tables, "Export all tables to one Excel file...", self.export_all_tables)
+        menu.addSeparator()
         sub = menu.addMenu("Import with a specific loader")
         for entry in self.backend_loader_entries():
             action = self._add_menu_action(sub, entry["display_name"], lambda e=entry: self.import_data(e))
@@ -1977,6 +2178,7 @@ class MainWindow(QtWidgets.QMainWindow):
         rail.add_tool("import", "1  Import", "Open a file or folder, or pick a loader", nr.icon_import,
                       self.show_import_panel, self.close_side_panel,
                       [("Open a data file…", "Pick a file", lambda: self.import_data("auto")),
+                       ("Into a new table…", "Open a file as its own table (Table2 ...)", self.import_into_new_table),
                        ("Open a folder…", "Load every file in a folder", self.import_folder),
                        ("Save the table…", "Export the current table", self.export_data)])
         rail.add_tool("transform", "2  Transform", "The gallery of calculations", nr.icon_transform,
@@ -3510,6 +3712,7 @@ class MainWindow(QtWidgets.QMainWindow):
         :param figure: The Matplotlib figure to show.
         :param title: The tab title; callers pass ``"<plotter id>: <plot type>"``.
         """
+        figure._physplot_state = self.state  # edits later find their step in the table that drew it
         editor = self._open_figure_editor(figure)
         if editor is None:  # replaced in tests
             return
@@ -3556,7 +3759,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _plot_step_of(self, figure):
         """The ``PlotModuleStep`` that drew ``figure``, or ``None``."""
         index = getattr(figure, "_physplot_workflow_index", None)
-        workflow = self.state.pp.workflow
+        workflow = getattr(figure, "_physplot_state", self.state).pp.workflow
         if not isinstance(index, int) or not 0 <= index < len(workflow):
             return None
         step = workflow[index]
@@ -3576,7 +3779,7 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             step.config.pop("edits", None)
         index = figure._physplot_workflow_index
-        for row in self.state.timeline:
+        for row in getattr(figure, "_physplot_state", self.state).timeline:
             if index in (row.get("workflow_indices") or []):
                 row["code"] = self._sequence_code_for_indices(row["workflow_indices"])
         self._schedule_timeline_refresh()
@@ -3621,7 +3824,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         key = text_key(figure, text)
         index = getattr(figure, "_physplot_workflow_index", None)
-        workflow = self.state.pp.workflow
+        workflow = getattr(figure, "_physplot_state", self.state).pp.workflow
         if key is None or not isinstance(index, int) or not 0 <= index < len(workflow):
             self.status.set_message("Text changed in this plot (not recorded in the protocol)")
             return
