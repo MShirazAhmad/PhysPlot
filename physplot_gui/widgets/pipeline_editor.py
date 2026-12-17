@@ -1,23 +1,20 @@
-"""*Transform > Pipeline Builder...*: a block diagram of the whole workflow, drawn like a Simulink model.
+"""*Transform > Pipeline Builder...*: build a calculation (or a whole workflow) out of blocks.
 
-Left, a **library browser** (categories, then big block pictures; search on top). Right, the
-**diagram**: double-click a block in the library to put it on the canvas, then drag from the dot on
-the right of a block to a dot on the left of another to wire them. Blocks:
+Left, a **library** (search, categories, block cards). Right, the **canvas**: double-click a block in
+the library to add it. Every block is a card you edit in place:
 
-* **Sources**: a column of the data, a fixed number (``num = 4``), and *Import data* (a file);
-* **Math**: every transformation module (built in, plugin, several-column) and every
-  transformation you saved;
-* **Outputs**: *Plot* (optional) and *Export data*. A pipeline may have neither.
+* **inputs**: pick a column from the drop-down on the card, or drag from another block's output dot
+  to this block's input dot;
+* **outputs**: type the name of the new column, or drag the output dot to the next block;
+* a **Number** block holds a fixed value, **Import data** reads a file, **Plot** (optional) draws two
+  columns, **Export data** saves the table.
 
-The wires show the first value passing through. *Run pipeline* imports, calculates, plots and
-exports in that order. *Save as my transformation...* turns the diagram into one new block that
-appears in the library (and in the other screens) and can be used inside later diagrams, so the
-library grows with your work. The model is :mod:`physplot.core.pipeline`.
+Below the canvas the whole calculation is printed as one equation, with copy buttons. *Run* imports,
+calculates, plots and exports in that order. *Save as my transformation* turns the diagram into one
+new block in the library, usable inside later diagrams. The model is :mod:`physplot.core.pipeline`.
 """
 
 from __future__ import annotations
-
-from pathlib import Path
 
 from physplot.core import pipeline as pl
 from physplot.core.pipeline import VALUE_PARAMS, Pipeline, find_spec, module_specs
@@ -27,13 +24,23 @@ from physplot_gui.widgets.transform_chooser import FRIENDLY, category_of, numeri
 LIB_ORDER = ["Sources", "Basic", "Logs and powers", "Trigonometry", "Calculate", "Calculus", "Coordinates",
              "Plugins", "My transformations", "Outputs"]
 PLOT_TYPES = [("scatter_line", "Points joined by a line"), ("line", "A line"), ("scatter", "Dots only")]
-#: Short faces and the symbols on the input pins, as on a Simulink block.
+TITLES = {"sum_columns": "Add", "difference_columns": "Subtract", "product_columns": "Multiply",
+          "ratio_columns": "Divide", "power_columns": "Power", "derivative": "Slope (dy/dx)",
+          "integral": "Area under the curve", "polar_to_xy": "Polar to x, y", "xy_to_polar": "x, y to polar"}
 FACES = {"identity": "copy", "normalize_max": "÷max", "multiply": "×k", "divide": "÷k", "add": "+k",
-         "subtract": "−k", "baseline_subtract": "−first", "log": "ln", "log10": "log₁₀", "sum_columns": "+",
-         "difference_columns": "−", "product_columns": "×", "ratio_columns": "÷", "power_columns": "uᵛ",
-         "derivative": "d/dx", "integral": "∫", "polar_to_xy": "r,θ→x,y", "xy_to_polar": "x,y→r,θ"}
+         "subtract": "−k", "baseline_subtract": "−first", "log": "ln", "log10": "log₁₀"}
 PINS = {"derivative": ("y", "x"), "integral": ("y", "x"), "polar_to_xy": ("r", "θ"), "xy_to_polar": ("x", "y")}
-LAVENDER, WHITE, INK = "#e8e6ff", "#ffffff", "#1a1a1a"
+VALUE_LABELS = {"multiply": "multiply by", "divide": "divide by", "add": "add", "subtract": "subtract"}
+#: Card colours: a calm accent per kind of block.
+ACCENTS = {"math": "#2563eb", "plugin": "#0d9488", "mine": "#7c3aed", "source": "#475569", "data": "#16a34a",
+           "plot": "#ea580c"}
+INK, MUTED, LINE, CANVAS = "#111827", "#6b7280", "#d9dee7", "#f4f6fa"
+CARD_W, HEADER_H, ROW_H, PAD = 260, 34, 38, 10
+
+BOX_CSS = ("QComboBox,QLineEdit,QDoubleSpinBox{background:white;border:1px solid #cfd6e2;border-radius:7px;"
+           "padding:3px 8px;font-size:13px;color:#111827;min-height:22px;}"
+           "QComboBox:disabled,QLineEdit:disabled{background:#eef1f6;color:#8a93a3;}"
+           "QPushButton{background:#eef2ff;border:1px solid #c7d2fe;border-radius:7px;padding:3px 10px;color:#1d4ed8;}")
 
 
 def pin_names(name: str, count: int) -> tuple:
@@ -41,126 +48,216 @@ def pin_names(name: str, count: int) -> tuple:
 
 
 def face_of(spec, params: dict | None = None) -> str:
-    """What is written on a block: its function of the pins, e.g. ``u ÷ v`` or ``ln(u)`` (short name if long)."""
+    """What is written on a block's header chip: its function of the pins, e.g. ``u ÷ v`` or ``ln(u)``."""
     from physplot.core.formulas import render
 
     if not spec.name.startswith(pl.CUSTOM_PREFIX):
         pins = pin_names(spec.name, len(spec.inputs))
         text = render(spec.name, [(p, True) for p in pins], params or {}, spec.label, 0, False, spec.outputs)[0]
-        if len(spec.outputs) == 1 and len(text) <= 10 and "?" not in text:
+        if len(spec.outputs) == 1 and len(text) <= 12 and "?" not in text:
             return text
     return (FACES.get(spec.name) or spec.label).replace("^2", "²").replace("^3", "³")[:9]
 
 
 def nice_label(spec) -> str:
-    return FRIENDLY.get(spec.name, FRIENDLY.get(spec.label, spec.label))
+    return TITLES.get(spec.name) or FRIENDLY.get(spec.name, FRIENDLY.get(spec.label, spec.label))
 
 
 def library_category(spec) -> str:
     return category_of(spec.name, spec.label) if spec.category == "Basic" and not spec.multi else spec.category
 
 
-def block_icon(face: str, fill: str = WHITE, width: int = 64, height: int = 48) -> QtGui.QIcon:
-    """A library picture: a block with its face, drawn like the Simulink Library Browser."""
-    pixmap = QtGui.QPixmap(width * 2, height * 2)
+def accent_of(node: dict) -> str:
+    kind = node["kind"]
+    if kind == "module":
+        if node["name"].startswith(pl.CUSTOM_PREFIX):
+            return ACCENTS["mine"]
+        return ACCENTS["plugin"] if find_spec(node["name"]).category == "Plugins" else ACCENTS["math"]
+    return {"import": ACCENTS["data"], "export": ACCENTS["data"], "plot": ACCENTS["plot"]}.get(kind, ACCENTS["source"])
+
+
+def block_icon(face: str, accent: str = ACCENTS["math"], width: int = 72, height: int = 52) -> QtGui.QIcon:
+    """A library picture: a small card with a coloured header and the block's face."""
+    scale = 2
+    pixmap = QtGui.QPixmap(width * scale, height * scale)
     pixmap.fill(QtCore.Qt.GlobalColor.transparent)
     painter = QtGui.QPainter(pixmap)
     painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    painter.setPen(QtGui.QPen(QtGui.QColor(INK), 3))
-    painter.setBrush(QtGui.QColor(fill))
-    painter.drawRect(14, 8, width * 2 - 28, height * 2 - 16)
+    rect = QtCore.QRectF(6, 6, width * scale - 12, height * scale - 12)
+    painter.setPen(QtGui.QPen(QtGui.QColor(LINE), 2))
+    painter.setBrush(QtGui.QColor("white"))
+    painter.drawRoundedRect(rect, 14, 14)
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.setBrush(QtGui.QColor(accent))
+    painter.drawRoundedRect(QtCore.QRectF(rect.left(), rect.top(), rect.width(), 22), 14, 14)
+    painter.drawRect(QtCore.QRectF(rect.left(), rect.top() + 12, rect.width(), 10))
+    painter.setPen(QtGui.QColor(INK))
     font = painter.font()
-    font.setPointSize(22 if len(face) <= 5 else 15)
+    font.setPointSize(19 if len(face) <= 5 else 13)
     font.setBold(True)
     painter.setFont(font)
-    painter.drawText(pixmap.rect(), int(QtCore.Qt.AlignmentFlag.AlignCenter), face)
+    painter.drawText(QtCore.QRectF(rect.left(), rect.top() + 22, rect.width(), rect.height() - 22),
+                     int(QtCore.Qt.AlignmentFlag.AlignCenter), face)
     painter.end()
     return QtGui.QIcon(pixmap)
 
 
 class PortItem(QtWidgets.QGraphicsEllipseItem):
-    def __init__(self, node, index: int, is_output: bool):
-        super().__init__(-4, -4, 8, 8, node)
+    def __init__(self, node, index: int, is_output: bool, accent: str):
+        super().__init__(-7, -7, 14, 14, node)
         self.node, self.index, self.is_output = node, index, is_output
-        self.setBrush(QtGui.QColor(INK))
-        self.setPen(QtGui.QPen(QtGui.QColor(INK), 1))
+        self.setBrush(QtGui.QColor("white"))
+        self.setPen(QtGui.QPen(QtGui.QColor(accent), 3))
+        self.setZValue(3)
         self.setCursor(QtCore.Qt.CursorShape.CrossCursor)
+        self.setAcceptHoverEvents(True)
+
+    def hoverEnterEvent(self, event):  # noqa: N802
+        self.setBrush(QtGui.QColor(self.pen().color()))
+
+    def hoverLeaveEvent(self, event):  # noqa: N802
+        self.setBrush(QtGui.QColor("white"))
 
     def center(self) -> QtCore.QPointF:
         return self.scenePos()
 
 
 class NodeItem(QtWidgets.QGraphicsRectItem):
-    """One block. Kinds: column, constant (a number), module, import, export, plot."""
+    """One block drawn as a card: coloured header (name + formula chip), rows with the pins and the editors."""
 
     def __init__(self, editor, node_id: int):
         self.editor, self.node_id = editor, node_id
         node = editor.pipeline.nodes[node_id]
-        kind = node["kind"]
+        self.kind = kind = node["kind"]
+        self.accent = accent_of(node)
         inputs, outputs = editor.pipeline.inputs_of(node_id), editor.pipeline.outputs_of(node_id)
         rows = max(len(inputs), len(outputs), 1)
-        width = 112 if kind in ("import", "export") else (84 if kind == "module" else 64)
-        super().__init__(0, 0, width, max(56, 32 * rows + 16))
-        fill = LAVENDER if (kind == "module" and node["name"].startswith(pl.CUSTOM_PREFIX)) else WHITE
-        self.setBrush(QtGui.QColor(fill))
-        self.setPen(QtGui.QPen(QtGui.QColor(INK), 1.6))
+        has_value = kind == "module" and node["name"] in VALUE_PARAMS
+        extra = (1 if has_value else 0) + {"plot": 1, "constant": 1}.get(kind, 0)
+        self.card_width = {"constant": 200, "column": 210, "import": 290, "export": 290}.get(kind, CARD_W)
+        super().__init__(0, 0, self.card_width, HEADER_H + PAD + (rows + extra) * ROW_H + PAD)
+        self.setBrush(QtGui.QColor("white"))
+        self.setPen(QtGui.QPen(QtGui.QColor(LINE), 1.2))
         self.setFlags(QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsMovable
                       | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
                       | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
         self.setPos(*node["pos"])
-        self.setZValue(2)  # blocks (and their dots) above the wires so a wired dot can still be grabbed
-        self.face = QtWidgets.QGraphicsSimpleTextItem("", self)
-        font = self.face.font()
+        self.setZValue(2)  # cards (and their dots) above the wires so a wired dot can still be grabbed
+        self.title = QtWidgets.QGraphicsSimpleTextItem("", self)
+        font = self.title.font()
         font.setBold(True)
         font.setPointSize(13)
-        self.face.setFont(font)
-        self.face.setBrush(QtGui.QColor(INK))
-        self.caption = QtWidgets.QGraphicsSimpleTextItem("", self)
-        self.caption.setBrush(QtGui.QColor(INK))
-        self.in_ports = [PortItem(self, i, False) for i in range(len(inputs))]
-        self.out_ports = [PortItem(self, i, True) for i in range(len(outputs))]
-        height = self.rect().height()
+        self.title.setFont(font)
+        self.title.setBrush(QtGui.QColor("white"))
+        self.title.setPos(14, 6)
+        self.face = QtWidgets.QGraphicsSimpleTextItem("", self)  # the formula chip in the header
+        chip_font = self.face.font()
+        chip_font.setPointSize(13)
+        self.face.setFont(chip_font)
+        self.face.setBrush(QtGui.QColor("white"))
+        self.in_ports = [PortItem(self, i, False, self.accent) for i in range(len(inputs))]
+        self.out_ports = [PortItem(self, i, True, self.accent) for i in range(len(outputs))]
         for i, port in enumerate(self.in_ports):
-            port.setPos(0, height * (i + 1) / (len(inputs) + 1))
+            port.setPos(0, self.row_y(i))
         for i, port in enumerate(self.out_ports):
-            port.setPos(width, height * (i + 1) / (len(outputs) + 1))
-        # inputs: pick a column right on the block (or wire another block in); outputs: name the new column
-        # (or wire the output into the next block)
+            port.setPos(self.card_width, self.row_y(i))
         self.in_boxes: list[QtWidgets.QComboBox] = []
         self.out_edits: list[QtWidgets.QLineEdit] = []
-        self._proxies: list[QtWidgets.QGraphicsProxyWidget] = []
-        if kind in ("module", "plot"):
-            for i, port in enumerate(self.in_ports):
-                box = QtWidgets.QComboBox()
-                box.setFixedWidth(96)
-                box.setToolTip(f"Pick the column for “{inputs[i]}”, or wire a block into the dot")
-                box.currentIndexChanged.connect(lambda _i, p=i, b=box: self._column_picked(p, b))
-                proxy = QtWidgets.QGraphicsProxyWidget(self)
-                proxy.setWidget(box)
-                proxy.setPos(-106, port.pos().y() - 12)
-                self.in_boxes.append(box)
-                self._proxies.append(proxy)
-        if kind == "module":
-            for i, port in enumerate(self.out_ports):
-                edit = QtWidgets.QLineEdit()
-                edit.setFixedWidth(116)
-                edit.setToolTip("Name of the new column this output makes (leave empty for an automatic name). "
-                                "Wire the output into another block to use it there instead.")
-                edit.textEdited.connect(lambda text, p=i: self._output_named(p, text))
-                proxy = QtWidgets.QGraphicsProxyWidget(self)
-                proxy.setWidget(edit)
-                proxy.setPos(width + 12, port.pos().y() - 12)
-                self.out_edits.append(edit)
-                self._proxies.append(proxy)
-        self.pin_labels = []
-        pins = pin_names(node.get("name", ""), len(inputs)) if node["kind"] == "module" else ("x", "y")
-        for i, port in enumerate(self.in_ports):
-            label = QtWidgets.QGraphicsSimpleTextItem(pins[i] if i < len(pins) else inputs[i][:1], self)
-            label.setBrush(QtGui.QColor(INK))
-            label.setToolTip(inputs[i])
-            label.setPos(5, port.pos().y() - 9)
-            self.pin_labels.append(label)
+        self.pin_labels: list[QtWidgets.QGraphicsSimpleTextItem] = []
+        self.value_box: QtWidgets.QDoubleSpinBox | None = None
+        self.column_box: QtWidgets.QComboBox | None = None
+        self._build_widgets(node, inputs, outputs, rows)
         self.refresh_text()
+
+    # layout --------------------------------------------------------------------------------
+
+    def row_y(self, row: int) -> float:
+        return HEADER_H + PAD + row * ROW_H + ROW_H / 2
+
+    def _place(self, widget: QtWidgets.QWidget, x: float, y: float, width: int) -> None:
+        widget.setFixedWidth(width)
+        widget.setStyleSheet(BOX_CSS)
+        proxy = QtWidgets.QGraphicsProxyWidget(self)
+        proxy.setWidget(widget)
+        proxy.setPos(x, y - widget.sizeHint().height() / 2)
+
+    def _label(self, text: str, row: int) -> None:
+        tag = QtWidgets.QGraphicsSimpleTextItem(text, self)
+        tag.setBrush(QtGui.QColor(MUTED))
+        tag.setPos(14, self.row_y(row) - 9)
+        self.pin_labels.append(tag)
+
+    def _build_widgets(self, node, inputs, outputs, rows: int) -> None:
+        kind, width = self.kind, self.card_width
+        if kind in ("module", "plot"):
+            names = pin_names(node.get("name", ""), len(inputs)) if kind == "module" else ("X", "Y")
+            for i in range(len(inputs)):
+                self._label(names[i], i)
+                box = QtWidgets.QComboBox()
+                box.setToolTip(f"Pick the column for “{inputs[i]}”, or drag a block's output dot onto the dot on the left")
+                box.currentIndexChanged.connect(lambda _i, p=i, b=box: self._column_picked(p, b))
+                self._place(box, 32, self.row_y(i), 112)
+                self.in_boxes.append(box)
+        if kind == "module":
+            for i in range(len(outputs)):
+                edit = QtWidgets.QLineEdit()
+                edit.setToolTip("Name of the new column this output makes (empty = automatic name). "
+                                "Or drag the output dot onto the next block.")
+                edit.textEdited.connect(lambda text, p=i: self._output_named(p, text))
+                self._place(edit, width - 14 - 104, self.row_y(i), 104)
+                self.out_edits.append(edit)
+            if node["name"] in VALUE_PARAMS:
+                self._label(VALUE_LABELS.get(node["name"], "value"), rows)
+                self._spin(node, "value", rows, 116, 120)
+        elif kind == "plot":
+            combo = QtWidgets.QComboBox()
+            for key, label in PLOT_TYPES:
+                combo.addItem(label, key)
+            combo.setCurrentIndex(max(0, combo.findData(node["plot_type"])))
+            combo.currentIndexChanged.connect(lambda _i: self._set("plot_type", combo.currentData()))
+            self._place(combo, 14, self.row_y(rows), width - 28)
+        elif kind == "constant":
+            self._spin(node, "value", 0, 14, 120)
+            name = QtWidgets.QLineEdit(node["label"])
+            name.setPlaceholderText("name")
+            name.textEdited.connect(lambda t: self._set("label", t.strip() or "n"))
+            self._place(name, 14, self.row_y(1), 120)
+        elif kind == "column":
+            self.column_box = QtWidgets.QComboBox()
+            self.column_box.currentIndexChanged.connect(
+                lambda _i: self._set("column", self.column_box.currentData() or node["column"]))
+            self._place(self.column_box, 14, self.row_y(0), width - 28)
+        elif kind in ("import", "export"):
+            edit = QtWidgets.QLineEdit(node["path"])
+            edit.setPlaceholderText("Choose a file…")
+            edit.textEdited.connect(lambda text: self._set("path", text.strip()))
+            self._place(edit, 14, self.row_y(0), width - 28 - 84)
+            button = QtWidgets.QPushButton("Browse…")
+            button.clicked.connect(lambda: self._browse(edit))
+            self._place(button, width - 14 - 76, self.row_y(0), 76)
+
+    def _spin(self, node, key: str, row: int, x: float, width: int) -> None:
+        box = QtWidgets.QDoubleSpinBox()
+        box.setRange(-1e12, 1e12)
+        box.setDecimals(6)
+        box.setValue(float(node.get(key) if node.get(key) is not None else 0.0))
+        box.valueChanged.connect(lambda v: self._set(key, v))
+        self.value_box = box
+        self._place(box, x, self.row_y(row), width)
+
+    def _browse(self, edit: QtWidgets.QLineEdit) -> None:
+        getter = QtWidgets.QFileDialog.getOpenFileName if self.kind == "import" else QtWidgets.QFileDialog.getSaveFileName
+        chosen, _ = getter(self.editor, "Choose the file")
+        if chosen:
+            edit.setText(chosen)
+            self._set("path", chosen)
+
+    def _set(self, key: str, value) -> None:
+        self.editor.pipeline.nodes[self.node_id][key] = value
+        self.refresh_text()
+        self.editor.refresh(keep_boxes=True)
+
+    # edits ---------------------------------------------------------------------------------
 
     def _column_picked(self, port: int, box: QtWidgets.QComboBox) -> None:
         data = box.currentData()
@@ -177,6 +274,13 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
         """Bring the drop-downs and name boxes in line with the pipeline (wired inputs and outputs are greyed)."""
         pipeline, node = self.editor.pipeline, self.editor.pipeline.nodes[self.node_id]
         columns = self.editor.columns()
+        if self.column_box is not None:
+            self.column_box.blockSignals(True)
+            self.column_box.clear()
+            for column in columns:
+                self.column_box.addItem(column, column)
+            self.column_box.setCurrentIndex(max(0, self.column_box.findData(node["column"])))
+            self.column_box.blockSignals(False)
         for port, box in enumerate(self.in_boxes):
             source = pipeline.source_of(self.node_id, port)
             picked = pipeline.input_column(self.node_id, port)
@@ -202,34 +306,50 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
             edit.setEnabled(not wired)
             if not edit.hasFocus():
                 edit.setText(node["outputs"][port] or "")
-            edit.setPlaceholderText("→ next block" if wired else (names.get((self.node_id, port), "")[:18] or "new column"))
+            edit.setPlaceholderText("→ next block" if wired else (names.get((self.node_id, port), "")[:16] or "new column"))
 
     def refresh_text(self) -> None:
         node = self.editor.pipeline.nodes[self.node_id]
         kind = node["kind"]
-        if kind == "column":
-            face, caption, tip = node["column"][:6], node["column"], "A column of the data"
-        elif kind == "constant":
-            face, caption, tip = f"{node['value']:g}", node["label"], "A fixed number"
-        elif kind == "import":
-            face, caption, tip = "Import", Path(node["path"]).name or "(choose a file)", node["path"] or "Data file"
-        elif kind == "export":
-            face, caption, tip = "Export", Path(node["path"]).name or "(choose a file)", node["path"] or "Save to"
-        elif kind == "plot":
-            face, caption, tip = "Plot", dict(PLOT_TYPES).get(node["plot_type"], node["plot_type"]), "Draws X against Y"
-        else:
+        chip = ""
+        if kind == "module":
             spec = find_spec(node["name"])
-            face, caption, tip = face_of(spec, self.editor.pipeline._params(node)), nice_label(spec), spec.help or spec.label
-            if node.get("value") is not None:
-                caption += f" ({VALUE_PARAMS[node['name']][0]} = {node['value']:g})"
-        self.face.setText(face)
-        box = self.rect()
-        self.face.setPos((box.width() - self.face.boundingRect().width()) / 2 + (6 if self.in_ports else 0),
-                         (box.height() - self.face.boundingRect().height()) / 2)
-        self.caption.setText(caption)
-        self.caption.setScale(0.9)
-        self.caption.setPos((box.width() - self.caption.boundingRect().width() * 0.9) / 2, box.height() + 2)
+            title = nice_label(spec)
+            chip = face_of(spec, self.editor.pipeline._params(node))
+            tip = spec.help or spec.label
+        else:
+            title = {"column": "Column", "constant": "Number", "import": "Import data", "export": "Export data",
+                     "plot": "Plot"}[kind]
+            tip = {"column": "A column of the data", "constant": "A fixed number"}.get(kind, "")
+        self.title.setText(title)
+        self.face.setText(chip)
+        self.face.setPos(self.rect().width() - 14 - self.face.boundingRect().width(), 6)
         self.setToolTip(tip)
+
+    # painting ------------------------------------------------------------------------------
+
+    def boundingRect(self) -> QtCore.QRectF:  # noqa: N802
+        return self.rect().adjusted(-8, -6, 10, 14)  # room for the soft shadow
+
+    def shape(self) -> QtGui.QPainterPath:
+        path = QtGui.QPainterPath()
+        path.addRoundedRect(self.rect(), 14, 14)
+        return path
+
+    def paint(self, painter, option, widget=None):  # noqa: N802
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        rect = self.rect()
+        for grow, alpha in ((7, 10), (5, 14), (3, 20)):  # a soft shadow made of three translucent layers
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(QtGui.QColor(15, 23, 42, alpha))
+            painter.drawRoundedRect(rect.adjusted(-grow + 2, -grow + 5, grow + 2, grow + 5), 14 + grow, 14 + grow)
+        painter.setBrush(QtGui.QColor("white"))
+        painter.setPen(QtGui.QPen(QtGui.QColor("#2563eb" if self.isSelected() else LINE), 2 if self.isSelected() else 1.2))
+        painter.drawRoundedRect(rect, 14, 14)
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.setBrush(QtGui.QColor(self.accent))
+        painter.drawRoundedRect(QtCore.QRectF(rect.left(), rect.top(), rect.width(), HEADER_H), 14, 14)
+        painter.drawRect(QtCore.QRectF(rect.left(), rect.top() + HEADER_H - 14, rect.width(), 14))
 
     def itemChange(self, change, value):  # noqa: N802 (Qt name)
         if change == QtWidgets.QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
@@ -239,40 +359,44 @@ class NodeItem(QtWidgets.QGraphicsRectItem):
 
 
 class WireItem(QtWidgets.QGraphicsPathItem):
-    """A black wire with right-angle bends and an arrow into its target, labelled with the first value."""
+    """A smooth curved wire in the colour of its source, with a small tag showing the first value."""
 
     def __init__(self, edge, source: PortItem, target: PortItem | None):
         super().__init__()
         self.edge, self.source, self.target = edge, source, target
         self.setZValue(1)
-        self.setPen(QtGui.QPen(QtGui.QColor(INK), 1.8))
+        self.setPen(QtGui.QPen(QtGui.QColor(source.pen().color()), 2.8, QtCore.Qt.PenStyle.SolidLine,
+                               QtCore.Qt.PenCapStyle.RoundCap))
         self.setFlag(QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
-        self.arrow = QtWidgets.QGraphicsPolygonItem(self)
-        self.arrow.setBrush(QtGui.QColor(INK))
-        self.arrow.setPen(QtGui.QPen(QtCore.Qt.PenStyle.NoPen))
+        self.tag_background = QtWidgets.QGraphicsRectItem(self)
+        self.tag_background.setBrush(QtGui.QColor("white"))
+        self.tag_background.setPen(QtGui.QPen(QtGui.QColor(LINE), 1))
         self.label = QtWidgets.QGraphicsSimpleTextItem("", self)
-        self.label.setBrush(QtGui.QColor("#555555"))
-        self.label.setScale(0.8)
+        self.label.setBrush(QtGui.QColor(MUTED))
+        self.tag_background.setZValue(2)
+        self.label.setZValue(3)
         if target is not None:  # a wire still being dragged has no end yet
             self.update_path()
 
     def update_path(self, end: QtCore.QPointF | None = None) -> None:
         a = self.source.center()
         b = end if end is not None else self.target.center()
-        middle = a.x() + max(14.0, (b.x() - a.x()) / 2) if b.x() > a.x() else a.x() + 16
+        reach = max(60.0, abs(b.x() - a.x()) / 2)
         path = QtGui.QPainterPath(a)
-        if b.x() > a.x():
-            path.lineTo(middle, a.y())
-            path.lineTo(middle, b.y())
-        else:  # going backwards: step out, down to the target's row, then back in
-            path.lineTo(a.x() + 16, a.y())
-            path.lineTo(a.x() + 16, (a.y() + b.y()) / 2)
-            path.lineTo(b.x() - 16, (a.y() + b.y()) / 2)
-            path.lineTo(b.x() - 16, b.y())
-        path.lineTo(b)
+        path.cubicTo(a.x() + reach, a.y(), b.x() - reach, b.y(), b.x(), b.y())
         self.setPath(path)
-        self.arrow.setPolygon(QtGui.QPolygonF([b, QtCore.QPointF(b.x() - 8, b.y() - 4), QtCore.QPointF(b.x() - 8, b.y() + 4)]))
-        self.label.setPos(a.x() + 4, a.y() - 16)
+        middle = path.pointAtPercent(0.5)
+        text = self.label.text()
+        self.label.setVisible(bool(text))
+        self.tag_background.setVisible(bool(text))
+        width = self.label.boundingRect().width()
+        self.label.setPos(middle.x() - width / 2, middle.y() - 9)
+        self.tag_background.setRect(middle.x() - width / 2 - 6, middle.y() - 11, width + 12, 22)
+
+    def shape(self) -> QtGui.QPainterPath:
+        stroker = QtGui.QPainterPathStroker()
+        stroker.setWidth(14)
+        return stroker.createStroke(self.path())
 
 
 class PipelineScene(QtWidgets.QGraphicsScene):
@@ -280,7 +404,15 @@ class PipelineScene(QtWidgets.QGraphicsScene):
         super().__init__(editor)
         self.editor = editor
         self.drag: WireItem | None = None
-        self.setBackgroundBrush(QtGui.QColor("#ffffff"))
+
+    def drawBackground(self, painter, rect):  # noqa: N802
+        painter.fillRect(rect, QtGui.QColor(CANVAS))
+        painter.setPen(QtGui.QPen(QtGui.QColor("#d3d9e4"), 2))
+        step = 26
+        left, top = int(rect.left()) - int(rect.left()) % step, int(rect.top()) - int(rect.top()) % step
+        for x in range(left, int(rect.right()) + step, step):
+            for y in range(top, int(rect.bottom()) + step, step):
+                painter.drawPoint(x, y)
 
     def mousePressEvent(self, event):  # noqa: N802
         item = self.itemAt(event.scenePos(), QtGui.QTransform())
@@ -312,8 +444,36 @@ class PipelineScene(QtWidgets.QGraphicsScene):
         super().mouseReleaseEvent(event)
 
 
+STYLE = """
+QDialog{background:#ffffff;}
+QLineEdit#search{border:1px solid #d0d7e2;border-radius:10px;padding:9px 14px;font-size:14px;background:#f8fafc;}
+QListWidget#categories{border:none;background:transparent;font-size:14px;outline:0;}
+QListWidget#categories::item{padding:8px 12px;border-radius:8px;color:#374151;}
+QListWidget#categories::item:selected{background:#e0e9ff;color:#1d4ed8;font-weight:600;}
+QListWidget#grid{border:1px solid #e5e9f0;border-radius:12px;background:#fbfcfe;outline:0;}
+QListWidget#grid::item{border-radius:10px;padding:4px;color:#1f2937;}
+QListWidget#grid::item:hover{background:#eaf0ff;}
+QLabel#libtitle{font-size:18px;font-weight:700;color:#111827;}
+QLabel#hint{color:#6b7280;font-size:12px;}
+QGraphicsView{border:1px solid #e5e9f0;border-radius:14px;background:#f4f6fa;}
+QPlainTextEdit#formula{border:1px solid #e5e9f0;border-radius:12px;background:#fbfcfe;font-size:18px;padding:8px 12px;
+  color:#111827;}
+QLabel#status{border-radius:10px;padding:8px 14px;font-size:13px;}
+QPushButton{border:1px solid #d0d7e2;border-radius:10px;padding:8px 16px;background:white;font-size:13px;color:#1f2937;}
+QPushButton:hover{background:#f3f6fb;}
+QPushButton:disabled{color:#9ca3af;background:#f3f4f6;}
+QPushButton#run{background:#2563eb;border:none;color:white;font-weight:600;font-size:15px;padding:10px 26px;}
+QPushButton#run:hover{background:#1d4ed8;}
+QPushButton#run:disabled{background:#b6c4e6;}
+QPushButton#save{background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;}
+QCheckBox{font-size:13px;color:#374151;}
+"""
+OK_CSS = "background:#e8f7ee;color:#136c3a;"
+BAD_CSS = "background:#fdecec;color:#b42318;"
+
+
 class PipelineEditor(QtWidgets.QDialog):
-    """Library browser and diagram. ``window`` is the main window, which runs the finished pipeline."""
+    """Library and canvas. ``window`` is the main window, which runs the finished pipeline."""
 
     def __init__(self, window, parent=None):
         super().__init__(parent or window)
@@ -322,112 +482,130 @@ class PipelineEditor(QtWidgets.QDialog):
         self.node_items: dict[int, NodeItem] = {}
         self.wires: list[WireItem] = []
         self.setWindowTitle("Pipeline Builder")
-        self.resize(1280, 720)
+        self.setStyleSheet(STYLE)
+        self.resize(1360, 780)
         outer = QtWidgets.QHBoxLayout(self)
+        outer.setContentsMargins(18, 16, 18, 16)
+        outer.setSpacing(16)
         # library -----------------------------------------------------------------------------
         left = QtWidgets.QVBoxLayout()
-        title = QtWidgets.QLabel("Library")
-        title.setStyleSheet("font-weight:600;font-size:14px;")
+        left.setSpacing(10)
+        title = QtWidgets.QLabel("Blocks")
+        title.setObjectName("libtitle")
         self.search = QtWidgets.QLineEdit()
-        self.search.setPlaceholderText("Search the library")
+        self.search.setObjectName("search")
+        self.search.setPlaceholderText("Search blocks…")
         self.search.setClearButtonEnabled(True)
         self.categories = QtWidgets.QListWidget()
-        self.categories.setMaximumHeight(210)
+        self.categories.setObjectName("categories")
+        self.categories.setMaximumHeight(188)
         self.grid = QtWidgets.QListWidget()
+        self.grid.setObjectName("grid")
         self.grid.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
-        self.grid.setIconSize(QtCore.QSize(64, 48))
-        self.grid.setGridSize(QtCore.QSize(96, 86))
+        self.grid.setIconSize(QtCore.QSize(72, 52))
+        self.grid.setGridSize(QtCore.QSize(100, 92))
         self.grid.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
         self.grid.setMovement(QtWidgets.QListView.Movement.Static)
         self.grid.setWordWrap(True)
         self.grid.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        hint = QtWidgets.QLabel("Double-click a block to add it to the canvas.")
+        hint.setObjectName("hint")
         left.addWidget(title)
         left.addWidget(self.search)
         left.addWidget(self.categories)
-        left.addWidget(QtWidgets.QLabel("Double-click a block to add it:"))
         left.addWidget(self.grid, 1)
-        self.props = QtWidgets.QGroupBox("Selected block")
-        self.props_form = QtWidgets.QFormLayout(self.props)
-        left.addWidget(self.props)
+        left.addWidget(hint)
         holder = QtWidgets.QWidget()
         holder.setLayout(left)
         holder.setFixedWidth(330)
         outer.addWidget(holder)
-        # diagram -----------------------------------------------------------------------------
+        # canvas ------------------------------------------------------------------------------
         right = QtWidgets.QVBoxLayout()
+        right.setSpacing(10)
+        bar = QtWidgets.QHBoxLayout()
+        for text, slot in (("Tidy up", self.tidy), ("Open…", self.open_dialog), ("Save…", self.save_dialog),
+                           ("Clear", self.clear)):
+            button = QtWidgets.QPushButton(text)
+            button.clicked.connect(slot)
+            bar.addWidget(button)
+        bar.addStretch(1)
+        self.save_block = QtWidgets.QPushButton("Save as my transformation…")
+        self.save_block.setObjectName("save")
+        self.save_block.setToolTip("Turn this diagram into one new block in the library.")
+        self.save_block.clicked.connect(self.save_transformation_dialog)
+        bar.addWidget(self.save_block)
+        right.addLayout(bar)
         self.scene = PipelineScene(self)
         self.view = QtWidgets.QGraphicsView(self.scene)
         self.view.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         self.view.setDragMode(QtWidgets.QGraphicsView.DragMode.RubberBandDrag)
+        self.view.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         right.addWidget(self.view, 1)
-        self.message = QtWidgets.QLabel("Drag from the dot on the right of a block to a dot on the left of another.")
+        self.message = QtWidgets.QLabel("Add a block from the library to begin.")
+        self.message.setObjectName("status")
         self.message.setWordWrap(True)
         right.addWidget(self.message)
         formula_row = QtWidgets.QHBoxLayout()
         self.formula_box = QtWidgets.QPlainTextEdit()
+        self.formula_box.setObjectName("formula")
         self.formula_box.setReadOnly(True)
-        self.formula_box.setMaximumHeight(62)
-        self.formula_box.setStyleSheet("font-size:15px;")
+        self.formula_box.setMaximumHeight(78)
+        self.formula_box.setPlaceholderText("The calculation will be written here as an equation.")
         formula_row.addWidget(self.formula_box, 1)
         copy_buttons = QtWidgets.QVBoxLayout()
-        for text, latex in (("Copy formula", False), ("Copy as LaTeX", True)):
+        for text, latex in (("Copy equation", False), ("Copy as LaTeX", True)):
             button = QtWidgets.QPushButton(text)
             button.clicked.connect(lambda _c=False, latex=latex: self.copy_formula(latex))
             copy_buttons.addWidget(button)
         formula_row.addLayout(copy_buttons)
         right.addLayout(formula_row)
+        foot = QtWidgets.QHBoxLayout()
         self.keep = QtWidgets.QCheckBox("Keep the in-between columns")
         self.keep.setChecked(True)
         self.keep.setToolTip("Untick to keep only the final results; numbers and columns that only feed another block are removed.")
-        right.addWidget(self.keep)
-        row = QtWidgets.QHBoxLayout()
-        for text, slot in (("Tidy up", self.tidy), ("Save...", self.save_dialog), ("Open...", self.open_dialog),
-                           ("Clear", self.clear)):
-            button = QtWidgets.QPushButton(text)
-            button.clicked.connect(slot)
-            row.addWidget(button)
-        self.save_block = QtWidgets.QPushButton("Save as my transformation...")
-        self.save_block.setToolTip("Turn this diagram into one new block in the library.")
-        self.save_block.clicked.connect(self.save_transformation_dialog)
-        row.addWidget(self.save_block)
-        row.addStretch(1)
-        self.run_button = QtWidgets.QPushButton("Run pipeline")
-        self.run_button.setDefault(True)
-        self.run_button.clicked.connect(self.run)
-        row.addWidget(self.run_button)
+        foot.addWidget(self.keep)
+        foot.addStretch(1)
         close = QtWidgets.QPushButton("Close")
         close.clicked.connect(self.close)
-        row.addWidget(close)
-        right.addLayout(row)
+        self.run_button = QtWidgets.QPushButton("Run")
+        self.run_button.setObjectName("run")
+        self.run_button.setDefault(True)
+        self.run_button.clicked.connect(self.run)
+        foot.addWidget(close)
+        foot.addWidget(self.run_button)
+        right.addLayout(foot)
         outer.addLayout(right, 1)
         self.categories.currentTextChanged.connect(self._category_changed)
         self.grid.itemDoubleClicked.connect(self._block_chosen)
         self.grid.customContextMenuRequested.connect(self._library_menu)
         self.search.textChanged.connect(self._search_changed)
-        self.scene.selectionChanged.connect(self.show_properties)
         self.fill_library()
+        self.refresh()
 
     # library ---------------------------------------------------------------------------------
 
     def library_entries(self) -> list[dict]:
-        """Every block the library offers: ``{category, kind, key, label, tip, face, fill}``."""
+        """Every block the library offers: ``{category, kind, key, label, tip, face, accent}``."""
         entries = []
         frame = self.window_.state.dataframe
         for column in numeric_columns(frame):
             entries.append({"category": "Sources", "kind": "column", "key": column, "label": column,
-                            "tip": "A column of the data", "face": column[:6], "fill": WHITE})
+                            "tip": "A column of the data", "face": column[:6], "accent": ACCENTS["source"]})
         entries.append({"category": "Sources", "kind": "constant", "key": "", "label": "Number",
-                        "tip": "A fixed number, for example the 3 in u³", "face": "1", "fill": WHITE})
+                        "tip": "A fixed number, for example the 3 in u³", "face": "1", "accent": ACCENTS["source"]})
         entries.append({"category": "Sources", "kind": "import", "key": "", "label": "Import data",
-                        "tip": "Read the data from a file when the pipeline runs", "face": "Import", "fill": WHITE})
+                        "tip": "Read the data from a file when the pipeline runs", "face": "Import",
+                        "accent": ACCENTS["data"]})
         for spec in module_specs():
+            accent = ACCENTS["mine"] if spec.name.startswith(pl.CUSTOM_PREFIX) else (
+                ACCENTS["plugin"] if spec.category == "Plugins" else ACCENTS["math"])
             entries.append({"category": library_category(spec), "kind": "module", "key": spec.name,
                             "label": nice_label(spec), "tip": spec.help or spec.label, "face": face_of(spec),
-                            "fill": LAVENDER if spec.name.startswith(pl.CUSTOM_PREFIX) else WHITE})
+                            "accent": accent})
         entries.append({"category": "Outputs", "kind": "plot", "key": "", "label": "Plot (optional)",
-                        "tip": "Draw one column against another", "face": "Plot", "fill": WHITE})
+                        "tip": "Draw one column against another", "face": "Plot", "accent": ACCENTS["plot"]})
         entries.append({"category": "Outputs", "kind": "export", "key": "", "label": "Export data",
-                        "tip": "Save the table to a file", "face": "Export", "fill": WHITE})
+                        "tip": "Save the table to a file", "face": "Export", "accent": ACCENTS["data"]})
         return entries
 
     def fill_library(self) -> None:
@@ -446,7 +624,7 @@ class PipelineEditor(QtWidgets.QDialog):
     def _show(self, entries: list[dict]) -> None:
         self.grid.clear()
         for entry in entries:
-            item = QtWidgets.QListWidgetItem(block_icon(entry["face"], entry["fill"]), entry["label"])
+            item = QtWidgets.QListWidgetItem(block_icon(entry["face"], entry["accent"]), entry["label"])
             item.setData(QtCore.Qt.ItemDataRole.UserRole, entry)
             item.setToolTip(entry["tip"])
             item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop)
@@ -536,27 +714,28 @@ class PipelineEditor(QtWidgets.QDialog):
         for node_id, node in pipeline.nodes.items():
             if node["kind"] in ("export", "plot"):
                 depth[node_id] = last + 1 if depth.get(node_id, 0) <= last else depth[node_id]
-        columns: dict[int, int] = {}
+        stacks: dict[int, float] = {}
         for node_id in sorted((n for n in pipeline.nodes if not pipeline.nodes[n].get("hidden")),
                               key=lambda n: (depth.get(n, 0), n)):
-            slot = columns.get(depth.get(node_id, 0), 0)
-            columns[depth.get(node_id, 0)] = slot + 1
-            node = pipeline.nodes[node_id]
-            node["pos"] = [140 + 340 * depth.get(node_id, 0), 30 + 110 * slot]
-            if node_id in self.node_items:
-                self.node_items[node_id].setPos(*node["pos"])
+            level = depth.get(node_id, 0)
+            y = stacks.get(level, 30.0)
+            item = self.node_items.get(node_id)
+            stacks[level] = y + (item.rect().height() if item else 120) + 34
+            pipeline.nodes[node_id]["pos"] = [40 + 330 * level, y]
+            if item is not None:
+                item.setPos(40 + 330 * level, y)
         self.update_wires()
-        self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-30, -30, 60, 60))
+        self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-40, -40, 80, 80))
         self.refresh()
 
     def wire(self, source: PortItem, target: PortItem) -> bool:
         try:
             self.pipeline.connect(source.node.node_id, source.index, target.node.node_id, target.index)
         except ValueError as exc:
-            self.message.setText(str(exc))
+            self._say(str(exc), ok=False)
             return False
         self.rebuild_wires()
-        self.refresh()
+        self.tidy()
         return True
 
     def unplug(self, port: PortItem) -> None:
@@ -590,7 +769,7 @@ class PipelineEditor(QtWidgets.QDialog):
             elif isinstance(item, WireItem):
                 self.pipeline.disconnect(item.edge[2], item.edge[3])
         self.rebuild_wires()
-        self.refresh()
+        self.tidy()
 
     def keyPressEvent(self, event):  # noqa: N802
         if event.key() in (QtCore.Qt.Key.Key_Delete, QtCore.Qt.Key.Key_Backspace) \
@@ -608,8 +787,12 @@ class PipelineEditor(QtWidgets.QDialog):
 
     # live values and status ----------------------------------------------------------------
 
+    def _say(self, text: str, ok: bool = True) -> None:
+        self.message.setText(text)
+        self.message.setStyleSheet(OK_CSS if ok else BAD_CSS)
+
     def refresh(self, keep_boxes: bool = False) -> None:
-        """Show the first value on every wire, the built function, and what is still missing."""
+        """Show the first value on every wire, the printed equation, and what is still missing."""
         for item in self.node_items.values():
             item.sync_io()
         frame = self.window_.state.dataframe
@@ -619,20 +802,16 @@ class PipelineEditor(QtWidgets.QDialog):
             wire.label.setText(f"{array[0]:.6g}" if array is not None and len(array) else "")
             wire.update_path()
         problems = self.pipeline.problems()
-        for node_id, item in self.node_items.items():
-            node = self.pipeline.nodes[node_id]
-            if node["kind"] == "module":
-                item.setToolTip(f"{self.pipeline.formula(node_id, 0)[0]}")
-        if problems:
-            text = " ".join(problems)
+        if not self.pipeline.nodes:
+            self._say("Add a block from the library to begin.")
+        elif problems:
+            self._say(" ".join(problems), ok=False)
         elif error:
-            text = error
+            self._say(error, ok=False)
         else:
-            text = "Ready: press Run pipeline."
-        self.message.setText(text)
+            self._say("Ready. Press Run.")
         self.formula_box.setPlainText("\n".join(self.formula_lines()) if not problems else "")
-        self.message.setStyleSheet("color:#b42318;" if (error or problems) else "")
-        self.run_button.setEnabled(not problems and not error)
+        self.run_button.setEnabled(bool(self.pipeline.nodes) and not problems and not error)
         self.save_block.setEnabled(not problems and not error and bool(self.pipeline.results()))
 
     def formula_lines(self, latex: bool = False) -> list[str]:
@@ -644,75 +823,12 @@ class PipelineEditor(QtWidgets.QDialog):
     def copy_formula(self, latex: bool = False) -> None:
         QtWidgets.QApplication.clipboard().setText("\n".join(self.formula_lines(latex)))
 
-    def show_properties(self) -> None:
-        while self.props_form.rowCount():
-            self.props_form.removeRow(0)
-        selected = [i for i in self.scene.selectedItems() if isinstance(i, NodeItem)]
-        if len(selected) != 1:
-            return
-        item = selected[0]
-        node = self.pipeline.nodes[item.node_id]
-
-        def changed(key, value):
-            node[key] = value
-            item.refresh_text()
-            self.refresh()
-
-        kind = node["kind"]
-        if kind == "constant":
-            value = QtWidgets.QDoubleSpinBox()
-            value.setRange(-1e12, 1e12)
-            value.setDecimals(6)
-            value.setValue(node["value"])
-            value.valueChanged.connect(lambda v: changed("value", v))
-            name = QtWidgets.QLineEdit(node["label"])
-            name.textChanged.connect(lambda t: changed("label", t.strip() or "n"))
-            self.props_form.addRow("Number:", value)
-            self.props_form.addRow("Name:", name)
-        elif kind in ("import", "export"):
-            path = QtWidgets.QLineEdit(node["path"])
-            path.setPlaceholderText("/path/to/file.csv")
-            path.textChanged.connect(lambda t: changed("path", t.strip()))
-            browse = QtWidgets.QPushButton("Choose file...")
-
-            def choose():
-                getter = QtWidgets.QFileDialog.getOpenFileName if kind == "import" else QtWidgets.QFileDialog.getSaveFileName
-                chosen, _ = getter(self, "Choose the file")
-                if chosen:
-                    path.setText(chosen)
-
-            browse.clicked.connect(choose)
-            self.props_form.addRow("File:", path)
-            self.props_form.addRow("", browse)
-        elif kind == "plot":
-            combo = QtWidgets.QComboBox()
-            for key, label in PLOT_TYPES:
-                combo.addItem(label, key)
-            combo.setCurrentIndex(max(0, combo.findData(node["plot_type"])))
-            combo.currentIndexChanged.connect(lambda _i: changed("plot_type", combo.currentData()))
-            self.props_form.addRow("Kind of plot:", combo)
-        elif kind == "module":
-            spec = find_spec(node["name"])
-            if node["name"] in VALUE_PARAMS:
-                box = QtWidgets.QDoubleSpinBox()
-                box.setRange(-1e12, 1e12)
-                box.setDecimals(6)
-                box.setValue(node["value"])
-                box.valueChanged.connect(lambda v: changed("value", v))
-                self.props_form.addRow("Value:", box)
-            names = self.pipeline.output_names(self.window_.state.dataframe.columns)
-            for port, label in enumerate(spec.outputs):
-                edit = QtWidgets.QLineEdit(node["outputs"][port] or "")
-                edit.setPlaceholderText(names.get((item.node_id, port), ""))
-                edit.textChanged.connect(lambda text, n=node, p=port: n["outputs"].__setitem__(p, text.strip() or None))
-                self.props_form.addRow(f"New column ({label}):" if len(spec.outputs) > 1 else "New column name:", edit)
-
     # run, save, open --------------------------------------------------------------------------
 
     def run(self) -> None:
         added = self.window_.apply_pipeline(self.pipeline, keep_intermediate=self.keep.isChecked())
         if added is not None:
-            self.message.setText(f"Done. New columns: {', '.join(added) if added else 'none'}")
+            self._say(f"Done. New columns: {', '.join(added) if added else 'none'}")
             self.fill_library()
 
     def save_transformation(self, name: str, help: str = "") -> str:
@@ -728,9 +844,9 @@ class PipelineEditor(QtWidgets.QDialog):
             try:
                 self.save_transformation(name)
             except ValueError as exc:
-                self.message.setText(str(exc))
+                self._say(str(exc), ok=False)
                 return
-            self.message.setText(f"Saved. “{name.strip()}” is now in the library under My transformations.")
+            self._say(f"Saved. “{name.strip()}” is now in the library under My transformations.")
 
     def delete_transformation(self, module: str) -> None:
         pl.delete_custom(module[len(pl.CUSTOM_PREFIX):])
@@ -763,4 +879,4 @@ class PipelineEditor(QtWidgets.QDialog):
             try:
                 self.open_from(path)
             except Exception as exc:
-                self.message.setText(f"Could not open that file: {exc}")
+                self._say(f"Could not open that file: {exc}", ok=False)
