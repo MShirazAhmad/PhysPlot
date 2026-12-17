@@ -848,6 +848,19 @@ class SimpleModePanel(QtWidgets.QWidget):
         self._function_changed()
 
     def _operation_clicked(self, index: int) -> None:
+        entry = self.function.itemData(index)
+        if isinstance(entry, dict) and entry.get("multi"):
+            # Needs several columns: ask for them in the form beside the table, keep the choice here.
+            self._function_changed()
+            opener = getattr(self.actions, "open_multi_transform", None)
+            if opener is not None:
+                from physplot.core.multi_transforms import all_multi_transforms
+
+                name = entry.get("name") or entry.get("function_name")
+                spec = next((s for s in all_multi_transforms() if s.name == name), None)
+                if spec is not None:
+                    opener(spec)
+            return
         self.function.setCurrentIndex(index)
 
     def _function_name(self) -> str:

@@ -1363,7 +1363,11 @@ class MainWindow(QtWidgets.QMainWindow):
         for entry in discover_functions():
             summary = (entry["module"].__doc__ or "").strip().splitlines()
             tooltip = f"{summary[0]} ({entry['path'].name})" if summary else entry["path"].name
-            entries.append({**entry, "tooltip": tooltip})
+            module = entry["module"]
+            # A plugin with two or more inputs or outputs (XRD peak fit: 2θ and intensity) cannot
+            # run on the one Input column; its button opens the form that asks for every column.
+            several = len(getattr(module, "INPUTS", None) or ()) >= 2 or len(getattr(module, "OUTPUTS", None) or ()) >= 2
+            entries.append({**entry, "tooltip": tooltip, "multi": several})
         seen = set()
         unique = []
         for entry in entries:
@@ -2045,7 +2049,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         tile = multi_tile(spec, len(numeric_columns(self.state.dataframe)))
         if not tile.enabled:
-            QtWidgets.QMessageBox.information(self, spec.label, f"This needs more columns: {tile.reason}.")
+            self.status.set_message(f"{spec.label}: this needs more columns ({tile.reason})")
             return
         self._multi_dialog = ApplyDialog(self, tile)
         self.show_side_panel(self._multi_dialog)

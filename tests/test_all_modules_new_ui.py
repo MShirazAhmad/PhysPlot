@@ -286,6 +286,13 @@ def test_every_transformation_button_applies_and_replays(app):
         assert len(names) == len(panel.operation_buttons.buttons()) >= 20
         outputs = {}
         for index, name in enumerate(names):
+            entry = panel.function.itemData(index)
+            if isinstance(entry, dict) and entry.get("multi"):
+                # Two or more columns in or out: the button opens the form beside the table.
+                panel.operation_buttons.button(index).click()
+                assert window.side_panel() is not None and window.side_panel().kind == "multi", name
+                window.close_side_panel()
+                continue
             panel.operation_buttons.button(index).click()
             assert panel.function.currentIndex() == index
             assert panel.operation_buttons.checkedId() == index
@@ -316,7 +323,11 @@ def test_every_transformation_button_applies_and_replays(app):
         replay = PhysPlot()
         replay.load(frame, loader="dataframe", dataset_name="ops")
         replay.run_workflow(steps[1:] if type(steps[0]).__name__ == "LoadDataStep" else steps, allow_column_number_fallback=True)
+        several = {i for i in range(len(names))
+                   if isinstance(panel.function.itemData(i), dict) and panel.function.itemData(i).get("multi")}
         for index in range(len(names)):
+            if index in several:
+                continue
             column = f"out{index}"
             np.testing.assert_allclose(
                 pd.to_numeric(replay.dataset.dataframe[column], errors="coerce").to_numpy(),
