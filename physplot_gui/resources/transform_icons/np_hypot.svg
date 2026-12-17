@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
+<rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
+<path d="M20 50 L74 50 L74 16" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M68 50 L68 44 L74 44" fill="none" stroke="#94a3b8" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="20" y1="50" x2="74" y2="16" stroke="#0b65d8" stroke-width="2.8" stroke-linecap="round"/>
+<text x="47" y="60" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="bold" fill="#94a3b8" text-anchor="middle" font-style="italic">x</text>
+<text x="80" y="36" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="bold" fill="#94a3b8" text-anchor="middle" font-style="italic">y</text>
+<text x="34" y="23" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="bold" fill="#0b65d8" text-anchor="middle">√(x²+y²)</text>
+</svg>

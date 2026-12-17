@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
+<rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
+<text x="48" y="23" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#94a3b8" text-anchor="middle">7 ÷ 2</text>
+<line x1="48" y1="28.5" x2="48" y2="34.9" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M48 38.5 L45.8 34.9 L50.2 34.9 Z" fill="#94a3b8" stroke="#94a3b8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="48" y="55" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#0b65d8" text-anchor="middle">3 r 1</text>
+</svg>

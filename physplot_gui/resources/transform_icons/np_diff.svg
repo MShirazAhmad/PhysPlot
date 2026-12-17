@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
+<rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
+<line x1="15" y1="49" x2="31" y2="49" stroke="#94a3b8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="2.5 2.5"/>
+<line x1="31" y1="49" x2="31" y2="46.6" stroke="#0b65d8" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M31 43.2 L33 46.6 L29 46.6 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="31" y1="40" x2="47" y2="40" stroke="#94a3b8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="2.5 2.5"/>
+<line x1="47" y1="40" x2="47" y2="40.6" stroke="#0b65d8" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M47 37.2 L49 40.6 L45 40.6 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="47" y1="34" x2="63" y2="34" stroke="#94a3b8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="2.5 2.5"/>
+<line x1="63" y1="34" x2="63" y2="26.6" stroke="#0b65d8" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M63 23.2 L65 26.6 L61 26.6 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="63" y1="20" x2="79" y2="20" stroke="#94a3b8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="2.5 2.5"/>
+<line x1="79" y1="20" x2="79" y2="21.6" stroke="#0b65d8" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M79 18.2 L81 21.6 L77 21.6 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="15" cy="49" r="2.5" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="31" cy="40" r="2.5" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="47" cy="34" r="2.5" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="63" cy="20" r="2.5" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="79" cy="15" r="2.5" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="11" y="22" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0b65d8" text-anchor="start">Δ</text>
+</svg>

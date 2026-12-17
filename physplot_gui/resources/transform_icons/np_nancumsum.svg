@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
+<rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
+<line x1="10" y1="54" x2="86" y2="54" stroke="#e3e8ef" stroke-width="1.2" stroke-linecap="round"/>
+<rect x="13" y="46.9" width="9.2" height="7.1" rx="1.5" fill="#b6c2d2" stroke="none"/>
+<rect x="25.2" y="43.4" width="9.2" height="10.6" rx="1.5" fill="#b6c2d2" stroke="none"/>
+<rect x="37.8" y="48.1" width="8.2" height="5.9" rx="1.5" fill="none" stroke="#94a3b8" stroke-width="1.0" stroke-dasharray="2 2"/>
+<rect x="49.5" y="44.6" width="9.2" height="9.4" rx="1.5" fill="#b6c2d2" stroke="none"/>
+<rect x="61.7" y="49.3" width="9.2" height="4.7" rx="1.5" fill="#b6c2d2" stroke="none"/>
+<rect x="73.8" y="45.8" width="9.2" height="8.2" rx="1.5" fill="#b6c2d2" stroke="none"/>
+<path d="M11.5 46.9 L23.7 46.9 L23.7 36.4 L35.8 36.4 L35.8 36.4 L48 36.4 L48 26.9 L60.2 26.9 L60.2 22.2 L72.3 22.2 L72.3 14 L84.5 14" fill="none" stroke="#0b65d8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="11" y="22" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#0b65d8" text-anchor="start">+</text>
+</svg>

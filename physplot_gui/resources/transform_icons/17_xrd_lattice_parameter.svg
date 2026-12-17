@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
+<rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
+<line x1="42" y1="38" x2="42" y2="10" stroke="#cbd5e1" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="2.5 2"/>
+<line x1="42" y1="38" x2="70" y2="38" stroke="#cbd5e1" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="2.5 2"/>
+<line x1="27" y1="47" x2="42" y2="38" stroke="#cbd5e1" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="2.5 2"/>
+<path d="M42 10 L70 10 L70 38" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="27" y1="19" x2="42" y2="10" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="55" y1="19" x2="70" y2="10" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="55" y1="47" x2="70" y2="38" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M27 19 L55 19 L55 47 L27 47 Z" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="27" y1="47" x2="55" y2="47" stroke="#0b65d8" stroke-width="3.0" stroke-linecap="round"/>
+<circle cx="27" cy="19" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="55" cy="19" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="55" cy="47" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="27" cy="47" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="42" cy="10" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="70" cy="10" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="70" cy="38" r="2.3" fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4"/>
+<circle cx="27" cy="47" r="2.6" fill="#0b65d8" stroke="#0b65d8" stroke-width="1.4"/>
+<circle cx="55" cy="47" r="2.6" fill="#0b65d8" stroke="#0b65d8" stroke-width="1.4"/>
+<text x="41" y="59" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#0b65d8" text-anchor="middle" font-style="italic">a</text>
+</svg>

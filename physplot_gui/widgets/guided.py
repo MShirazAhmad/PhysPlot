@@ -203,7 +203,7 @@ class CalculateGuide(GuidedDialog):
                               "entry": entry if isinstance(entry, dict) else {"function_name": key}})
             return found
         for spec in all_multi_transforms():
-            two_in = len(spec.inputs) == 2 and len(spec.outputs) == 1 and spec.category == "Calculate"
+            two_in = len(spec.inputs) == 2 and len(spec.outputs) == 1 and spec.category == "Arithmetic"
             if (goal == "two") == two_in:
                 found.append({"kind": "multi", "spec": spec, "key": spec.name, "label": spec.label, "sub": spec.help})
         return found

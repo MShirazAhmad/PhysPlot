@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
+<rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
+<path d="M36 46 L72 52 L88 39 L52 33 Z" fill="#f1f5f9" stroke="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="36" y1="46" x2="67.9" y2="51.3" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round"/>
+<path d="M72 52 L67.4 53.8 L68.3 48.8 Z" fill="#94a3b8" stroke="#94a3b8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="36" y1="46" x2="48.7" y2="35.6" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round"/>
+<path d="M52 33 L50.3 37.6 L47.2 33.7 Z" fill="#94a3b8" stroke="#94a3b8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="36" y1="46" x2="36" y2="15.6" stroke="#0b65d8" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M36 11 L38.8 15.6 L33.2 15.6 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="58" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="bold" fill="#94a3b8" text-anchor="middle" font-style="italic">a</text>
+<text x="58" y="30" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="bold" fill="#94a3b8" text-anchor="middle" font-style="italic">b</text>
+<text x="41" y="16" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="bold" fill="#0b65d8" text-anchor="start">a×b</text>
+</svg>

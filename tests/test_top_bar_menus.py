@@ -112,7 +112,13 @@ def test_transformation_gallery_applies_to_several_columns_with_a_value():
     win = _window()
     chooser = TransformChooser(win)
     names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
-    assert {"Basic", "Logs and powers", "Trigonometry", "Calculate", "Coordinates", "Calculus"} <= set(names)
+    order = ["Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals and extremes", "Calculus",
+             "Coordinates", "Scaling and cleaning", "Special numbers", "XRD"]
+    assert [n for n in names if n in order] == order and "Other" not in names  # every category, in this order
+    labels = [t.label for t in chooser.tiles if not t.key.startswith("multi|my:")]
+    assert len(labels) == len(set(labels))  # one tile per calculation: no NumPy or plugin twin beside it
+    assert "NumPy name: sin" in _gallery_tile(chooser, "Sine").tip
+    assert all(not t.icon.isNull() for t in chooser.tiles)
     dialog = ApplyDialog(win, _gallery_tile(chooser, "Multiply by a value"))
     for i in range(dialog.checks.count()):
         dialog.checks.item(i).setCheckState(QtCore.Qt.CheckState.Checked)
@@ -178,7 +184,7 @@ def test_pipeline_builder_library_blocks_formulas_and_run(tmp_path):
     win = _window()
     editor = PipelineEditor(win)
     cats = editor.category_names()
-    assert cats[0] == "Sources" and {"Calculate", "Outputs"} <= set(cats)
+    assert cats[0] == "Sources" and {"Arithmetic", "Outputs"} <= set(cats)
     a = editor.add_block("column", win.state.dataframe.columns[0])
     b = editor.add_block("column", win.state.dataframe.columns[1])
     ratio = editor.add_block("module", "ratio_columns")

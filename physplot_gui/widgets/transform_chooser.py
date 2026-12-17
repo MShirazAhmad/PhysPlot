@@ -15,10 +15,13 @@ Tiles that need more number columns than the data has are greyed out and say so.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from physplot.core.multi_transforms import MultiTransform, all_multi_transforms
+from physplot.core.multi_transforms import MultiTransform, all_multi_transforms, plugin_multi
 from physplot.core.transformations import plugin_short_name
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 from physplot_gui.widgets.gallery_base import GalleryBase, Tile
@@ -28,13 +31,20 @@ TILE = QtCore.QSize(96, 64)
 VALUE_OPERATIONS = {"multiply": 1.0, "divide": 1.0, "add": 0.0, "subtract": 0.0}
 PREVIEW_ROWS = 5
 
+#: Folder of the hand-designed tile pictures, one ``<key>.svg`` per calculation (made by its ``build_icons.py``).
+ICON_DIR = Path(__file__).resolve().parents[1] / "resources" / "transform_icons"
+
 #: Category of each built-in operation, by its function name or label.
 CATEGORIES = {
-    "Basic": ["identity", "normalize_max", "multiply", "divide", "add", "subtract", "baseline_subtract",
-              "subtract first value"],
-    "Logs and powers": ["log", "log10", "x^2", "x^3", "1/x", "e^x", "log10(x)", "ln(x)", "sqrt", "abs"],
+    "Scaling and cleaning": ["identity", "normalize_max", "baseline_subtract", "subtract first value", "x"],
+    "Arithmetic": ["multiply", "divide", "add", "subtract"],
+    "Powers and logs": ["log", "log10", "x^2", "x^3", "1/x", "e^x", "log10(x)", "ln(x)", "sqrt", "abs"],
     "Trigonometry": ["cos(x)", "sin(x)", "tan(x)", "arccos(x)", "arcsin(x)", "arctan(x)"],
 }
+
+#: The categories in the order the gallery and the sidebar list them.
+CATEGORY_ORDER = ["Arithmetic", "Powers and logs", "Trigonometry", "Rounding", "Totals and extremes", "Calculus",
+                  "Coordinates", "Scaling and cleaning", "Special numbers", "XRD", "My transformations"]
 
 #: Plain names under the tiles for operations whose menu label is code-like.
 FRIENDLY = {
@@ -47,6 +57,18 @@ FRIENDLY = {
     "arcsin(x)": "Inverse sine", "arctan(x)": "Inverse tangent", "XRD: Baseline Remove": "Remove XRD background",
 }
 
+#: Two tiles for one calculation: the name on the left is left out when the tile on the right is there
+#: (the one with the plainer name stays, and its tooltip gives the NumPy name).
+SAME_AS = {
+    "01_identity": "identity", "05_log10": "log10", "06_log": "log", "np_log": "log", "np_log10": "log10",
+    "np_square": "02_square", "np_reciprocal": "04_reciprocal", "np_exp": "07_exponential", "np_cos": "08_cos",
+    "np_sin": "09_sin", "np_tan": "10_tan", "np_arccos": "11_arccos", "np_arcsin": "12_arcsin",
+    "np_arctan": "13_arctan", "np_add": "sum_columns", "np_subtract": "difference_columns",
+    "np_multiply": "product_columns", "np_divide": "ratio_columns", "np_power": "power_columns",
+    "np_float_power": "power_columns", "np_gradient": "derivative", "np_deg2rad": "np_radians",
+    "np_rad2deg": "np_degrees", "np_ediff1d": "np_diff", "np_fabs": "np_absolute", "np_fix": "np_trunc",
+}
+
 
 def category_of(key: str, label: str) -> str:
     for name, members in CATEGORIES.items():
@@ -55,7 +77,47 @@ def category_of(key: str, label: str) -> str:
     from physplot.core.transformations import plugin_category
 
     domain = plugin_category(label)  # "XRD: Peak Fit" belongs to the XRD category
-    return domain if domain != "Plugins" else "Other"
+    return domain if domain != "Plugins" else "Scaling and cleaning"
+
+
+def without_twins(tiles: list[Tile]) -> list[Tile]:
+    """``tiles`` with one tile per calculation (see :data:`SAME_AS`); the tile that stays names its twins."""
+    present = {t.extra.get("name") for t in tiles}
+    kept, twins = [], {}
+    for tile in tiles:
+        other = SAME_AS.get(tile.extra.get("name"))
+        if other in present:
+            twins.setdefault(other, []).append(tile.extra["name"])
+        else:
+            kept.append(tile)
+    for tile in kept:
+        names = [n[3:] for n in twins.get(tile.extra.get("name"), []) if n.startswith("np_")]
+        if names:
+            tile.tip += f"\nNumPy name: {', '.join(names)}"
+    return kept
+
+
+def svg_icon(name: str) -> QtGui.QIcon | None:
+    """The hand-designed picture ``<name>.svg`` of a calculation, or ``None`` when there is no such file."""
+    key = "svg|" + name
+    if key in _ICON_CACHE:
+        return _ICON_CACHE[key]
+    icon = None
+    path = ICON_DIR / f"{name}.svg"
+    if re.fullmatch(r"[A-Za-z0-9_\-]+", name or "") and path.is_file():
+        from PyQt6 import QtSvg
+
+        renderer = QtSvg.QSvgRenderer(str(path))
+        if renderer.isValid():
+            pixmap = QtGui.QPixmap(TILE * 2)
+            pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+            painter = QtGui.QPainter(pixmap)
+            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            renderer.render(painter, QtCore.QRectF(pixmap.rect()))
+            painter.end()
+            icon = QtGui.QIcon(pixmap)
+    _ICON_CACHE[key] = icon
+    return icon
 
 
 def tile_icon(text: str) -> QtGui.QIcon:
@@ -165,13 +227,16 @@ def curve_icon(run, inputs: int = 1, cache_key: str = "") -> QtGui.QIcon | None:
     return icon
 
 
-def _single_icon(key: str, label: str, short: str) -> QtGui.QIcon:
-    """The curve of a one-column operation; operations with a typed value, and plugins, keep their text tile."""
+def _single_icon(key: str, label: str, short: str, name: str = "") -> QtGui.QIcon:
+    """The picture of a one-column operation: its designed icon (``name``), else its curve, else its symbol."""
     import pandas as pd
 
     from physplot.core.transformations import get_transform
 
-    text_only = key in VALUE_OPERATIONS or category_of(key, label) == "Other" and ":" in label
+    designed = svg_icon(name or key)
+    if designed is not None:
+        return designed
+    text_only = key in VALUE_OPERATIONS or ":" in label
     if not text_only:
         try:
             function = get_transform(key)
@@ -427,11 +492,12 @@ def multi_tile(spec: MultiTransform, numbers: int) -> Tile:
     example = _example(spec)
     if example:
         tip += f"\nExample: {example}"
-    icon = None
-    if not spec.name.startswith(("my:",)) and spec.category != "XRD":
+    icon = svg_icon("_custom" if spec.name.startswith("my:") else spec.name)
+    if icon is None and not spec.name.startswith(("my:",)) and spec.category != "XRD":
         icon = curve_icon(lambda *a: spec.function(*a)[0], need, spec.name)
     return Tile(f"multi|{spec.name}", spec.label, spec.category, icon or tile_icon(spec.label), tip, numbers >= need,
-                f"needs {need} number columns; your data has {numbers}", payload=spec, extra={"kind": "multi"})
+                f"needs {need} number columns; your data has {numbers}", payload=spec,
+                extra={"kind": "multi", "name": spec.name})
 
 
 class TransformChooser(GalleryBase):
@@ -451,17 +517,21 @@ class TransformChooser(GalleryBase):
             label = panel.function.itemText(index)
             entry = panel.function.itemData(index) or {}
             key = entry.get("function_name", label) if isinstance(entry, dict) else label
+            plugin = isinstance(entry, dict) and entry.get("module") is not None
+            if plugin and plugin_multi(entry) is not None:
+                continue  # a plugin with several columns in or out has its tile among the multi-column ones
+            name = str(entry.get("name") or key) if plugin else key
             short = panel.OPERATION_LABELS.get(label, panel.OPERATION_LABELS.get(key, label))
             tip = str(panel.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole) or label)
             ok = numbers >= 1
-            icon = _single_icon(key, label, short)
+            icon = _single_icon(key, label, short, name)
             tiles.append(Tile(f"one|{key}|{label}", FRIENDLY.get(label, FRIENDLY.get(key, plugin_short_name(label))),
                               category_of(key, label), icon, tip, ok,
                               "load a column of numbers first", payload=None,
-                              extra={"kind": "single", "index": index, "function_name": key,
+                              extra={"kind": "single", "index": index, "function_name": key, "name": name,
                                      "entry": entry if isinstance(entry, dict) else {"function_name": key}}))
         tiles += [multi_tile(spec, numbers) for spec in all_multi_transforms()]
-        self.set_tiles(tiles)
+        self.set_tiles(without_twins(tiles), pinned=CATEGORY_ORDER)
 
     def _tile_menu(self, point) -> None:
         item = self.grid.itemAt(point)
