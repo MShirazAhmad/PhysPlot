@@ -697,6 +697,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setStyleSheet(APP_STYLESHEET)
         if LOGO_ICON.exists():
             self.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))
+        self.setAcceptDrops(True)
         self._build_ui()
         self._bootstrap_blank_table()
         self._refresh_all()
@@ -750,6 +751,8 @@ class MainWindow(QtWidgets.QMainWindow):
         menu_bar = self.menuBar()
 
         self.file_menu = file_menu = menu_bar.addMenu("File")
+        self._add_menu_action(file_menu, "Start here (guided)...", self.show_start_here, "Ctrl+Shift+N")
+        file_menu.addSeparator()
         self._add_menu_action(file_menu, "Import Data...", lambda: self.import_data("auto"), "Ctrl+O")
         self._add_menu_action(file_menu, "Import Folder...", self.import_folder)
         self._add_menu_action(file_menu, "Export Data...", self.export_data, "Ctrl+E")
@@ -1764,6 +1767,25 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Import failed", exc)
             return False
+
+    def show_start_here(self) -> None:
+        """Open the guided helper: choose a file, then click the plot you want to see."""
+        from physplot_gui.widgets.start_here import StartHereDialog
+
+        self._start_here = StartHereDialog(self)
+        self._start_here.show()
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        """Accept a file dragged onto the window."""
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        """Open a dropped data file and plot it when its columns allow."""
+        for url in event.mimeData().urls():
+            if url.isLocalFile():
+                self.open_and_plot(url.toLocalFile())
+                break
 
     def open_and_plot(self, path) -> None:
         """Load a file with the Auto Loader and plot it, for *Open with PhysPlot*.
