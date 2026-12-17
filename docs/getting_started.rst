@@ -339,7 +339,6 @@ override the bundled ones:
 
 - ``config/data_importers/``: file loaders (``FILE_EXTENSIONS`` for Auto Loader)
 - ``config/transformations/``: Mathematical Transformation functions
-- ``config/fit_functions/``: curve-fit models
 - ``config/templates/``: plot style templates
 - ``config/plotter_modules/`` and ``config/plot_types/``: plotters and plot-type presets
 - ``config/protocol_modules/``, ``config/sequences/``, ``config/pipelines/``: reusable protocol pieces

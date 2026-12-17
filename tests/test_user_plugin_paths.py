@@ -75,7 +75,6 @@ def test_ensure_user_physplot_dirs_creates_editable_tree(monkeypatch, tmp_path):
     for folder_name in (
         "data_importers",
         "transformations",
-        "fit_functions",
         "templates",
         "figureforge_fit_styles",
         "pipelines",

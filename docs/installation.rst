@@ -223,7 +223,6 @@ overrides the bundled one:
 
    config/data_importers/          file-loader plugins scanned at startup
    config/transformations/         transform-function plugins scanned at startup
-   config/fit_functions/           legacy curve-fit model plugins scanned at startup
    config/plotter_modules/         reusable custom plotter module definitions
    config/plot_types/              reusable plot-type/protocol metadata
    config/protocol_modules/        reusable protocol/workflow building blocks

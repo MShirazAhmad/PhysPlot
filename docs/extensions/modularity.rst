@@ -62,10 +62,6 @@ Where Files Live
      - ``config/templates/*.json`` by default
      - Scanned by ``physplot_gui.plot_styles.list_style_modules()``
      - **Plot > Figure Template** after **Reload Templates**
-   * - Curve-fit plugins
-     - ``config/fit_functions/*.py``
-     - Scanned for legacy fit model lists
-     - Legacy curve-fit configuration
    * - Figure Editor fit function
      - No file required
      - Entered interactively as an expression
@@ -100,9 +96,6 @@ while the app is running use **File > Reload Config Modules**, which re-scans:
 - ``config/templates/*.json`` and ``config/figureforge_fit_styles/*.json``
   (also refreshed by **Reload Templates** and **Reload Fit Line Styles** in the
   **Plot > Figure Template** and **Plot > Fit Line Style** menus)
-
-Legacy ``config/fit_functions/*.py`` models are read when the legacy fit list
-is built.
 
 Figure templates are different. They are JSON files and can be refreshed while
 the app is open:

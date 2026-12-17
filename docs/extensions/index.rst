@@ -31,8 +31,8 @@ ends with the same help for its own kind of module.
    * - Figure templates, fit-style presets and Figure Editor plugins
      - ``templates/``, ``figureforge_fit_styles/``, ``figureforge_plugins/``
      - :doc:`figure_extensions`
-   * - Curve fits (typed models) and legacy fit-model files
-     - ``fit_functions/`` (legacy only)
+   * - Curve fits (typed models)
+     - none: typed in **LSQ fit**
      - :doc:`curvefitting`
 
 Put your files in ``Documents/PhysPlot/config/<folder>/``: **File → Open Config

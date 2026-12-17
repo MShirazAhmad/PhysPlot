@@ -84,7 +84,7 @@ PhysPlot/
     protocol_modules/           Reusable protocol fragments
     sequences/, pipelines/      Complete sequences and transformation pipelines
     templates/                  Figure templates (JSON)
-    fit_functions/              Legacy curve-fit models
+    fit_expressions/            AI guide for typed LSQ-fit models
     figureforge_fit_styles/     LSQ fit-style presets (JSON)
     figureforge_plugins/        Figure Editor plugins
   installer/windows/PhysPlot.iss  Inno Setup script; seeds Documents/PhysPlot/config

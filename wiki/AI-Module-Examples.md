@@ -19,7 +19,7 @@ switch it off again.
 | --- | --- | --- |
 | [UV-Vis export loader](#uv-vis-export-loader) | Data importer | [loader][ex-loader] · [data][d-uvs] · [guide][g-importers] |
 | [Wavenumber to wavelength](#wavenumber-to-wavelength) | Transformation | [module][ex-transform] · [data][d-ftir] · [guide][g-transformations] |
-| [Capacitor discharge fit](#capacitor-discharge-fit) | Curve fit | [model][ex-fit] · [data][d-capacitor] · [guide][g-fit-functions] |
+| [Capacitor discharge fit](#capacitor-discharge-fit) | Curve fit | [data][d-capacitor] · [guide][g-fit-functions] |
 | [Derivative plotter](#derivative-plotter) | Plotter module | [module][ex-plotter] · [data][d-anneal] · [guide][g-plotters] |
 | [Calibration and I–V presets](#calibration-and-iv-presets) | Plot-type presets | [preset][ex-cal] · [list][ex-iv] · [guide][g-plot-types] |
 | [UV-Vis normalize sequence](#uv-vis-normalize-sequence) | Protocol sequence | [sequence][ex-sequence] · [data][d-uvvis] · [guide][g-sequences] |
@@ -51,8 +51,7 @@ with no positive value stops with a clear message. On `ftir_wavenumber.csv`, 400
 The curve-fit guide turns a model into **LSQ fit** entries: **Fit Function**
 `A*exp(-x/tau) + C`, **Params** `A,tau,C`, **Initial** `5,2,0.1`. On
 `capacitor_discharge.csv` (made with A = 5 V, τ = 2 s, C = 0.1 V plus noise) the fit
-returns A = 5.01, τ = 2.02 s and C = 0.08 V. The example also contains the legacy
-fit-model file `20_exp_decay_offset.py`.
+returns A = 5.01, τ = 2.02 s and C = 0.08 V.
 
 ![Capacitor discharge with the LSQ fit A*exp(-x/tau) + C](images/examples/fit_capacitor.png)
 
@@ -137,7 +136,6 @@ can do.
 
 [ex-loader]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/data_importers/examples/acme_uvvis_loader.py
 [ex-transform]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/transformations/examples/20_wavenumber_to_wavelength.py
-[ex-fit]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/fit_functions/examples/20_exp_decay_offset.py
 [ex-plotter]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/plotter_modules/examples/derivative_plotter.py
 [ex-cal]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/plot_types/examples/calibration_curve.json
 [ex-iv]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/plot_types/examples/iv_presets.json
@@ -157,7 +155,7 @@ can do.
 [d-voltage]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/test_data/AI_Examples/voltage_ramp.csv
 [g-importers]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/data_importers/AI_GUIDE.md
 [g-transformations]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/transformations/AI_GUIDE.md
-[g-fit-functions]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/fit_functions/AI_GUIDE.md
+[g-fit-functions]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/fit_expressions/AI_GUIDE.md
 [g-plotters]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/plotter_modules/AI_GUIDE.md
 [g-plot-types]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/plot_types/AI_GUIDE.md
 [g-sequences]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/sequences/AI_GUIDE.md

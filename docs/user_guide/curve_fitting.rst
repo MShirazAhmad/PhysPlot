@@ -22,33 +22,13 @@ The fitted curve is added to the figure as a normal Matplotlib line, so it can
 be styled in the Property Inspector and saved into a reusable template with
 **Figure Editor > PhysPlot > Save as Template**.
 
-Legacy fit models
------------------
+Simple Mode LSQ fit
+-------------------
 
-PhysPlot supports 11 optional fit models:
-
-1. Linear
-2. Quadratic
-3. Cubic
-4. 4th degree
-5. 5th degree
-6. 6th degree
-7. 7th degree
-8. 8th degree
-9. 9th degree
-10. 10th degree
-11. ``Ae^(-bx)`` (implemented as exponential ``a*exp(bx)`` fit)
-
-Enable and label legacy fits
-----------------------------
-
-For each fit, you can:
-
-- Enable/disable with checkbox
-- Choose label mode:
-  - Off
-  - Equation
-  - Custom Label
+In Simple Mode, panel **3. Plotter Module**, tick **LSQ fit** (Basic Plotter), type the model in
+**Fit Function** and the parameter names and starting values in **Params / Initial**, then click
+**Generate Plot**. The fit is saved in the protocol sequence and replays in bulk runs. The
+**Fit Line** controls set its label, line style, width and legend entry.
 
 .. image:: ../_static/gui_walkthrough/walk_06_plotter_module.png
    :alt: Curve fitting controls

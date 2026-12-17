@@ -35,7 +35,7 @@ config/protocol_modules/   Reusable protocol fragments (WORKFLOW_STEPS)
 config/sequences/          Complete reusable protocol sequence Python files
 config/pipelines/          Reusable transformation pipeline JSON files
 config/templates/          Figure template JSON files
-config/fit_functions/      Legacy curve-fit model plugins
+config/fit_expressions/    AI guide for typed LSQ-fit models
 config/figureforge_fit_styles/  FigureForge/Simple Mode fit-style presets
 config/figureforge_plugins/     Figure Editor (FigureForge) plugins
 tests/                     Backend and GUI smoke tests

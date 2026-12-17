@@ -9,7 +9,6 @@ with the same name.
 | --- | --- |
 | `transformations/` | Mathematical Transformation functions (`transform(values)`) |
 | `data_importers/` | File loader plugins (`load_data(file_path)`) |
-| `fit_functions/` | Curve-fit models |
 | `templates/` | Plot style templates |
 | `plotter_modules/` | Extra plotters for the Plotter Module menu |
 | `plot_types/` | Named plot-type presets (JSON) |

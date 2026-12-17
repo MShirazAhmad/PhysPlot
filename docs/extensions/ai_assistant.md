@@ -74,7 +74,7 @@ name as a built-in one replaces it.
 | a figure style (size, fonts, colours) | [Figure template](#figure-templates) | [templates/AI_GUIDE.md][g-templates] | `templates/` | **Plot → Figure Template** |
 | a look for the fitted line | [Fit-style preset](#fit-style-presets) | [figureforge_fit_styles/AI_GUIDE.md][g-fit-styles] | `figureforge_fit_styles/` | **Plot → Fit Line Style** |
 | a new tool in the Figure Editor | [Figure Editor plugin](#figure-editor-plugins) | [figureforge_plugins/AI_GUIDE.md][g-plugins] | `figureforge_plugins/` | the Figure Editor |
-| a fit model for your data | [Curve fit](#curve-fits) | [fit_functions/AI_GUIDE.md][g-fit-functions] | nothing to save: type the reply's model | **3. Plotter Module → LSQ fit** |
+| a fit model for your data | [Curve fit](#curve-fits) | [fit_expressions/AI_GUIDE.md][g-fit-functions] | nothing to save: type the reply's model | **3. Plotter Module → LSQ fit** |
 
 ## Data importers
 
@@ -306,7 +306,7 @@ More: [Figure Templates, Fit Styles and Figure Editor Plugins](https://physplot.
 
 Fitting needs no file: in **3. Plotter Module** tick **LSQ fit** and type the model,
 its parameter names and starting values. An assistant can turn your physics into those
-entries. Guide: [fit_functions/AI_GUIDE.md][g-fit-functions].
+entries. Guide: [fit_expressions/AI_GUIDE.md][g-fit-functions].
 
 - **Attach:** the guide, and a few rows of your X and Y data if you can. Describe the
   model, what x and y are, and rough values of the parameters.
@@ -320,10 +320,9 @@ entries. Guide: [fit_functions/AI_GUIDE.md][g-fit-functions].
   ```
 
 - **Then:** type the reply's **Fit Function**, **Params** and **Initial** into **LSQ
-  fit** and click **Generate Plot**. The reply also contains a fit-model file; it is
-  only used by PhysPlot's older curve-fit window, so you can skip it.
+  fit** and click **Generate Plot**.
 
-More: [Curve Fitting and Fit-Model Files](https://physplot.readthedocs.io/en/latest/extensions/curvefitting.html).
+More: [Curve Fitting](https://physplot.readthedocs.io/en/latest/extensions/curvefitting.html).
 
 ## Good results, safely
 
@@ -356,4 +355,4 @@ See also: [Extending PhysPlot](index.rst) for writing modules by hand, and the
 [g-templates]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/templates/AI_GUIDE.md
 [g-fit-styles]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/figureforge_fit_styles/AI_GUIDE.md
 [g-plugins]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/figureforge_plugins/AI_GUIDE.md
-[g-fit-functions]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/fit_functions/AI_GUIDE.md
+[g-fit-functions]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/fit_expressions/AI_GUIDE.md

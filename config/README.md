@@ -17,7 +17,6 @@ recompile is needed. Set `PHYSPLOT_USER_DIR` to relocate the user folder.
 | `sequences/` | Complete runnable sequences | Import/Export Sequence.py, Run Sequence |
 | `pipelines/` | Transformation pipeline JSON | Advanced pipeline import/export |
 | `templates/` | Figure templates (JSON) | Plot > Figure Template menu, Figure Editor "Save as Template" |
-| `fit_functions/` | Legacy curve-fit models (`KIND`, `DEGREE`, `function`) | Legacy curve-fit menu |
 | `figureforge_fit_styles/` | LSQ fit-style presets (JSON) | Plot > Fit Line Style menu |
 | `figureforge_plugins/` | Figure Editor (FigureForge) plugins | Copied into FigureForge when the editor opens |
-| `curve_fit_functions.py`, `ui_config.json` | Legacy GUI configuration | Legacy GUI |
+| `fit_expressions/` | AI guide for typed LSQ-fit models (no files to save) | Attach to an AI chat |

@@ -24,8 +24,6 @@ PLUGIN_CONFIG_FOLDERS = {
     "data_importers": ("data_importers", ("fileloader",)),
     "functions": ("transformations", ("functions",)),
     "transformations": ("transformations", ("functions",)),
-    "curvefitting": ("fit_functions", ("curvefitting",)),
-    "fit_functions": ("fit_functions", ("curvefitting",)),
     "styling": ("templates", ("styling",)),
     "templates": ("templates", ("styling",)),
     "figureforge_plugins": ("figureforge_plugins", ()),

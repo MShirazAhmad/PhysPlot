@@ -100,5 +100,5 @@ def test_figure_examples(user_config):
 
     assert any(Path(entry["path"]).name == "journal_single_column.json" for entry in list_style_modules())
     assert any(Path(preset["path"]).name == "thin_dashed_fit.json" for preset in list_fit_style_presets())
-    for name in ("figureforge_plugins/journal_ticks.py", "fit_functions/20_exp_decay_offset.py"):
+    for name in ("figureforge_plugins/journal_ticks.py",):
         py_compile.compile(str(user_config / name), doraise=True)
