@@ -28,8 +28,9 @@ QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; bord
 QPushButton#NavSubItem:hover { background: #f1f5f9; color: #0b65d8; }
 QPushButton#NavSubItem[current="true"] { background: #e6f0fd; color: #0b65d8; font-weight: 600; }
 QPushButton#NavSubItem[indent="true"] { margin-left: 12px; font-size: 12px; }
-QWidget#NavBody, QScrollArea#NavScroll { background: transparent; }
-QFrame#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
+QWidget#NavBody, QWidget#NavSubsBody { background: transparent; }
+QScrollArea#NavSubs > QWidget > QWidget { background: transparent; }
+QScrollArea#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
 QFrame#NavCard { background: #f5f8fc; border: 1px solid #e2e8f0; border-radius: 10px; }
 QLabel#NavCardTitle { color: #0f172a; font-weight: 700; font-size: 13px; }
 QLabel#NavCardText { color: #64748b; font-size: 11px; }
@@ -91,6 +92,34 @@ def icon_sequence(p) -> None:
     _poly(p, [(7.4, 15.2), (14.6, 11.8)])
 
 
+class _SubList(QtWidgets.QScrollArea):
+    """The sub-actions under one step: as tall as its rows need, scrolling by itself when the sidebar is short."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("NavSubs")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QtWidgets.QWidget()
+        body.setObjectName("NavSubsBody")
+        self._rows = QtWidgets.QVBoxLayout(body)
+        self._rows.setContentsMargins(8, 2, 0, 2)
+        self._rows.setSpacing(1)
+        self.setWidget(body)
+        self.wanted = 0
+        self.setMinimumHeight(60)
+
+    def layout(self):  # the rows' layout, so callers can count and fill them
+        return self._rows
+
+    def sizeHint(self) -> QtCore.QSize:
+        return QtCore.QSize(160, self.wanted)
+
+    def minimumSizeHint(self) -> QtCore.QSize:
+        return QtCore.QSize(100, min(self.wanted, 60))
+
+
 class NavRail(QtWidgets.QFrame):
     """Dark collapsible sidebar. ``buttons`` maps a key to its press-in button."""
 
@@ -138,20 +167,12 @@ class NavRail(QtWidgets.QFrame):
         self.head_names = names
         outer.addLayout(head)
         outer.addSpacing(10)
-        # the steps scroll when they are longer than the window: the sidebar never makes the window grow
         body = QtWidgets.QWidget()
         body.setObjectName("NavBody")
         column = QtWidgets.QVBoxLayout(body)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(4)
-        self.scroll = QtWidgets.QScrollArea()
-        self.scroll.setObjectName("NavScroll")
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll.setMinimumHeight(120)
-        self.scroll.setWidget(body)
-        outer.addWidget(self.scroll, 1)
+        outer.addWidget(body, 1)
         self.column = column
         self.setFixedWidth(OPEN_WIDTH)
         self.set_folded(False)
@@ -179,11 +200,7 @@ class NavRail(QtWidgets.QFrame):
         self._texts[button] = text
         self.buttons[key] = button
         self.column.addWidget(button)
-        frame = QtWidgets.QFrame()
-        frame.setObjectName("NavSubs")
-        inner = QtWidgets.QVBoxLayout(frame)
-        inner.setContentsMargins(8, 2, 0, 2)
-        inner.setSpacing(1)
+        frame = _SubList()
         frame.hide()
         self._subs[key] = frame
         self.column.addWidget(frame)
@@ -216,7 +233,8 @@ class NavRail(QtWidgets.QFrame):
             inner.addWidget(sub)
         total = sum(inner.itemAt(i).widget().height() or inner.itemAt(i).widget().minimumHeight()
                     for i in range(inner.count())) + inner.spacing() * max(0, inner.count() - 1) + 4
-        frame.setFixedHeight(total if inner.count() else 0)  # the list takes the room it needs; the rail scrolls
+        frame.wanted = total if inner.count() else 0  # as tall as the rows, less when the window is short
+        frame.updateGeometry()
         self.refresh()
 
     def set_current_child(self, key: str, index: int) -> None:

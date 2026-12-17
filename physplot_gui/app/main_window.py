@@ -2518,36 +2518,16 @@ class MainWindow(QtWidgets.QMainWindow):
         chooser.categories.hide()
         self._rail_categories = getattr(self, "_rail_categories", set())
 
-        from physplot.core.numpy_math import SECTION_NAMES
-
-        self._np_open = getattr(self, "_np_open", False)
-
         def fill() -> None:
             try:
                 names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
                 current = chooser.categories.currentRow()
             except RuntimeError:  # the gallery was closed
                 return
-            current_name = names[current] if 0 <= current < len(names) else ""
-            if current_name in SECTION_NAMES:
-                self._np_open = True
-            items, grouped = [], False
-            for i, name in enumerate(names):
-                if name in SECTION_NAMES:
-                    if not grouped:  # NumPy's twelve sections fold into one row, so the list stays short
-                        grouped = True
-                        items.append((("▾ " if self._np_open else "▸ ") + "NumPy math",
-                                      "The functions of numpy.org's Mathematical functions page", toggle))
-                    if self._np_open:
-                        items.append((name, name, lambda i=i: chooser.categories.setCurrentRow(i), i == current, True))
-                else:
-                    items.append((name, name, lambda i=i: chooser.categories.setCurrentRow(i), i == current))
+            items = [(name, name, lambda i=i: chooser.categories.setCurrentRow(i), i == current)
+                     for i, name in enumerate(names)]
             self._rail_categories.add(key)
             self.rail.set_children(key, items + [self._rail_guide(key)])
-
-        def toggle() -> None:
-            self._np_open = not self._np_open
-            fill()
 
         chooser.categories_changed.connect(fill)
         chooser.categories.currentRowChanged.connect(lambda _row: key in self._rail_categories and fill())

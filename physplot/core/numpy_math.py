@@ -1,6 +1,6 @@
 """Every function of NumPy's "Mathematical functions" page, as column transformations.
 
-Source: https://numpy.org/doc/2.5/reference/routines.math.html. Each function becomes one
+
 :class:`~physplot.core.multi_transforms.MultiTransform` named ``np_<function>`` in the page's own
 section (for example *Trigonometric functions*). A column goes in for every array argument, so
 ``arctan2(y, x)`` takes two columns and ``sin`` takes one. A few results need tidying so they fit a
@@ -39,6 +39,23 @@ _SECTIONS: list[tuple[str, list[tuple]]] = []
 
 
 SECTION_NAMES: set[str] = set()
+
+#: The page's sections sit in the gallery's own categories; a few functions go elsewhere by name.
+CATEGORY_OF_SECTION = {
+    "Trigonometric functions": "Trigonometry", "Hyperbolic functions": "Trigonometry", "Rounding": "Basic",
+    "Sums, products, differences": "Calculus", "Exponents and logarithms": "Logs and powers",
+    "Other special functions": "Other", "Floating point routines": "Other", "Rational routines": "Other",
+    "Arithmetic operations": "Calculate", "Handling complex numbers": "Other", "Extrema finding": "Calculate",
+    "Miscellaneous": "Other",
+}
+CATEGORY_OF_FUNCTION = {
+    "prod": "Calculate", "sum": "Calculate", "nanprod": "Calculate", "nansum": "Calculate",
+    "hypot": "Coordinates", "arctan2": "Coordinates", "degrees": "Coordinates", "radians": "Coordinates",
+    "deg2rad": "Coordinates", "rad2deg": "Coordinates", "square": "Logs and powers", "sqrt": "Logs and powers",
+    "cbrt": "Logs and powers", "power": "Logs and powers", "float_power": "Logs and powers",
+    "reciprocal": "Logs and powers", "absolute": "Basic", "fabs": "Basic", "sign": "Basic", "clip": "Basic",
+    "positive": "Basic", "negative": "Basic",
+}
 
 
 def _section(name: str, items: list[tuple]) -> None:
@@ -223,5 +240,6 @@ def numpy_transforms() -> list:
             if not hasattr(np, name) and name not in _SPECIAL:
                 continue  # a function this NumPy version does not have
             found.append(MultiTransform(f"np_{name}", f"{name}", tuple(inputs), tuple(outputs),
-                                        _runner(name, len(outputs)), f"numpy.{name}: {text}", section))
+                                        _runner(name, len(outputs)), text,
+                                        CATEGORY_OF_FUNCTION.get(name) or CATEGORY_OF_SECTION[section]))
     return found
