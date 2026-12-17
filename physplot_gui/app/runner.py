@@ -185,6 +185,9 @@ def run_app() -> int:
     app.setApplicationDisplayName("PhysPlot")
     app.setOrganizationName("PhysLab")
     use_light_theme(app)
+    from physplot_gui.widgets.accessibility import apply_accessibility
+
+    apply_accessibility(app)  # the saved text size and contrast
     if LOGO_ICON.exists():
         # Application-wide icon: the macOS Dock and every window, including FigureForge.
         app.setWindowIcon(QtGui.QIcon(str(LOGO_ICON)))

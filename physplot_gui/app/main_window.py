@@ -781,6 +781,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self._add_menu_action(view_menu, "Simple Mode", lambda: self.mode_manager.set_mode("Simple"), "Ctrl+1")
         self._add_menu_action(view_menu, "Advanced Mode", lambda: self.mode_manager.set_mode("Advanced"), "Ctrl+2")
 
+        from physplot_gui.widgets import accessibility
+
+        view_menu.addSeparator()
+        self._add_menu_action(view_menu, "Bigger text", lambda: accessibility.set_text_scale(+1), "Ctrl+=")
+        self._add_menu_action(view_menu, "Smaller text", lambda: accessibility.set_text_scale(-1), "Ctrl+-")
+        contrast = self._add_menu_action(view_menu, "High contrast",
+                                         lambda: accessibility.set_high_contrast(contrast.isChecked()))
+        contrast.setCheckable(True)
+        contrast.setChecked(accessibility.is_high_contrast())
+
         self.plot_menu = plot_menu = menu_bar.addMenu("Plot")
         self._add_menu_action(plot_menu, "Generate Plot", self.generate_plot, "Ctrl+G")
         self._add_menu_action(plot_menu, "Update Integrated Preview", self.generate_integrated_plot)
@@ -796,6 +806,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._add_menu_action(help_menu, "Documentation", lambda: self._open_url("https://physplot.readthedocs.io/en/latest/"))
         self._add_menu_action(help_menu, "GitHub Repository", lambda: self._open_url("https://github.com/MShirazAhmad/PhysPlot"))
         self._add_menu_action(help_menu, "Report Issues or Bugs", lambda: self._open_url("https://github.com/MShirazAhmad/PhysPlot/issues"))
+        accessibility.enable_help_mode(self)
         help_menu.addSeparator()
         self._add_menu_action(help_menu, "Check for Updates…", lambda: self.check_for_updates(manual=True))
         settings = QtCore.QSettings("PhysLab", "PhysPlot")
