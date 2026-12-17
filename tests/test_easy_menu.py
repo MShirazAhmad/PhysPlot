@@ -172,3 +172,9 @@ def test_inspector_edits_can_be_undone(manager):
     assert ax.title.get_text() == "Changed title"
     manager.undo()
     assert ax.title.get_text() == "Run 1"
+
+
+def test_legend_is_draggable(manager):
+    legend = manager.figure.axes[0].get_legend()
+    manager.canvas.draw()
+    assert legend.get_draggable()

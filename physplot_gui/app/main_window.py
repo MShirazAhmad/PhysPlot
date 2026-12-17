@@ -2719,6 +2719,21 @@ class MainWindow(QtWidgets.QMainWindow):
         the edited part selected.
         """
         self._record_plot_text(figure, text, value)
+        editor = getattr(manager.canvas, "inline_text_editor", None)
+        if editor is not None:
+            old_text, old_source = editor.last_change
+            new_text, new_source = text.get_text(), getattr(text, "_physplot_source", None)
+
+            def put(shown, source, written):
+                text.set_text(shown)
+                text._physplot_source = source
+                self._record_plot_text(figure, text, written)
+
+            manager.history.record(
+                "Edit text",
+                lambda: put(new_text, new_source, value),
+                lambda: put(old_text, old_source, old_source or old_text),
+            )
         try:
             manager.refresh_selection(text)
         except Exception:  # a stale side panel must never break the edit that was just kept

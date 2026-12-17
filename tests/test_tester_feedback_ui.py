@@ -222,6 +222,27 @@ def test_in_place_edit_refreshes_the_explorer_and_inspector(window):
     assert manager.selected_obj is ax.title
 
 
+def test_in_place_text_edit_can_be_undone_and_redone(window):
+    from PyQt6.QtTest import QTest
+
+    canvas = _plot_canvas(window)
+    ax = canvas.figure.axes[0]
+    manager = window._plot_editor.manager_for(canvas.figure)
+    before = ax.title.get_text()
+    written = getattr(ax.title, "_physplot_source", None) or before  # the text as typed (units unformatted)
+    editor = canvas.inline_text_editor.edit(ax.title)
+    editor.setText("Another title")
+    QTest.keyClick(editor, QtCore.Qt.Key.Key_Return)
+    assert ax.title.get_text() == "Another title"
+    manager.undo()
+    assert ax.title.get_text() == before
+    step = window.state.pp.workflow[canvas.figure._physplot_workflow_index]
+    assert step.config["text"]["0.title"] == written  # the protocol follows the undo
+    manager.redo()
+    assert ax.title.get_text() == "Another title"
+    assert step.config["text"]["0.title"] == "Another title"
+
+
 def test_plot_window_edits_are_recorded_and_replay(window):
     from PyQt6.QtTest import QTest
     from physplot import PhysPlot

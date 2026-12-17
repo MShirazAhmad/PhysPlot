@@ -48,6 +48,8 @@ class InlineTextEditor(QtCore.QObject):
         self.on_error = on_error
         self._editor = None
         self._target = None
+        #: ``(old drawn text, old source text)`` of the last kept edit, so it can be undone.
+        self.last_change: tuple[str, str | None] = ("", None)
         self._cid = canvas.mpl_connect("button_press_event", self._on_press)
 
     # --- finding what was double-clicked ------------------------------------------------
@@ -174,6 +176,7 @@ class InlineTextEditor(QtCore.QObject):
         if not target.get_visible():
             target.set_visible(True)
         self._sync_legend_handle(target, typed, old_source or old_text)
+        self.last_change = (old_text, old_source)
         self.canvas.draw_idle()
         if self.on_change:
             self.on_change(target, typed)

@@ -75,6 +75,8 @@ class FigureManager(QWidget):
         self.history = EditHistory(after=self._edit_finished)
         self.hidden_parts: list = []
         self.canvas.mpl_connect("button_press_event", self.on_canvas_press)
+        # PhysPlot: a legend can be dragged to where it fits better.
+        self.canvas.mpl_connect("draw_event", self._make_legends_draggable)
 
         # Connect signals to slots
         self.fe.itemSelected.connect(self.on_item_selected)
@@ -238,6 +240,16 @@ class FigureManager(QWidget):
         if not self.fe.select_object(obj):
             self.fe.build_tree(self.figure, obj)
         self.on_item_selected(obj)
+
+    def _make_legends_draggable(self, _event=None) -> None:
+        """PhysPlot: let every legend be dragged with the left mouse button."""
+        for ax in self.figure.axes:
+            legend = ax.get_legend()
+            if legend is not None and not legend.get_draggable():
+                try:
+                    legend.set_draggable(True)
+                except Exception:
+                    pass
 
     def _edit_finished(self, label: str) -> None:
         """PhysPlot: after an edit, undo or redo: redraw, mark the figure changed, refresh the panels."""

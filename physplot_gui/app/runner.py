@@ -109,6 +109,45 @@ def _install_exception_hook() -> None:
     sys.excepthook = hook
 
 
+def _set_macos_menu_name(name: str) -> None:
+    """Make the macOS menu bar (and Dock menu) say ``name`` instead of "Python".
+
+    PhysPlot runs inside the Python interpreter, whose bundle is called "Python", so the menu
+    bar title is "Python" unless the bundle name is changed before the first window exists.
+    This sets ``CFBundleName`` in the running process only (no file is touched). It needs no
+    extra package, does nothing on other systems, and never raises: the worst case is that the
+    title stays "Python".
+    """
+    if sys.platform != "darwin":
+        return
+    try:
+        import ctypes
+        import ctypes.util
+
+        objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+        ctypes.cdll.LoadLibrary(ctypes.util.find_library("Foundation"))
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        address = ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
+
+        def send(restype, argtypes, obj, selector, *args):
+            function = ctypes.CFUNCTYPE(restype, ctypes.c_void_p, ctypes.c_void_p, *argtypes)(address)
+            return function(obj, objc.sel_registerName(selector), *args)
+
+        def ns_string(text: str):
+            return send(ctypes.c_void_p, [ctypes.c_char_p], objc.objc_getClass(b"NSString"),
+                        b"stringWithUTF8String:", text.encode())
+
+        bundle = send(ctypes.c_void_p, [], objc.objc_getClass(b"NSBundle"), b"mainBundle")
+        info = send(ctypes.c_void_p, [], bundle, b"infoDictionary")
+        send(None, [ctypes.c_void_p, ctypes.c_void_p], info, b"setObject:forKey:",
+             ns_string(name), ns_string("CFBundleName"))
+    except Exception:
+        pass
+
+
 def run_app() -> int:
     """Start the PhysPlot GUI, show the main window, and run the Qt event loop.
 
@@ -138,6 +177,8 @@ def run_app() -> int:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PhysLab.PhysPlot")
         except (AttributeError, OSError):
             pass
+    if QtWidgets.QApplication.instance() is None:
+        _set_macos_menu_name("PhysPlot")  # before the first window: the menu bar reads it at start
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
     _install_exception_hook()
     app.setApplicationName("PhysPlot")
