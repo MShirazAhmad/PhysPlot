@@ -48,6 +48,15 @@ Tabs
     ``QTabBar`` tabs are white with a light border and wide padding; the selected tab is
     filled PhysPlot blue with white text. ``QTabWidget`` panes have no border.
 
+Built-in panels (side panels and the Pipeline Builder)
+    ``QFrame#SidePanel`` is the frame of a panel opened inside the main window (galleries,
+    *Apply* forms, the *Help me* guides, the Pipeline Builder) with a ``PanelClose`` x button.
+    ``QToolButton#Tool`` is a compact toolbar button, ``#SideList`` a narrow category or block
+    list, ``QPushButton[choice="true"]`` a big left-aligned answer button of a guide,
+    ``QLabel#Heading``/``#Muted``/``#Problem``/``#StatusChip`` the question, hint, error and
+    ok/problem chip, ``QPlainTextEdit#Formula`` the printed equation and ``QGraphicsView#Canvas``
+    the block canvas. They use the same colours as the rest of the window.
+
 The module also defines the colour constants ``BLUE`` (``#0b65d8``, the primary blue),
 ``GREEN`` (``#1fb34f``, the same green as the status bar's ready dot) and ``RED``
 (``#e21d2b``) for code that needs the theme colours.
@@ -175,6 +184,90 @@ QListWidget#PlotGallery {
 QListWidget#PlotGallery::item:selected {
     background: #d9eaff;
     color: #0f172a;
+    border-radius: 4px;
+}
+QFrame#SidePanel {
+    border: 1px solid #dddddd;
+    border-radius: 6px;
+}
+QToolButton#PanelClose {
+    background: transparent;
+    border: 0;
+    color: #555555;
+    font-size: 16px;
+    padding: 0 4px;
+}
+QToolButton#PanelClose:hover {
+    color: #d21f2b;
+}
+QToolButton#Tool {
+    background: #ffffff;
+    border: 1px solid #d5d5d5;
+    border-radius: 4px;
+    min-height: 22px;
+    padding: 1px 8px;
+}
+QToolButton#Tool:hover {
+    background: #f3f6fb;
+}
+QToolButton#Tool:disabled {
+    color: #9a9a9a;
+}
+QListWidget#SideList, QTreeWidget#SideList {
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 4px;
+    outline: 0;
+}
+QListWidget#SideList::item, QTreeWidget#SideList::item {
+    padding: 2px 4px;
+}
+QListWidget#SideList::item:selected, QTreeWidget#SideList::item:selected {
+    background: #d9eaff;
+    color: #0f172a;
+}
+QPushButton[choice="true"] {
+    text-align: left;
+    padding: 5px 10px;
+    min-height: 34px;
+}
+QPushButton[choice="true"]:checked {
+    background: #d9eaff;
+    border-color: #0b65d8;
+}
+QLabel#Heading {
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+}
+QLabel#Muted {
+    color: #666666;
+    font-size: 12px;
+}
+QLabel#Problem {
+    color: #d21f2b;
+}
+QLabel#StatusChip {
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 12px;
+}
+QLabel#StatusChip[ok="true"] {
+    background: #e8f7ee;
+    color: #136c3a;
+}
+QLabel#StatusChip[ok="false"] {
+    background: #fdecec;
+    color: #b42318;
+}
+QPlainTextEdit#Formula {
+    background: #ffffff;
+    border: 1px solid #d7d7d7;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+QGraphicsView#Canvas {
+    border: 1px solid #d8d8d8;
     border-radius: 4px;
 }
 """

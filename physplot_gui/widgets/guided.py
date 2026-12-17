@@ -1,6 +1,7 @@
 """*Help me calculate* and *Help me draw a plot*: one question per screen, for someone with no computer skills.
 
-Each screen has a big heading in plain words, a few big buttons, and **Back** / **Next**. Nothing
+Both open as a panel beside the table (not a separate window). Each screen has a question in
+plain words, a few big buttons, and **Back** / **Next**. Nothing
 is changed until the last screen (*Do it* / *Draw it*), which first says in one sentence what will
 happen. After a calculation the new column is in the list, so *Do another calculation* chains one
 calculation onto the next (the same as wiring boxes in the Pipeline Builder, without the boxes).
@@ -12,29 +13,12 @@ from __future__ import annotations
 import pandas as pd
 
 from physplot.core.multi_transforms import MultiTransform, all_multi_transforms
-from physplot.qt_compat import QtCore, QtWidgets
+from physplot.qt_compat import QtCore, QtGui, QtWidgets
 from physplot_gui.widgets.plot_chooser import availability
 from physplot_gui.widgets.start_here import suggest_plots
 from physplot_gui.widgets.plot_gallery import plot_type_icon
+from physplot_gui.widgets.side_panel import SidePanel
 from physplot_gui.widgets.transform_chooser import FRIENDLY, VALUE_OPERATIONS, numeric_columns, preview_single
-
-STYLE = """
-QDialog{background:white;}
-QLabel#heading{font-size:22px;font-weight:600;color:#1f2d3d;}
-QLabel#step{font-size:13px;color:#667085;}
-QLabel#note{font-size:15px;color:#344054;}
-QLabel#problem{font-size:14px;color:#b42318;}
-QPushButton.choice{font-size:16px;text-align:left;padding:10px 16px;min-height:54px;border:2px solid #d0d5dd;
-  border-radius:10px;background:#f9fafb;}
-QPushButton.choice:hover{border-color:#4f81bd;background:#eef4fb;}
-QPushButton.choice:checked{border-color:#1d4ed8;background:#dbe7fb;}
-QPushButton#next{font-size:17px;font-weight:600;min-height:48px;padding:0 28px;background:#1d4ed8;color:white;
-  border-radius:10px;}
-QPushButton#next:disabled{background:#b6c2d9;}
-QPushButton#back{font-size:15px;min-height:48px;padding:0 20px;border-radius:10px;}
-QComboBox,QLineEdit,QDoubleSpinBox{font-size:16px;min-height:38px;}
-QCheckBox{font-size:16px;padding:4px;}
-"""
 
 GOALS = {
     "one": ("Change the numbers in one column", "For example multiply, divide, take the log or square them."),
@@ -43,44 +27,92 @@ GOALS = {
 }
 
 
+class ChoiceButton(QtWidgets.QPushButton):
+    """A big answer button whose text wraps to the panel's width (a plain button would widen the panel)."""
+
+    PAD_X, PAD_Y = 10, 7
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        policy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def _text_rect(self, width: int) -> QtCore.QRect:
+        left = self.PAD_X + (self.iconSize().width() + 8 if not self.icon().isNull() else 0)
+        return QtCore.QRect(left, self.PAD_Y, max(40, width - left - self.PAD_X), 10000)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802 (Qt name)
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802 (Qt name)
+        flags = int(QtCore.Qt.TextFlag.TextWordWrap)
+        text = self.fontMetrics().boundingRect(self._text_rect(width), flags, self.text()).height()
+        icon = self.iconSize().height() if not self.icon().isNull() else 0
+        return max(36, text, icon) + 2 * self.PAD_Y
+
+    def sizeHint(self) -> QtCore.QSize:  # noqa: N802 (Qt name)
+        width = max(200, self.width())
+        return QtCore.QSize(200, self.heightForWidth(width))
+
+    def minimumSizeHint(self) -> QtCore.QSize:  # noqa: N802 (Qt name)
+        return QtCore.QSize(80, 36)
+
+    def paintEvent(self, event):  # noqa: N802 (Qt name)
+        option = QtWidgets.QStyleOptionButton()
+        self.initStyleOption(option)
+        option.text = ""
+        option.icon = QtGui.QIcon()
+        painter = QtWidgets.QStylePainter(self)
+        painter.drawControl(QtWidgets.QStyle.ControlElement.CE_PushButton, option)
+        if not self.icon().isNull():
+            size = self.iconSize()
+            pixmap = self.icon().pixmap(size)
+            painter.drawPixmap(self.PAD_X, (self.height() - size.height()) // 2, pixmap)
+        rect = self._text_rect(self.width())
+        rect.setHeight(self.height() - 2 * self.PAD_Y)
+        painter.setPen(self.palette().color(QtGui.QPalette.ColorRole.ButtonText if self.isEnabled()
+                                            else QtGui.QPalette.ColorRole.PlaceholderText))
+        painter.drawText(rect, int(QtCore.Qt.TextFlag.TextWordWrap | QtCore.Qt.AlignmentFlag.AlignVCenter
+                                   | QtCore.Qt.AlignmentFlag.AlignLeft), self.text())
+
+
 def choice_button(text: str, sub: str = "") -> QtWidgets.QPushButton:
-    button = QtWidgets.QPushButton(f"{text}\n{sub}" if sub else text)
-    button.setProperty("class", "choice")
+    button = ChoiceButton(f"{text}\n{sub}" if sub else text)
+    button.setProperty("choice", True)
     button.setCheckable(True)
     return button
 
 
-class GuidedDialog(QtWidgets.QDialog):
-    """Shared frame: step counter, heading, body, Back and Next. Subclasses define the screens."""
+class GuidedDialog(SidePanel):
+    """Shared frame: step counter, question, body, Back and Next. Subclasses define the screens.
+
+    A panel in the main window's side area (right of the table), in the app's own look.
+    """
 
     def __init__(self, window, title: str, parent=None):
-        super().__init__(parent or window)
-        self.window_ = window
-        self.setWindowTitle(title)
-        self.setMinimumSize(640, 520)
-        self.setStyleSheet(STYLE)
-        outer = QtWidgets.QVBoxLayout(self)
-        outer.setContentsMargins(28, 22, 28, 22)
+        super().__init__(window, title, parent)
+        outer = self.body
         self.step_label = QtWidgets.QLabel()
-        self.step_label.setObjectName("step")
+        self.step_label.setObjectName("Muted")
+        self.header_row.insertWidget(1, self.step_label)
         self.heading = QtWidgets.QLabel()
-        self.heading.setObjectName("heading")
+        self.heading.setObjectName("Heading")
         self.heading.setWordWrap(True)
-        outer.addWidget(self.step_label)
         outer.addWidget(self.heading)
         self.scroll = QtWidgets.QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         outer.addWidget(self.scroll, 1)
         self.problem = QtWidgets.QLabel()
-        self.problem.setObjectName("problem")
+        self.problem.setObjectName("Problem")
         self.problem.setWordWrap(True)
         outer.addWidget(self.problem)
         row = QtWidgets.QHBoxLayout()
         self.back_button = QtWidgets.QPushButton("Back")
-        self.back_button.setObjectName("back")
         self.next_button = QtWidgets.QPushButton("Next")
-        self.next_button.setObjectName("next")
+        self.next_button.setProperty("primary", True)
         self.next_button.setDefault(True)
         row.addWidget(self.back_button)
         row.addStretch(1)
@@ -105,7 +137,8 @@ class GuidedDialog(QtWidgets.QDialog):
         self.problem.setText("")
         body = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(body)
-        layout.setSpacing(10)
+        layout.setContentsMargins(0, 0, 4, 0)
+        layout.setSpacing(6)
         self.scroll.setWidget(body)
         self.next_button.setText(next_text)
         self.next_button.setEnabled(can_go_on)
@@ -123,7 +156,6 @@ class GuidedDialog(QtWidgets.QDialog):
 
     def explain(self, text: str, layout) -> None:
         label = QtWidgets.QLabel(text)
-        label.setObjectName("note")
         label.setWordWrap(True)
         layout.addWidget(label)
 
@@ -193,7 +225,7 @@ class CalculateGuide(GuidedDialog):
         if len(self.columns) < needed:
             buttons[1].setEnabled(False)
         if not self.columns:
-            self.problem.setText("There are no columns of numbers yet. Close this window and add your data first.")
+            self.problem.setText("There are no columns of numbers yet. Close this panel and add your data first.")
         self._on_next = self.s_which
 
     def s_which(self) -> None:
@@ -351,7 +383,7 @@ class CalculateGuide(GuidedDialog):
                 self.window_.transform_selected_column(self.choice["index"], column, value=value, output=name)
         self.added = [str(c) for c in self.window_.state.dataframe.columns if str(c) not in before]
         if not self.added:
-            self.problem.setText("That did not work. Nothing was changed; please check the message in the main window.")
+            self.problem.setText("That did not work. Nothing was changed; please check the message in the status bar.")
             return
         self.columns = numeric_columns(self.window_.state.dataframe)
         self.history = []
@@ -405,7 +437,7 @@ class PlotGuide(GuidedDialog):
         for plotter_id, plot_type, title, why in suggestions:
             button = choice_button(title, why)
             button.setIcon(plot_type_icon(plotter_id, plot_type))
-            button.setIconSize(QtCore.QSize(64, 48))
+            button.setIconSize(QtCore.QSize(48, 36))
             group.addButton(button)
             button.clicked.connect(lambda _c=False, p=plotter_id, t=plot_type, ti=title: self.pick(p, t, ti))
             layout.addWidget(button)

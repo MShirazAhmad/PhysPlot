@@ -1,14 +1,15 @@
 """*Transform > Transformation Gallery...*: pick a calculation the way the Plot Gallery picks a plot.
 
-Search, recents, favourites and the remembered size come from :mod:`gallery_base`. Clicking a
-tile opens a small *Apply* window that asks for what that calculation needs:
+A panel beside the table (see :mod:`gallery_base` for search, recents and favourites). Clicking a
+tile swaps the panel for a small *Apply* form (with *← Gallery* to go back) that asks for what
+that calculation needs:
 
 * one column in, one out: one or **several columns** to apply it to (tick them), and a value when
   the calculation uses one (multiply, add, ...);
 * **two or more columns in** (A + B, dy/dx, ...): one picker per input, named in plain words;
 * **two or more columns out** (r, θ → x, y): one name box per output.
 
-Every window shows a before/after **preview** of the first rows, and *Cancel* changes nothing.
+Every form shows a before/after **preview** of the first rows, and *Cancel* changes nothing.
 Tiles that need more number columns than the data has are greyed out and say so.
 """
 
@@ -20,6 +21,7 @@ import pandas as pd
 from physplot.core.multi_transforms import MultiTransform, all_multi_transforms
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 from physplot_gui.widgets.gallery_base import GalleryBase, Tile
+from physplot_gui.widgets.side_panel import SidePanel, tool_button
 
 TILE = QtCore.QSize(96, 64)
 VALUE_OPERATIONS = {"multiply": 1.0, "divide": 1.0, "add": 0.0, "subtract": 0.0}
@@ -58,14 +60,14 @@ def tile_icon(text: str) -> QtGui.QIcon:
     pixmap.fill(QtCore.Qt.GlobalColor.transparent)
     painter = QtGui.QPainter(pixmap)
     painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    painter.setPen(QtGui.QPen(QtGui.QColor("#4f81bd"), 3))
-    painter.setBrush(QtGui.QColor("#f5f9ff"))
+    painter.setPen(QtGui.QPen(QtGui.QColor("#cfcfcf"), 2))
+    painter.setBrush(QtGui.QColor("#ffffff"))
     painter.drawRoundedRect(pixmap.rect().adjusted(3, 3, -3, -3), 16, 16)
     font = painter.font()
     font.setPointSize(26 if len(text) <= 9 else 18)
     font.setBold(True)
     painter.setFont(font)
-    painter.setPen(QtGui.QColor("#1f3b66"))
+    painter.setPen(QtGui.QColor("#0b65d8"))
     painter.drawText(pixmap.rect(), int(QtCore.Qt.AlignmentFlag.AlignCenter), text)
     painter.end()
     return QtGui.QIcon(pixmap)
@@ -96,23 +98,32 @@ def preview_single(entry: dict, series: pd.Series, value: float) -> pd.Series:
     return get_transform(name)(numbers)
 
 
-class ApplyDialog(QtWidgets.QDialog):
-    """Asks for the columns, names and value one calculation needs, shows a preview, then applies it."""
+class ApplyDialog(SidePanel):
+    """Asks for the columns, names and value one calculation needs, shows a preview, then applies it.
 
-    def __init__(self, window, tile: Tile, parent=None):
-        super().__init__(parent or window)
-        self.window_ = window
+    A panel in the main window's side area. ``back`` (the gallery it was opened from) adds a
+    *← Gallery* button; ``on_applied`` is called after a successful *Apply*.
+    """
+
+    def __init__(self, window, tile: Tile, parent=None, back=None, on_applied=None):
+        super().__init__(window, tile.label, parent)
         self.tile = tile
+        self.back = back
+        self.on_applied = on_applied
         self.kind = tile.extra["kind"]  # "single" or "multi"
         self.frame = window.state.dataframe
         self.columns = numeric_columns(self.frame)
-        self.setWindowTitle(tile.label)
-        self.setMinimumWidth(520)
-        layout = QtWidgets.QVBoxLayout(self)
+        if back is not None:
+            button = tool_button("← Gallery", "Back to the list of calculations", self.go_back)
+            self.header_row.insertWidget(0, button)
+        layout = self.body
         about = QtWidgets.QLabel(tile.tip)
+        about.setObjectName("Muted")
         about.setWordWrap(True)
         layout.addWidget(about)
         form = QtWidgets.QFormLayout()
+        form.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         layout.addLayout(form)
         self.value = None
         self.inputs: list[QtWidgets.QComboBox] = []
@@ -158,18 +169,30 @@ class ApplyDialog(QtWidgets.QDialog):
         layout.addWidget(QtWidgets.QLabel("Preview (first rows):"))
         self.preview = QtWidgets.QTableWidget()
         self.preview.setMaximumHeight(170)
+        self.preview.verticalHeader().setDefaultSectionSize(22)
         self.preview.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         layout.addWidget(self.preview)
         self.message = QtWidgets.QLabel("")
+        self.message.setObjectName("Problem")
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
-        buttons = QtWidgets.QDialogButtonBox()
-        self.apply_button = buttons.addButton("Apply", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole)
-        buttons.addButton("Cancel", QtWidgets.QDialogButtonBox.ButtonRole.RejectRole)
-        buttons.accepted.connect(self.apply)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        layout.addStretch(1)
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch(1)
+        cancel = QtWidgets.QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+        self.apply_button = QtWidgets.QPushButton("Apply")
+        self.apply_button.setProperty("primary", True)
+        self.apply_button.setDefault(True)
+        self.apply_button.clicked.connect(self.apply)
+        row.addWidget(cancel)
+        row.addWidget(self.apply_button)
+        layout.addLayout(row)
         self._refresh()
+
+    def go_back(self) -> None:
+        if self.back is not None and hasattr(self.window_, "show_side_panel"):
+            self.window_.show_side_panel(self.back)
 
     # --- input handling ---------------------------------------------------------------------
 
@@ -254,7 +277,6 @@ class ApplyDialog(QtWidgets.QDialog):
         except Exception as exc:
             problem = f"This cannot be calculated yet: {exc}"
         self.message.setText(problem)
-        self.message.setStyleSheet("color:#b42318;" if problem else "")
         self.apply_button.setEnabled(not problem)
 
     # --- apply -------------------------------------------------------------------------------
@@ -270,6 +292,8 @@ class ApplyDialog(QtWidgets.QDialog):
             value = self.value.value() if self.value is not None else 0.0
             for column in self.checked_columns():
                 self.window_.transform_selected_column(self.tile.extra["index"], column, value=value)
+        if self.on_applied is not None:
+            self.on_applied()
 
 
 def multi_tile(spec: MultiTransform, numbers: int) -> Tile:
@@ -285,10 +309,8 @@ class TransformChooser(GalleryBase):
     """Two-pane picker. ``window`` is the main window, which applies the chosen operation."""
 
     def __init__(self, window, parent=None):
-        super().__init__("Transformation Gallery", "transform", parent or window)
-        self.window_ = window
+        super().__init__("Transformation Gallery", "transform", parent, window=window)
         self.panel = window._simple_panel()
-        self.ICON = TILE
         self.build()
 
     def build(self) -> None:
@@ -312,8 +334,8 @@ class TransformChooser(GalleryBase):
         self.set_tiles(tiles)
 
     def tile_chosen(self, tile: Tile) -> None:
-        dialog = ApplyDialog(self.window_, tile, self)
+        """Swap this panel for the *Apply* form of ``tile`` (its *← Gallery* button comes back here)."""
+        dialog = ApplyDialog(self.window_, tile, back=self, on_applied=lambda: self.record_use(tile.key))
         self._apply_dialog = dialog
-        if dialog.exec():
-            self.record_use(tile.key)
-            self.accept()
+        if hasattr(self.window_, "show_side_panel"):
+            self.window_.show_side_panel(dialog, keep=self)

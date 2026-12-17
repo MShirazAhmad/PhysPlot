@@ -1,12 +1,13 @@
 """What the Plot Gallery and the Transformation Gallery share.
 
-Both look like Origin's picker: categories on the left, big pictures on the right. This base adds
-the parts that make such a window quick to use for a beginner:
+Both are panels in the main window's side area (right of the table), not separate windows:
+search on top, a narrow category list, pictures beside it. This base adds the parts that make such
+a panel quick to use for a beginner:
 
 * a **search box** (type "log" and every matching tile, from every category, is shown);
 * **Recently used** and **Favourites** categories (right-click a tile to pin it);
 * tiles that are **greyed out with the reason** in their tooltip;
-* the window **remembers its size and the last category**;
+* the panel **remembers the last category** and where its divider sits;
 * **keyboard**: type to search, Down arrow into the tiles, Enter to choose.
 
 Subclasses give the tiles (:meth:`set_tiles`) and say what a choice does (:meth:`tile_chosen`).
@@ -17,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
+from physplot_gui.widgets.side_panel import SidePanel
 
 FAVOURITES = "★ Favourites"
 RECENT = "Recently used"
@@ -36,39 +38,37 @@ class Tile:
     extra: dict = field(default_factory=dict)
 
 
-class GalleryBase(QtWidgets.QDialog):
-    """Two-pane picker with search, recents, favourites and remembered size. ``kind`` names its settings."""
+class GalleryBase(SidePanel):
+    """Search, categories and tiles in the main window's side area. ``kind`` names its settings.
 
-    ICON = QtCore.QSize(96, 72)
-    GRID_EXTRA = QtCore.QSize(36, 58)
+    The categories sit in a narrow list left of the tiles; a splitter between them is remembered.
+    """
 
-    def __init__(self, title: str, kind: str, parent=None):
-        super().__init__(parent)
+    ICON = QtCore.QSize(72, 54)
+    GRID_EXTRA = QtCore.QSize(26, 46)
+
+    def __init__(self, title: str, kind: str, parent=None, window=None):
+        super().__init__(window if window is not None else parent, title)
         self.kind = kind
-        self.setWindowTitle(title)
-        self.resize(900, 560)
         self.tiles: list[Tile] = []
         self.pinned: list[str] = []  # categories subclasses show first (for example "Suggested")
-        outer = QtWidgets.QHBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
-        self.categories = QtWidgets.QListWidget()
-        self.categories.setFixedWidth(210)
-        self.categories.setStyleSheet(
-            "QListWidget{border:none;background:#f3f4f6;font-size:14px;}"
-            "QListWidget::item{padding:9px 8px;}"
-            "QListWidget::item:selected{background:#4f81bd;color:white;}")
-        right = QtWidgets.QVBoxLayout()
-        right.setContentsMargins(0, 0, 0, 0)
         top = QtWidgets.QHBoxLayout()
-        top.setContentsMargins(10, 8, 10, 4)
+        top.setSpacing(6)
         self.search = QtWidgets.QLineEdit()
-        self.search.setPlaceholderText("Search (for example: log, histogram, ratio)")
+        self.search.setPlaceholderText("Search (log, histogram, ratio…)")
         self.search.setClearButtonEnabled(True)
+        self.search.setAccessibleName(f"Search the {title}")
         top.addWidget(self.search, 1)
         self.top_row = top
-        right.addLayout(top)
+        self.body.addLayout(top)
+        self.categories = QtWidgets.QListWidget()
+        self.categories.setObjectName("SideList")
+        self.categories.setMinimumWidth(96)
+        self.categories.setAccessibleName("Categories")
+        self.categories.setTextElideMode(QtCore.Qt.TextElideMode.ElideRight)
+        self.categories.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.grid = QtWidgets.QListWidget()
+        self.grid.setObjectName("PlotGallery")
         self.grid.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
         self.grid.setIconSize(self.ICON)
         self.grid.setGridSize(QtCore.QSize(self.ICON.width() + self.GRID_EXTRA.width(),
@@ -76,20 +76,23 @@ class GalleryBase(QtWidgets.QDialog):
         self.grid.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
         self.grid.setMovement(QtWidgets.QListView.Movement.Static)
         self.grid.setWordWrap(True)
-        self.grid.setSpacing(4)
+        self.grid.setSpacing(2)
         self.grid.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.grid.setStyleSheet("QListWidget{border:none;background:white;}"
-                                "QListWidget::item:hover{background:#e6f0fb;}"
-                                "QListWidget::item:selected{background:#cfe0f5;color:black;}")
-        right.addWidget(self.grid, 1)
+        self.grid.setAccessibleName("Choices")
+        self.split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
+        self.split.setChildrenCollapsible(False)
+        self.split.addWidget(self.categories)
+        self.split.addWidget(self.grid)
+        self.split.setStretchFactor(1, 1)
+        self.split.setSizes([150, 300])
+        self.body.addWidget(self.split, 1)
         self.detail = QtWidgets.QFrame()
-        self.detail.setStyleSheet("QFrame#detail{border-top:1px solid #d0d7de;background:#fafbfc;}")
-        self.detail.setObjectName("detail")
         self.detail_layout = QtWidgets.QVBoxLayout(self.detail)
         self.detail.hide()
-        right.addWidget(self.detail)
-        outer.addWidget(self.categories)
-        outer.addLayout(right, 1)
+        self.body.addWidget(self.detail)
+        self.hint = QtWidgets.QLabel("Click to choose; right-click to pin to Favourites.")
+        self.hint.setObjectName("Muted")
+        self.body.addWidget(self.hint)
 
         self.categories.currentTextChanged.connect(self._category_changed)
         self.search.textChanged.connect(self._search_changed)
@@ -97,9 +100,11 @@ class GalleryBase(QtWidgets.QDialog):
         self.grid.itemClicked.connect(self._item_chosen)
         self.grid.itemActivated.connect(self._item_chosen)
         self.grid.customContextMenuRequested.connect(self._tile_menu)
-        geometry = self._settings().value(f"gallery/{kind}/geometry")
-        if geometry is not None:
-            self.restoreGeometry(geometry)
+        self.split.splitterMoved.connect(
+            lambda *_a: self._settings().setValue(f"gallery/{kind}/split", self.split.saveState()))
+        state = self._settings().value(f"gallery/{kind}/split")
+        if state is not None:
+            self.split.restoreState(state)
 
     # settings --------------------------------------------------------------------------------
 
@@ -155,6 +160,7 @@ class GalleryBase(QtWidgets.QDialog):
                 names.append(tile.category)
         for name in names:
             self.categories.addItem(name)
+            self.categories.item(self.categories.count() - 1).setToolTip(name)
         self.categories.blockSignals(False)
         row = names.index(keep) if keep in names else 0
         if names:
@@ -230,7 +236,7 @@ class GalleryBase(QtWidgets.QDialog):
     # keyboard ---------------------------------------------------------------------------------
 
     def eventFilter(self, watched, event):  # noqa: N802 (Qt name)
-        if watched is self.search and event.type() == QtCore.QEvent.Type.KeyPress:
+        if watched is getattr(self, "search", None) and event.type() == QtCore.QEvent.Type.KeyPress:
             if event.key() == QtCore.Qt.Key.Key_Down and self.grid.count():
                 self.grid.setFocus()
                 self.grid.setCurrentRow(0)
@@ -243,7 +249,3 @@ class GalleryBase(QtWidgets.QDialog):
                         break
                 return True
         return super().eventFilter(watched, event)
-
-    def done(self, result) -> None:
-        self._settings().setValue(f"gallery/{self.kind}/geometry", self.saveGeometry())
-        super().done(result)
