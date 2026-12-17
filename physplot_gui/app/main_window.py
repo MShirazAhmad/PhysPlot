@@ -321,7 +321,6 @@ after an error.
 from __future__ import annotations
 
 import functools
-import importlib.util
 import json
 import os
 import re
@@ -628,9 +627,7 @@ class MainWindow(QtWidgets.QMainWindow):
         :meth:`plotter_entries`.
 
     Attributes created on first use: ``_figure_editors`` (open Figure Editor windows by
-    figure), ``_plot_editor`` (the plot window), ``_plot_canvases`` (plot tab canvases) and, for
-    the legacy plot windows, ``plot_config_window``, ``plot_config_ui``, ``plot_window`` and
-    ``_main_window``.
+    figure), ``_plot_editor`` (the plot window) and ``_plot_canvases`` (plot tab canvases).
 
     **Signals connected**
 
@@ -1905,101 +1902,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.status.update_state(self.state)
         except Exception as exc:
             self._error("Plot failed", exc)
-
-    def _open_legacy_plot_windows(self) -> None:
-        """Open or raise the legacy plot configuration and plot windows side by side.
-
-        Imports the legacy :mod:`physplot.app` module, fills its module-level table and role
-        arrays from the central table (:meth:`_prepare_legacy_plot_state`, which raises
-        ``ValueError`` unless exactly one column is X and one is Y) and sets
-        ``self._main_window``. The legacy configuration window (``Ui_ConfigWindow``) and plot
-        window (``Plot_Window``) are created and shown when they do not exist or are hidden;
-        otherwise they are raised and activated, and the plot window is redrawn. Both are then
-        placed next to each other (:meth:`_tile_legacy_plot_windows`).
-
-        Nothing in the current GUI calls this method; exceptions propagate to the caller.
-        """
-        from physplot import app as legacy_app
-
-        self._prepare_legacy_plot_state(legacy_app)
-        self._main_window = self
-        if getattr(self, "plot_config_window", None) is None or not self.plot_config_window.isVisible():
-            self.plot_config_window = QtWidgets.QMainWindow()
-            self.plot_config_ui = legacy_app.Ui_ConfigWindow()
-            self.plot_config_ui.setupUiConfigWindow(self.plot_config_window)
-            self.plot_config_ui.owner = self
-            self.plot_config_window.show()
-        else:
-            self.plot_config_window.raise_()
-            self.plot_config_window.activateWindow()
-
-        if getattr(self, "plot_window", None) is None or not self.plot_window.isVisible():
-            self.plot_window = legacy_app.Plot_Window()
-            self.plot_window.show()
-        else:
-            self.plot_window.refresh_plot()
-            self.plot_window.raise_()
-            self.plot_window.activateWindow()
-        self._tile_legacy_plot_windows()
-
-    def _tile_legacy_plot_windows(self) -> None:
-        """Place the legacy configuration and plot windows next to each other.
-
-        Does nothing unless both windows exist and a screen is available. On the screen of this
-        window (or the primary screen), the configuration window goes on the left and the plot
-        window on the right with a 12 px gap, the pair horizontally centred with at least a
-        24 px left margin. The top edge is at least 24 px below the top of the available area
-        and 40 px below this window's top. Both windows get the same height. Sizes start from
-        the windows' current sizes with minimums of 620 px height and 430 px / 860 px width,
-        then are limited by the available screen space (but never below 420 px height and
-        380 px / 620 px width). Both windows are raised afterwards.
-        """
-        config_window = getattr(self, "plot_config_window", None)
-        plot_window = getattr(self, "plot_window", None)
-        if config_window is None or plot_window is None:
-            return
-        screen = self.screen() or QtWidgets.QApplication.primaryScreen()
-        if screen is None:
-            return
-        available = screen.availableGeometry()
-        gap = 12
-        margin = 24
-        top = max(available.top() + margin, self.y() + 40)
-        height = min(max(620, config_window.height(), plot_window.height()), max(420, available.height() - top - margin))
-        config_width = min(max(430, config_window.width()), max(380, int(available.width() * 0.32)))
-        plot_width = min(max(860, plot_window.width()), max(620, available.width() - config_width - gap - margin * 2))
-        total_width = config_width + gap + plot_width
-        left = available.left() + max(margin, (available.width() - total_width) // 2)
-        config_window.setGeometry(left, top, config_width, height)
-        plot_window.setGeometry(left + config_width + gap, top, plot_width, height)
-        config_window.raise_()
-        plot_window.raise_()
-
-    def _prepare_legacy_plot_state(self, legacy_app) -> None:
-        """Copy the table and its roles into the legacy plotting module's globals.
-
-        ``legacy_app.OutPut_Table`` receives the trimmed table as a float array, with cells that
-        are not numbers set to 0.0. ``legacy_app.tableLabels`` receives one integer code per
-        column (at least 100 entries): 1 for X, 2 for X Error, 3 for Y, 4 for Y Error and 0 for
-        every other role.
-
-        :param legacy_app: The imported :mod:`physplot.app` module.
-        :raises ValueError: Unless exactly one column has the X role and exactly one the Y role
-            ("Select exactly one X column and one Y column from the column dropdowns before
-            generating a plot.").
-        """
-        df = self.central_table.to_dataframe()
-        numeric = df.apply(pd.to_numeric, errors="coerce").fillna(0.0)
-        legacy_app.OutPut_Table = numeric.to_numpy(dtype=float)
-        legacy_app.tableLabels = np.zeros(max(100, len(numeric.columns)), dtype=int)
-        role_map = {"X": 1, "X Error": 2, "Y": 3, "Y Error": 4}
-        for column_index, column_name in enumerate(numeric.columns):
-            role = self.state.roles.get(column_name, "Ignore")
-            legacy_app.tableLabels[column_index] = role_map.get(role, 0)
-        if int(np.count_nonzero(legacy_app.tableLabels == 1)) != 1 or int(np.count_nonzero(legacy_app.tableLabels == 3)) != 1:
-            raise ValueError(
-                "Select exactly one X column and one Y column from the column dropdowns before generating a plot."
-            )
 
     def _open_figure_editor(self, figure, plot_canvas=None, title=None):
         """Show a Matplotlib figure in PhysPlot's Figure Editor window, one tab per figure.
