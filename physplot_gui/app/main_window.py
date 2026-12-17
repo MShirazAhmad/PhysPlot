@@ -4028,7 +4028,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.data_warnings = list(messages)
         if not messages:
             return
-        self.status.set_message(f"Data warning: {len(messages)} issue(s), see the message")
+        first = messages[0].split(".")[0].strip()
+        more = f" (and {len(messages) - 1} more)" if len(messages) > 1 else ""
+        self.status.set_message(f"Check your data: {first}{more}")
         text = "\n\n".join(messages)
         if QtGui.QGuiApplication.platformName() == "offscreen":
             print(f"Data warning: {text}", file=sys.stderr)
@@ -4055,4 +4057,10 @@ class MainWindow(QtWidgets.QMainWindow):
             # Headless smoke tests and CI cannot dismiss a modal dialog.
             print(f"{title}: {exc}", file=sys.stderr)
             return
-        QtWidgets.QMessageBox.warning(self, title, str(exc))
+        from physplot_gui.widgets.plain_errors import explain
+
+        what, advice = explain(exc)
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Warning, title, what, parent=self)
+        box.setInformativeText(f"What to try: {advice}")
+        box.setDetailedText(str(exc))  # the technical text sits behind "Show Details..."
+        box.exec()
