@@ -285,6 +285,7 @@ class MainWindow(QMainWindow):
         )
         self.fm.selectionMessage.connect(self.show_click_guide)
         figure_layout.addWidget(self.click_guide, 0)
+        self._add_first_time_banner(figure_layout)
         figure_layout.addWidget(self.tab_widget, 1)  # the figure takes all spare height
         self.tab_widget.addTab(self._tab_page(self.fm), "New Figure")
 
@@ -319,6 +320,37 @@ class MainWindow(QMainWindow):
         if getattr(self, "click_guide", None) is not None:
             manager.selectionMessage.connect(self.show_click_guide)
         return manager
+
+    def _add_first_time_banner(self, layout) -> None:
+        """PhysPlot: a three-line "how to start" box shown until the person presses *Got it*."""
+        from PyQt6.QtCore import QSettings
+        from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+
+        settings = QSettings("PhysLab", "PhysPlot")
+        self.first_time_banner = None
+        if str(settings.value("tour/seen", "false")).lower() == "true":
+            return
+        banner = QWidget()
+        row = QHBoxLayout(banner)
+        row.setContentsMargins(6, 4, 6, 4)
+        text = QLabel(
+            "<b>First time here?</b> &nbsp; 1. <b>Click</b> any part of the plot (a line, the title, the legend). "
+            "&nbsp; 2. Press what you want in the little bar that appears, or <b>right-click</b> for more. "
+            "&nbsp; 3. Made a mistake? Press <b>Ctrl+Z</b>."
+        )
+        text.setWordWrap(True)
+        gotit = QPushButton("Got it")
+
+        def dismiss():
+            settings.setValue("tour/seen", "true")
+            banner.hide()
+
+        gotit.clicked.connect(dismiss)
+        row.addWidget(text, 1)
+        row.addWidget(gotit, 0)
+        banner.setStyleSheet("background:#fff7d6;border:1px solid #e0c46c;border-radius:6px;")
+        layout.addWidget(banner, 0)
+        self.first_time_banner = banner
 
     def _fill_history_menu(self) -> None:
         """List every edit made so far; choosing one takes the plot back to just after it."""

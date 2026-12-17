@@ -52,3 +52,35 @@ def test_main_window_has_help_mode_and_view_items():
     view_titles = [a.text() for a in window.view_menu.actions()]
     assert {"Bigger text", "Smaller text", "High contrast"} <= set(view_titles)
     window.close()
+
+
+def test_first_time_banner_shows_until_dismissed(monkeypatch):
+    store = {}
+
+    class FakeSettings:
+        def __init__(self, *a):
+            pass
+
+        def value(self, key, default=None):
+            return store.get(key, default)
+
+        def setValue(self, key, value):
+            store[key] = value
+
+    import PyQt6.QtCore as qtcore
+
+    monkeypatch.setattr(qtcore, "QSettings", FakeSettings)
+    import matplotlib.pyplot as plt
+
+    from physplot_gui.app.main_window import MainWindow
+
+    window = MainWindow()
+    figure, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    editor = window._open_figure_editor(figure)
+    assert editor.first_time_banner is not None
+    editor.first_time_banner.findChildren(QtWidgets.QPushButton)[0].click()
+    assert store["tour/seen"] == "true"
+    editor.close()
+    plt.close(figure)
+    window.close()
