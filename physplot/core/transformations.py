@@ -108,6 +108,24 @@ def _display_path(path: Path) -> str:
         return str(path)
 
 
+def plugin_category(display_name: str, module=None) -> str:
+    """The gallery category of a plugin: its ``CATEGORY`` text, else the word before ``:`` in its display
+    name (``"XRD: Peak Fit"`` -> ``XRD``), else ``Plugins``."""
+    declared = getattr(module, "CATEGORY", None) if module is not None else None
+    if declared:
+        return str(declared).strip()
+    head, colon, rest = str(display_name).partition(":")
+    if colon and rest.strip() and 0 < len(head.strip()) <= 24:
+        return head.strip()
+    return "Plugins"
+
+
+def plugin_short_name(display_name: str) -> str:
+    """The name without its ``XRD:`` prefix: the category already says it."""
+    head, colon, rest = str(display_name).partition(":")
+    return rest.strip() if colon and rest.strip() and plugin_category(display_name) == head.strip() else str(display_name)
+
+
 def discover_plugin_transforms() -> list[dict]:
     """Return every usable plugin in the transformation folders.
 

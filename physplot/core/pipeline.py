@@ -150,7 +150,10 @@ def module_specs() -> list[ModuleSpec]:
         if len(declared_in) >= 2 or len(declared_out) >= 2:
             continue  # listed below with the several-column modules
         doc = (module.__doc__ or "").strip().splitlines()
-        specs.append(ModuleSpec(entry["name"], entry["display_name"], ("Column",), ("Result",), "Plugins",
+        from .transformations import plugin_category, plugin_short_name
+
+        specs.append(ModuleSpec(entry["name"], plugin_short_name(entry["display_name"]), ("Column",), ("Result",),
+                                plugin_category(entry["display_name"], module),
                                 doc[0] if doc else ""))
     for spec in all_multi_transforms():
         if spec.name.startswith(CUSTOM_PREFIX):
@@ -160,6 +163,13 @@ def module_specs() -> list[ModuleSpec]:
     for item in list_custom():
         specs.append(custom_spec(item))
     return specs
+
+
+def is_plugin(name: str) -> bool:
+    """True for a module that comes from a plugin file (its category may be a domain such as ``XRD``)."""
+    from .transformations import discover_plugin_transforms
+
+    return any(entry["name"] == name for entry in discover_plugin_transforms())
 
 
 def find_spec(name: str) -> ModuleSpec:

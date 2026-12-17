@@ -79,7 +79,7 @@ def pin_names(name: str, count: int) -> tuple:
 def pin_labels(spec) -> tuple:
     """What is written beside each input dot: the plugin's or saved block's own input names
     (for example "2θ (deg)", "Intensity"); the formula letters for built-in blocks."""
-    if spec.category == "Plugins" or spec.name.startswith(pl.CUSTOM_PREFIX):
+    if spec.category == "Plugins" or pl.is_plugin(spec.name) or spec.name.startswith(pl.CUSTOM_PREFIX):
         return tuple(str(label) for label in spec.inputs)
     return pin_names(spec.name, len(spec.inputs))
 
@@ -116,7 +116,7 @@ def accent_of(node: dict) -> str:
     if kind == "module":
         if node["name"].startswith(pl.CUSTOM_PREFIX):
             return ACCENTS["mine"]
-        return ACCENTS["plugin"] if find_spec(node["name"]).category == "Plugins" else ACCENTS["math"]
+        return ACCENTS["plugin"] if pl.is_plugin(node["name"]) else ACCENTS["math"]
     return {"import": ACCENTS["data"], "export": ACCENTS["data"], "plot": ACCENTS["plot"]}.get(kind, ACCENTS["source"])
 
 
@@ -938,7 +938,7 @@ class PipelineEditor(SidePanel):
                         "accent": ACCENTS["data"]})
         for spec in module_specs():
             accent = ACCENTS["mine"] if spec.name.startswith(pl.CUSTOM_PREFIX) else (
-                ACCENTS["plugin"] if spec.category == "Plugins" else ACCENTS["math"])
+                ACCENTS["plugin"] if (spec.category == "Plugins" or pl.is_plugin(spec.name)) else ACCENTS["math"])
             entries.append({"category": library_category(spec), "kind": "module", "key": spec.name,
                             "label": nice_label(spec), "tip": f"{pcode.signature(spec)}\n{spec.help or spec.label}", "face": face_of(spec),
                             "accent": accent})

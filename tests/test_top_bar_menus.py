@@ -373,7 +373,7 @@ def test_pipeline_fields_open_a_real_menu_and_plugin_pins_use_their_names():
     block = editor.add_block("module", "17_xrd_lattice_parameter")
     item: NodeItem = editor.node_items[block]
     assert [t.toolTip() for t in item.pin_labels[:2]] == ["2θ (deg)", "Intensity"]
-    assert item.title.text() == "XRD: Lattice Parameter (cubic)"  # the whole name fits the card
+    assert item.title.text() == "Lattice Parameter (cubic)"  # the XRD category is named in the library
     menu = item.in_boxes[0].open_menu(wait=False)
     assert isinstance(menu, QtWidgets.QMenu) and menu.isWindow()
     texts = [a.text() for a in menu.actions()]

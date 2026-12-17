@@ -125,8 +125,10 @@ def plugin_multi(entry: dict) -> MultiTransform | None:
             raw = (raw,)
         return tuple(raw)
 
-    return MultiTransform(entry["name"], entry["display_name"], inputs, outputs, run,
-                          doc[0] if doc else "", "Plugins")
+    from .transformations import plugin_category, plugin_short_name
+
+    return MultiTransform(entry["name"], plugin_short_name(entry["display_name"]), inputs, outputs, run,
+                          doc[0] if doc else "", plugin_category(entry["display_name"], module))
 
 
 def get_multi_transform(name: str) -> MultiTransform:

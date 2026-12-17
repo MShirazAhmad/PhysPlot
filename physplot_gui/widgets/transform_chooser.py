@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from physplot.core.multi_transforms import MultiTransform, all_multi_transforms
+from physplot.core.transformations import plugin_short_name
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 from physplot_gui.widgets.gallery_base import GalleryBase, Tile
 from physplot_gui.widgets.side_panel import SidePanel, tool_button
@@ -51,7 +52,10 @@ def category_of(key: str, label: str) -> str:
     for name, members in CATEGORIES.items():
         if key in members or label in members:
             return name
-    return "Other"
+    from physplot.core.transformations import plugin_category
+
+    domain = plugin_category(label)  # "XRD: Peak Fit" belongs to the XRD category
+    return domain if domain != "Plugins" else "Other"
 
 
 def tile_icon(text: str) -> QtGui.QIcon:
@@ -296,11 +300,27 @@ class ApplyDialog(SidePanel):
             self.on_applied()
 
 
+def _example(spec) -> str:
+    """A worked example from sample numbers, for example ``sin(0.5) = 0.479426``."""
+    import numpy as np
+
+    try:
+        args = [np.full(3, 0.5 + 0.5 * i) for i in range(len(spec.inputs))]
+        result = spec.function(*args)
+        shown = ", ".join(f"{float(r[0]):.6g}" for r in result)
+        return f"{spec.label}({', '.join(f'{a[0]:g}' for a in args)}) = {shown}"
+    except Exception:  # an example is a nicety; never break the gallery for it
+        return ""
+
+
 def multi_tile(spec: MultiTransform, numbers: int) -> Tile:
     """The gallery tile of a calculation with several input and/or output columns."""
     need = len(spec.inputs)
-    tip = (f"{spec.help}\nTakes {need} column(s): {', '.join(spec.inputs)}.\n"
+    tip = (f"{spec.label}: {spec.help}\nTakes {need} column(s): {', '.join(spec.inputs)}.\n"
            f"Gives {len(spec.outputs)} new column(s): {', '.join(spec.outputs)}.")
+    example = _example(spec)
+    if example:
+        tip += f"\nExample: {example}"
     return Tile(f"multi|{spec.name}", spec.label, spec.category, tile_icon(spec.label), tip, numbers >= need,
                 f"needs {need} number columns; your data has {numbers}", payload=spec, extra={"kind": "multi"})
 
@@ -325,7 +345,7 @@ class TransformChooser(GalleryBase):
             short = panel.OPERATION_LABELS.get(label, panel.OPERATION_LABELS.get(key, label))
             tip = str(panel.function.itemData(index, QtCore.Qt.ItemDataRole.ToolTipRole) or label)
             ok = numbers >= 1
-            tiles.append(Tile(f"one|{key}|{label}", FRIENDLY.get(label, FRIENDLY.get(key, label)),
+            tiles.append(Tile(f"one|{key}|{label}", FRIENDLY.get(label, FRIENDLY.get(key, plugin_short_name(label))),
                               category_of(key, label), tile_icon(short), tip, ok,
                               "load a column of numbers first", payload=None,
                               extra={"kind": "single", "index": index, "function_name": key,

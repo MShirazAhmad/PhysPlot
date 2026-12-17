@@ -1867,6 +1867,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.status.set_message("Ready")
         self._refresh_all()
 
+    def _fill_tooltips(self) -> None:
+        """Hover hints for every control that has none (new controls appear when tables and panels change)."""
+        from physplot_gui.widgets.tooltips import fill_missing_tooltips
+
+        fill_missing_tooltips(self)
+
     def _refresh_all(self) -> None:
         """Bring every widget in line with the current state.
 
@@ -1890,6 +1896,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         It does not change the table cells and does not set a status message.
         """
+        QtCore.QTimer.singleShot(0, self._fill_tooltips)
         columns = self.central_table.column_names() if hasattr(self, "central_table") else list(self.state.dataframe.columns)
         self.mode_switcher.setVisible(True)
         self.central_table.set_roles(self.state.roles)
@@ -2456,6 +2463,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def show_side_panel(self, panel, keep=None) -> None:
         """Show ``panel`` right of the table (one at a time). The panel it replaces is closed,
         unless it is ``keep`` (a gallery an *Apply* form can go back to)."""
+        QtCore.QTimer.singleShot(0, self._fill_tooltips)
         old = self._side_current
         for index in reversed(range(self.side_stack.count())):
             widget = self.side_stack.widget(index)
