@@ -27,6 +27,7 @@ QPushButton#NavSubItem { text-align: left; padding: 6px 10px; border: none; bord
                          background: transparent; color: #64748b; }
 QPushButton#NavSubItem:hover { background: #f1f5f9; color: #0b65d8; }
 QPushButton#NavSubItem[current="true"] { background: #e6f0fd; color: #0b65d8; font-weight: 600; }
+QWidget#NavBody, QScrollArea#NavScroll { background: transparent; }
 QFrame#NavSubs { border: none; border-left: 1px solid #d8dde6; margin-left: 20px; background: transparent; }
 QFrame#NavCard { background: #f5f8fc; border: 1px solid #e2e8f0; border-radius: 10px; }
 QLabel#NavCardTitle { color: #0f172a; font-weight: 700; font-size: 13px; }
@@ -103,9 +104,10 @@ class NavRail(QtWidgets.QFrame):
         self._texts: dict[QtWidgets.QAbstractButton, str] = {}
         self._sections: list[QtWidgets.QLabel] = []
         self.folded = False
-        column = QtWidgets.QVBoxLayout(self)
-        column.setContentsMargins(10, 12, 10, 12)
-        column.setSpacing(4)
+        outer = QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(10, 12, 10, 12)
+        outer.setSpacing(4)
+        self.outer = outer
         # header: logo, name, fold chevron --------------------------------------------------------------
         head = QtWidgets.QHBoxLayout()
         head.setSpacing(8)
@@ -133,8 +135,22 @@ class NavRail(QtWidgets.QFrame):
         head.addLayout(names, 1)
         head.addWidget(self.fold)
         self.head_names = names
-        column.addLayout(head)
-        column.addSpacing(10)
+        outer.addLayout(head)
+        outer.addSpacing(10)
+        # the steps scroll when they are longer than the window: the sidebar never makes the window grow
+        body = QtWidgets.QWidget()
+        body.setObjectName("NavBody")
+        column = QtWidgets.QVBoxLayout(body)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        self.scroll = QtWidgets.QScrollArea()
+        self.scroll.setObjectName("NavScroll")
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setMinimumHeight(120)
+        self.scroll.setWidget(body)
+        outer.addWidget(self.scroll, 1)
         self.column = column
         self.setFixedWidth(OPEN_WIDTH)
         self.set_folded(False)
@@ -229,7 +245,7 @@ class NavRail(QtWidgets.QFrame):
         inner.addSpacing(4)
         inner.addWidget(self.cta)
         self._card_parts = (heading, body)
-        self.column.addWidget(self.card)
+        self.outer.addWidget(self.card)
         self.refresh()
 
     # state ---------------------------------------------------------------------------------------------
