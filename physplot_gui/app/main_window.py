@@ -818,7 +818,8 @@ class MainWindow(QtWidgets.QMainWindow):
         contrast.setChecked(accessibility.is_high_contrast())
 
         self.plot_menu = plot_menu = menu_bar.addMenu("Plot")
-        self._add_menu_action(plot_menu, "Plot Gallery...", self.show_plot_chooser, "Ctrl+Shift+G")
+        self._add_menu_action(plot_menu, "Help me draw a plot...", self.show_plot_guide, "Ctrl+Shift+G")
+        self._add_menu_action(plot_menu, "All kinds of plots (gallery)...", self.show_plot_chooser, "Ctrl+Shift+Alt+G")
         self.choose_plot_menu = plot_menu.addMenu("Choose a plot")
         self.choose_plot_menu.aboutToShow.connect(self._fill_choose_plot_menu)
         self._add_menu_action(plot_menu, "Generate Plot", self.generate_plot, "Ctrl+G")
@@ -1843,11 +1844,13 @@ class MainWindow(QtWidgets.QMainWindow):
         menu = self.transform_menu
         menu.clear()
         column = self._selected_column_name()
-        self._add_menu_action(menu, "Transformation Gallery...", self.show_transform_chooser, "Ctrl+Shift+T")
+        self._add_menu_action(menu, "Help me calculate...", self.show_calculate_guide, "Ctrl+Shift+T")
         from physplot.core.multi_transforms import all_multi_transforms
 
-        self._add_menu_action(menu, "Pipeline Builder...", self.show_pipeline_builder, "Ctrl+Shift+B")
-        several = menu.addMenu("Using two or more columns")
+        advanced = menu.addMenu("More ways to calculate")
+        self._add_menu_action(advanced, "All calculations (gallery)...", self.show_transform_chooser, "Ctrl+Shift+Alt+T")
+        self._add_menu_action(advanced, "Pipeline Builder (boxes and wires)...", self.show_pipeline_builder, "Ctrl+Shift+B")
+        several = advanced.addMenu("Using two or more columns")
         for spec in all_multi_transforms():
             action = several.addAction(f"{spec.label}  ({spec.help})" if spec.help else spec.label)
             action.triggered.connect(lambda _c=False, spec=spec: self.open_multi_transform(spec))
@@ -1870,15 +1873,23 @@ class MainWindow(QtWidgets.QMainWindow):
         self._pipeline_editor = PipelineEditor(self)
         self._pipeline_editor.show()
 
-    def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str]:
-        """Run a wired pipeline: one new column per module output, one protocol row per module."""
+    def apply_pipeline(self, pipeline, keep_intermediate: bool = True) -> list[str] | None:
+        """Run a wired pipeline: import, calculate, then plot and export if the diagram has those blocks.
+
+        One new column per module output, one protocol row per module. Returns the new column names,
+        or ``None`` when something failed (the reason is shown).
+        """
+        path = pipeline.import_path()
+        if path and not self.load_file(path, "auto"):
+            return None
         self.sync_table_to_backend()
+        names = pipeline.output_names(self.state.dataframe.columns)
         before = len(self.state.pp.workflow)
         try:
             added = pipeline.run(self.state.pp, keep_intermediate=keep_intermediate)
         except Exception as exc:
             self._error("Pipeline failed", exc)
-            return []
+            return None
         for index in range(before, len(self.state.pp.workflow)):
             step = self.state.pp.workflow[index]
             if not hasattr(step, "function_name"):  # the delete-columns step of "hide the in-between columns"
@@ -1892,8 +1903,18 @@ class MainWindow(QtWidgets.QMainWindow):
             self._append_sequence("Transform", step.function_name, f"{', '.join(inputs)} -> {', '.join(outputs)}",
                                   workflow_index=index)
         self.central_table.set_dataframe(self.state.dataframe, self.state.roles)
-        self.status.set_message(f"Pipeline applied: {len(added)} new column(s)")
         self._refresh_all()
+        saved = []
+        try:
+            saved = pipeline.export_to(self.state.dataframe)
+        except Exception as exc:
+            self._error("Export failed", exc)
+        for plot_type, x_column, y_column in pipeline.plots(names):
+            self.set_column_role(x_column, "X")
+            self.set_column_role(y_column, "Y")
+            self._simple_panel()._gallery_plot_chosen("basic", plot_type)
+        extra = f"; saved {', '.join(saved)}" if saved else ""
+        self.status.set_message(f"Pipeline applied: {len(added)} new column(s){extra}")
         return added
 
     def open_multi_transform(self, spec) -> None:
@@ -1942,7 +1963,22 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Transformation failed", exc)
 
-    def transform_selected_column(self, index: int, column: str | None = None, value: float | None = None) -> None:
+    def show_calculate_guide(self) -> None:
+        """*Help me calculate*: one question per screen."""
+        from physplot_gui.widgets.guided import CalculateGuide
+
+        self._guide = CalculateGuide(self)
+        self._guide.show()
+
+    def show_plot_guide(self) -> None:
+        """*Help me draw a plot*: one question per screen."""
+        from physplot_gui.widgets.guided import PlotGuide
+
+        self._guide = PlotGuide(self)
+        self._guide.show()
+
+    def transform_selected_column(self, index: int, column: str | None = None, value: float | None = None,
+                                  output: str | None = None) -> None:
         """Apply operation ``index`` of the Function list to a column (asks for a value if needed).
 
         ``column`` defaults to the column the table cursor is in. A ``value`` given by the caller
@@ -1952,22 +1988,23 @@ class MainWindow(QtWidgets.QMainWindow):
         column = column or self._selected_column_name()
         if column is None:
             return
-        panel.function.setCurrentIndex(index)
-        position = panel.input_column.findData(column)
-        if position >= 0:
-            panel.input_column.setCurrentIndex(position)
-        name = panel._function_name()
+        entry = panel.function.itemData(index)
+        name = (entry.get("function_name") or entry.get("display_name", "")) if isinstance(entry, dict) \
+            else panel.function.itemText(index)
         if value is not None:
             pass
         elif name in {"multiply", "divide", "add", "subtract"}:
             value, ok = QtWidgets.QInputDialog.getDouble(
-                self, "Value", f"{panel.function.currentText()}: type the value", 1.0 if name in {"multiply", "divide"} else 0.0,
+                self, "Value", f"{panel.function.itemText(index)}: type the value", 1.0 if name in {"multiply", "divide"} else 0.0,
                 -1e12, 1e12, 6)
             if not ok:
                 return
-        panel.offset.setText(str(value if value is not None else 0.0))
-        panel.output_column.setCurrentText("")
-        panel._apply()
+        value = 0.0 if value is None else float(value)
+        if name == "divide" and value == 0:
+            self.status.set_message("Cannot divide by 0: type a divisor")
+            return
+        multiplier, offset = (value, 0.0) if name in {"multiply", "divide"} else (1.0, value)
+        self.apply_backend_transform(column, entry if entry else name, multiplier, offset, output or "")
 
     def show_plot_chooser(self) -> None:
         """Open the Origin-style gallery: categories on the left, big pictures on the right."""

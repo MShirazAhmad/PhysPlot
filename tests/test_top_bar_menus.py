@@ -36,7 +36,7 @@ def test_data_transform_and_plot_menus_work():
     win.central_table.table.setCurrentCell(0, 1)
     win._fill_transform_menu()
     texts = _texts(win.transform_menu)
-    assert texts[0] == "Transformation Gallery..." and "Applies to: V (V)" in texts and "ln" in texts
+    assert texts[0] == "Help me calculate..." and "Applies to: V (V)" in texts and "ln" in texts
     action = next(a for a in win.transform_menu.actions() if a.text() == "x²")
     action.trigger()
     assert any(c.startswith("V (V)") and c != "V (V)" for c in win.state.dataframe.columns)
@@ -168,25 +168,35 @@ def test_transform_gallery_greys_out_what_the_data_cannot_do():
     win.close()
 
 
-def test_pipeline_builder_wires_modules_and_runs(tmp_path):
+def _entry(editor, label):
+    return next(e for e in editor.entries if e["label"] == label)
+
+
+def test_pipeline_builder_library_blocks_formulas_and_run(tmp_path):
     from physplot_gui.widgets.pipeline_editor import PipelineEditor
 
     win = _window()
     editor = PipelineEditor(win)
-    cols = [editor.palette.topLevelItem(0).child(i).data(0, QtCore.Qt.ItemDataRole.UserRole)[1]
-            for i in range(editor.palette.topLevelItem(0).childCount())]
-    a, b = editor.add_node("column", cols[0]), editor.add_node("column", cols[1])
-    ratio = editor.add_node("module", "ratio_columns")
+    cats = [editor.categories.item(i).text() for i in range(editor.categories.count())]
+    assert cats[0] == "Sources" and {"Calculate", "Outputs"} <= set(cats)
+    a = editor.add_block("column", win.state.dataframe.columns[0])
+    b = editor.add_block("column", win.state.dataframe.columns[1])
+    ratio = editor.add_block("module", "ratio_columns")
+    assert ratio in editor.node_items and editor.node_items[ratio].face.text() == "u ÷ v"
     assert not editor.run_button.isEnabled() and "needs a wire" in editor.message.text()
     items = editor.node_items
     assert editor.wire(items[a].out_ports[0], items[ratio].in_ports[0])
     assert editor.wire(items[b].out_ports[0], items[ratio].in_ports[1])
     assert editor.run_button.isEnabled() and editor.wires and editor.wires[0].label.text() != ""
-    assert "ratio_columns(" in editor.message.text()
-    twice = editor.add_node("module", "multiply")
+    first, second = win.state.dataframe.columns[0], win.state.dataframe.columns[1]
+    assert editor.formula_box.toPlainText() == f"result = {first} ÷ {second}"
+    number = editor.add_block("constant")
+    twice = editor.add_block("module", "multiply")
     editor.pipeline.nodes[twice]["value"] = 2.0
     assert editor.wire(items[ratio].out_ports[0], items[twice].in_ports[0])
+    assert "× 2" in editor.formula_box.toPlainText()
     assert not editor.wire(items[twice].out_ports[0], items[ratio].in_ports[0])  # loop refused
+    assert len(editor.pipeline.edges) == 3  # the refused wire removed nothing
     path = str(tmp_path / "p.json")
     editor.save_to(path)
     editor.clear()
@@ -196,7 +206,54 @@ def test_pipeline_builder_wires_modules_and_runs(tmp_path):
     editor.keep.setChecked(False)
     editor.run()
     assert len(win.state.dataframe.columns) == before + 1  # only the final result stays
-    assert len(win.state.pp.workflow) >= 2
+    win.close()
+
+
+def test_pipeline_builder_saves_a_transformation_into_the_library(tmp_path, monkeypatch):
+    from physplot.core import pipeline as pl
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    monkeypatch.setattr(pl, "custom_dir", lambda: tmp_path)
+    win = _window()
+    editor = PipelineEditor(win)
+    cols = list(win.state.dataframe.columns)
+    a, b = editor.add_block("column", cols[0]), editor.add_block("column", cols[1])
+    ratio = editor.add_block("module", "ratio_columns")
+    editor.wire(editor.node_items[a].out_ports[0], editor.node_items[ratio].in_ports[0])
+    editor.wire(editor.node_items[b].out_ports[0], editor.node_items[ratio].in_ports[1])
+    editor.save_transformation("Ratio of two")
+    assert "My transformations" in [editor.categories.item(i).text() for i in range(editor.categories.count())]
+    assert any(e["label"] == "Ratio of two" and e["category"] == "My transformations" for e in editor.entries)
+    # it is a block now: place it, wire two columns, read its printed function
+    editor.clear()
+    blk = editor.add_block("module", "my:ratio_of_two")
+    assert editor.pipeline.formula(blk)[0].startswith("Ratio of two(")
+    editor.delete_transformation("my:ratio_of_two")
+    assert not any(e["label"] == "Ratio of two" for e in editor.entries)
+    win.close()
+
+
+def test_pipeline_builder_import_plot_export_blocks(tmp_path):
+    import pandas as pd
+    from physplot_gui.widgets.pipeline_editor import PipelineEditor
+
+    win = _window()
+    editor = PipelineEditor(win)
+    src = tmp_path / "data.csv"
+    pd.DataFrame({"x": [1.0, 2.0, 3.0], "y": [2.0, 4.0, 6.5]}).to_csv(src, index=False)
+    imp = editor.add_block("import")
+    exp = editor.add_block("export")
+    plot = editor.add_block("plot")
+    editor.pipeline.nodes[imp]["path"] = str(src)
+    editor.pipeline.nodes[exp]["path"] = str(tmp_path / "out.csv")
+    assert not editor.run_button.isEnabled()  # the plot still needs its two wires
+    editor.remove_selected()
+    editor.scene.clearSelection()
+    editor.node_items[plot].setSelected(True)
+    editor.remove_selected()
+    assert editor.run_button.isEnabled() and editor.pipeline.import_path() == str(src)
+    editor.run()
+    assert (tmp_path / "out.csv").exists() and list(pd.read_csv(tmp_path / "out.csv").columns) == ["x", "y"]
     win.close()
 
 

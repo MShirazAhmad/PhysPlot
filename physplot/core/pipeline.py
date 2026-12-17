@@ -12,7 +12,9 @@ The model has no GUI imports; the editor in ``physplot_gui.widgets.pipeline_edit
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -27,6 +29,97 @@ MODULE_STATUS = "stable"
 #: Built-in modules that take a typed value, with the name of the parameter and its default.
 VALUE_PARAMS = {"multiply": ("factor", 1.0), "divide": ("divisor", 1.0), "add": ("value", 0.0),
                 "subtract": ("value", 0.0)}
+
+
+CUSTOM_PREFIX = "my:"
+MAX_NESTING = 12
+_depth = 0
+
+
+def custom_dir() -> Path:
+    """Folder of the user's saved transformations (one ``.json`` per transformation)."""
+    from ..user_paths import user_physplot_dir
+
+    return user_physplot_dir() / "my_transformations"
+
+
+def _slug(name: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", name.strip()).strip("_").lower()
+    if not slug:
+        raise ValueError("Give the transformation a name.")
+    return slug
+
+
+def list_custom() -> list[dict]:
+    """Saved transformations: ``{"slug", "name", "help", "pipeline"}``, by name."""
+    found = []
+    folder = custom_dir()
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            Pipeline.from_json(json.dumps(data["pipeline"]), check_modules=False)
+            found.append({"slug": path.stem, "name": data["name"], "help": data.get("help", ""),
+                          "inputs": list(data["inputs"]), "outputs": list(data["outputs"]),
+                          "pipeline": data["pipeline"]})
+        except Exception:  # a damaged file must not break the palette
+            continue
+    return sorted(found, key=lambda d: d["name"].lower())
+
+
+def delete_custom(slug: str) -> None:
+    (custom_dir() / f"{slug}.json").unlink(missing_ok=True)
+
+
+def save_custom(pipeline: "Pipeline", name: str, help: str = "") -> str:
+    """Save ``pipeline`` as the reusable transformation ``name`` and return its module name (``my:<slug>``).
+
+    Its inputs are the columns the pipeline starts from, its outputs the results nothing is wired from.
+    It can then be used like any other module, including inside other pipelines.
+    """
+    slug = _slug(name)
+    module = CUSTOM_PREFIX + slug
+    problems = pipeline.problems()
+    if problems:
+        raise ValueError(" ".join(problems))
+    if not pipeline.input_nodes() or not pipeline.results():
+        raise ValueError("A transformation needs at least one input column and one result.")
+    if any(n["kind"] == "module" and n["name"] == module for n in pipeline.nodes.values()):
+        raise ValueError("A transformation cannot contain itself.")
+    folder = custom_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    inputs = [pipeline.nodes[n]["column"] for n in pipeline.input_nodes()]
+    # the labels are stored so that listing saved blocks never has to open the blocks inside them
+    payload = {"name": name.strip(), "help": help.strip(), "inputs": inputs, "outputs": pipeline.result_labels(),
+               "pipeline": json.loads(pipeline.to_json())}
+    (folder / f"{slug}.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    return module
+
+
+def custom_spec(item: dict) -> "ModuleSpec":
+    return ModuleSpec(CUSTOM_PREFIX + item["slug"], item["name"], tuple(item["inputs"]), tuple(item["outputs"]),
+                      "My transformations", item["help"], True)
+
+
+def custom_function(item: dict):
+    """The saved pipeline as ``f(*arrays) -> tuple of arrays`` (one array per input, per result)."""
+    inner = Pipeline.from_json(json.dumps(item["pipeline"]), check_modules=False)
+    names = [inner.nodes[n]["column"] for n in inner.input_nodes()]
+
+    def run(*arrays):
+        global _depth
+        if _depth >= MAX_NESTING:
+            raise ValueError("Transformations contain each other in a loop.")
+        _depth += 1
+        try:
+            frame = pd.DataFrame(dict(zip(names, arrays)))
+            values, error = inner.preview(frame, rows=len(arrays[0]))
+            if error:
+                raise ValueError(error)
+            return tuple(values[key] for key in inner.results())
+        finally:
+            _depth -= 1
+
+    return run
 
 
 @dataclass(frozen=True)
@@ -60,8 +153,12 @@ def module_specs() -> list[ModuleSpec]:
         specs.append(ModuleSpec(entry["name"], entry["display_name"], ("Column",), ("Result",), "Plugins",
                                 doc[0] if doc else ""))
     for spec in all_multi_transforms():
+        if spec.name.startswith(CUSTOM_PREFIX):
+            continue  # added below with their own spec
         specs.append(ModuleSpec(spec.name, spec.label, tuple(spec.inputs), tuple(spec.outputs), spec.category,
                                 spec.help, True))
+    for item in list_custom():
+        specs.append(custom_spec(item))
     return specs
 
 
@@ -94,6 +191,22 @@ class Pipeline:
         node = self._new({"kind": "column", "column": str(column), "pos": list(pos)})
         return node
 
+    def add_constant(self, value: float, label: str = "n", pos=(0.0, 0.0)) -> int:
+        """A fixed number as a block (``num = 4``); it feeds every row with the same value."""
+        return self._new({"kind": "constant", "value": float(value), "label": str(label), "pos": list(pos)})
+
+    def add_import(self, path: str = "", pos=(0.0, 0.0)) -> int:
+        """Where the data comes from. Optional: without it the data already in the table is used."""
+        return self._new({"kind": "import", "path": str(path), "pos": list(pos)})
+
+    def add_export(self, path: str = "", pos=(0.0, 0.0)) -> int:
+        """Saves the whole table (original and new columns) to ``path`` (.csv or .xlsx) when the pipeline runs."""
+        return self._new({"kind": "export", "path": str(path), "pos": list(pos)})
+
+    def add_plot(self, plot_type: str = "scatter_line", pos=(0.0, 0.0)) -> int:
+        """Optional: draws one column against another (X and Y inputs) after the calculations."""
+        return self._new({"kind": "plot", "plot_type": plot_type, "pos": list(pos)})
+
     def add_module(self, name: str, pos=(0.0, 0.0)) -> int:
         spec = find_spec(name)
         value = VALUE_PARAMS.get(name)
@@ -114,8 +227,10 @@ class Pipeline:
         """Wire an output to an input. An input has one wire; a new one replaces the old."""
         if src == dst:
             raise ValueError("A module cannot be wired to itself.")
-        if self.nodes[dst]["kind"] == "column":
-            raise ValueError("A column is a start of the pipeline; it has no input.")
+        if self.nodes[dst]["kind"] not in ("module", "plot"):
+            raise ValueError("A column or a number is a start of the pipeline; it has no input.")
+        if self.nodes[src]["kind"] in ("import", "export", "plot"):
+            raise ValueError("That block has no output to wire from.")
         if not 0 <= src_port < len(self.outputs_of(src)):
             raise ValueError("That output does not exist.")
         if not 0 <= dst_port < len(self.inputs_of(dst)):
@@ -134,11 +249,17 @@ class Pipeline:
 
     def inputs_of(self, node_id: int) -> tuple:
         node = self.nodes[node_id]
-        return () if node["kind"] == "column" else find_spec(node["name"]).inputs
+        if node["kind"] == "plot":
+            return ("X axis", "Y axis")
+        return find_spec(node["name"]).inputs if node["kind"] == "module" else ()
 
     def outputs_of(self, node_id: int) -> tuple:
         node = self.nodes[node_id]
-        return (node["column"],) if node["kind"] == "column" else find_spec(node["name"]).outputs
+        if node["kind"] == "module":
+            return find_spec(node["name"]).outputs
+        if node["kind"] in ("import", "export", "plot"):
+            return ()
+        return (node["column"] if node["kind"] == "column" else node["label"],)
 
     def _has_cycle(self) -> bool:
         try:
@@ -168,9 +289,17 @@ class Pipeline:
     def problems(self) -> list[str]:
         """Plain-language reasons the pipeline cannot run yet (empty when it can)."""
         found = []
-        if not any(n["kind"] == "module" for n in self.nodes.values()):
-            return ["Add at least one module."]
+        if not any(n["kind"] in ("module", "plot", "export") for n in self.nodes.values()):
+            return ["Add at least one calculation, plot or export block."]
         for node_id, node in self.nodes.items():
+            if node["kind"] == "plot":
+                for port, label in enumerate(("X axis", "Y axis")):
+                    if self.source_of(node_id, port) is None:
+                        found.append(f"The plot needs a wire into “{label}”.")
+                continue
+            if node["kind"] == "export" and not node.get("path"):
+                found.append("The export block needs a file to save to.")
+                continue
             if node["kind"] != "module":
                 continue
             spec = find_spec(node["name"])
@@ -187,6 +316,13 @@ class Pipeline:
         names = {}
         for node_id in self.order():
             node = self.nodes[node_id]
+            if node["kind"] == "constant":
+                name, number = node["label"], 2
+                while name in taken:
+                    name, number = f"{node['label']} ({number})", number + 1
+                taken.add(name)
+                names[(node_id, 0)] = name
+                continue
             if node["kind"] != "module":
                 continue
             spec = find_spec(node["name"])
@@ -214,6 +350,8 @@ class Pipeline:
         node = self.nodes[node_id]
         if node["kind"] == "column":
             return node["column"]
+        if node["kind"] == "constant":
+            return node["label"]
         spec = find_spec(node["name"])
         parts = []
         for p in range(len(spec.inputs)):
@@ -226,9 +364,53 @@ class Pipeline:
         text += ")"
         return text + (f"[{spec.outputs[port]}]" if len(spec.outputs) > 1 else "")
 
+    def input_nodes(self) -> list[int]:
+        """One column node per distinct column the pipeline starts from, in node order."""
+        seen, nodes = set(), []
+        for node_id in sorted(self.nodes):
+            node = self.nodes[node_id]
+            if node["kind"] == "column" and node["column"] not in seen:
+                seen.add(node["column"])
+                nodes.append(node_id)
+        return nodes
+
+    def result_labels(self) -> list[str]:
+        """Names of the final results (module name, plus the output's name when a module has several)."""
+        labels = []
+        for node_id, port in self.results():
+            spec = find_spec(self.nodes[node_id]["name"])
+            labels.append(spec.label if len(spec.outputs) == 1 else f"{spec.outputs[port]} of {spec.label}")
+        return labels
+
+    def formula(self, node_id: int, port: int = 0, latex: bool = False) -> tuple:
+        """The function built along the wires, printed as maths: ``((4 ÷ 3) × (m + d)^2, one_piece)``."""
+        from .formulas import render
+
+        node = self.nodes[node_id]
+        if node["kind"] == "column":
+            return node["column"], True
+        if node["kind"] == "constant":
+            return f"{node['value']:g}", True
+        spec = find_spec(node["name"])
+        operands = []
+        for p in range(len(spec.inputs)):
+            source = self.source_of(node_id, p)
+            operands.append(self.formula(*source, latex=latex) if source else ("?", True))
+        return render(node["name"], operands, self._params(node), spec.label, port, latex, spec.outputs)
+
+    def formulas_text(self, latex: bool = False) -> list[str]:
+        """One printed equation per final result: ``result = (4 ÷ 3) × (m + d)^2``."""
+        lines = []
+        results = self.results()
+        for number, (node_id, port) in enumerate(results, start=1):
+            given = (self.nodes[node_id].get("outputs") or [None] * (port + 1))[port]
+            left = given or ("result" if len(results) == 1 else f"result {number}")
+            lines.append(f"{left} = {self.formula(node_id, port, latex)[0]}")
+        return lines
+
     def results(self) -> list[tuple[int, int]]:
         """Module outputs nothing is wired from: the pipeline's final results."""
-        used = {(e[0], e[1]) for e in self.edges}
+        used = {(e[0], e[1]) for e in self.edges if self.nodes[e[2]]["kind"] == "module"}
         return [(n, p) for n in self.order() if self.nodes[n]["kind"] == "module"
                 for p in range(len(self.outputs_of(n))) if (n, p) not in used]
 
@@ -247,6 +429,11 @@ class Pipeline:
         try:
             for node_id in self.order():
                 node = self.nodes[node_id]
+                if node["kind"] in ("import", "export", "plot"):
+                    continue
+                if node["kind"] == "constant":
+                    values[(node_id, 0)] = np.full(min(len(frame), rows), node["value"], dtype=float)
+                    continue
                 if node["kind"] == "column":
                     if node["column"] not in frame.columns:
                         raise ValueError(f"Column '{node['column']}' is not in the data.")
@@ -289,8 +476,13 @@ class Pipeline:
             raise ValueError(" ".join(issues))
         names = self.output_names(pp.dataset.dataframe.columns)
         added = []
+        constants = []
         for node_id in self.order():
             node = self.nodes[node_id]
+            if node["kind"] == "constant" and any(e[0] == node_id for e in self.edges):
+                pp.calculate(repr(node["value"]), names[(node_id, 0)])
+                constants.append(names[(node_id, 0)])
+                continue
             if node["kind"] != "module":
                 continue
             spec = find_spec(node["name"])
@@ -301,9 +493,11 @@ class Pipeline:
             else:
                 pp.transform(inputs[0], spec.name, output=outputs[0], **self._params(node))
             added.extend(outputs)
+        added = constants + added if keep_intermediate else added
         if not keep_intermediate:
-            used = {(e[0], e[1]) for e in self.edges}
-            hidden = [names[key] for key in names if key in used]
+            used = {(e[0], e[1]) for e in self.edges if self.nodes[e[2]]["kind"] == "module"}
+            hidden = constants + [names[key] for key in names if key in used and key in names
+                                  and names[key] not in constants]
             if hidden:
                 from ..steps.delete_columns import DeleteColumnsStep
 
@@ -313,19 +507,53 @@ class Pipeline:
                 added = [c for c in added if c not in hidden]
         return added
 
+    def import_path(self) -> str:
+        """The file named by the import block ('' when there is none or it names no file)."""
+        return next((n["path"] for n in self.nodes.values() if n["kind"] == "import" and n.get("path")), "")
+
+    def plots(self, names: dict | None = None) -> list[tuple[str, str, str]]:
+        """``(plot type, X column, Y column)`` of every plot block; ``names`` maps module outputs to columns."""
+        names = names if names is not None else self.output_names(())
+        found = []
+        for node_id in self.order():
+            node = self.nodes[node_id]
+            if node["kind"] == "plot":
+                x = self.column_name(*self.source_of(node_id, 0), names)
+                y = self.column_name(*self.source_of(node_id, 1), names)
+                found.append((node["plot_type"], x, y))
+        return found
+
+    def export_to(self, frame: pd.DataFrame) -> list[str]:
+        """Write ``frame`` to every export block's file (.csv, .tsv or .xlsx) and return the paths written."""
+        written = []
+        for node in self.nodes.values():
+            if node["kind"] != "export" or not node.get("path"):
+                continue
+            path = Path(node["path"]).expanduser()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            suffix = path.suffix.lower()
+            if suffix in (".xlsx", ".xls"):
+                frame.to_excel(path, index=False)
+            elif suffix == ".tsv":
+                frame.to_csv(path, sep="\t", index=False)
+            else:
+                frame.to_csv(path.with_suffix(".csv") if not suffix else path, index=False)
+            written.append(str(path))
+        return written
+
     # saving ----------------------------------------------------------------------------------
 
     def to_json(self) -> str:
         return json.dumps({"nodes": {str(k): v for k, v in self.nodes.items()}, "edges": self.edges}, indent=1)
 
     @classmethod
-    def from_json(cls, text: str) -> "Pipeline":
+    def from_json(cls, text: str, check_modules: bool = True) -> "Pipeline":
         data = json.loads(text)
         pipeline = cls()
         pipeline.nodes = {int(k): v for k, v in data["nodes"].items()}
         pipeline.edges = [tuple(e) for e in data["edges"]]
         pipeline._next = max(pipeline.nodes, default=0) + 1
         for node in pipeline.nodes.values():
-            if node["kind"] == "module":
+            if check_modules and node["kind"] == "module":
                 find_spec(node["name"])  # fail early on a module that is no longer installed
         return pipeline

@@ -56,6 +56,11 @@ def _ratio(a, b):
         return (a / b,)
 
 
+def _power(u, v):
+    with np.errstate(all="ignore"):
+        return (np.power(u, v),)
+
+
 def _derivative(y, x):
     return (np.gradient(y, x),)
 
@@ -85,6 +90,8 @@ MULTI_TRANSFORMS = {
                        "Multiply two columns row by row."),
         MultiTransform("ratio_columns", "A ÷ B", ("Top (A)", "Bottom (B)"), ("A / B",), _ratio,
                        "Divide the first column by the second, row by row."),
+        MultiTransform("power_columns", "u^v", ("Base (u)", "Exponent (v)"), ("u^v",), _power,
+                       "Raise the first column to the power of the second, row by row."),
         MultiTransform("derivative", "dy/dx", ("y column", "x column"), ("dy/dx",), _derivative,
                        "The slope of y against x at every point.", "Calculus"),
         MultiTransform("integral", "∫ y dx", ("y column", "x column"), ("Integral of y",), _integral,
@@ -126,6 +133,15 @@ def get_multi_transform(name: str) -> MultiTransform:
     """The built-in or plugin multi-column transformation called ``name``."""
     if name in MULTI_TRANSFORMS:
         return MULTI_TRANSFORMS[name]
+    if name.startswith("my:"):
+        from .pipeline import custom_function, custom_spec, list_custom
+
+        for item in list_custom():
+            if "my:" + item["slug"] == name:
+                spec = custom_spec(item)
+                return MultiTransform(name, spec.label, spec.inputs, spec.outputs, custom_function(item),
+                                      spec.help, spec.category)
+        raise ValueError(f"The saved transformation '{name[3:]}' was not found in your my_transformations folder.")
     from .transformations import find_plugin_transform
 
     entry = find_plugin_transform(name)
@@ -144,4 +160,10 @@ def all_multi_transforms() -> list[MultiTransform]:
         spec = plugin_multi(entry)
         if spec is not None:
             found.append(spec)
+    from .pipeline import custom_function, custom_spec, list_custom
+
+    for item in list_custom():
+        spec = custom_spec(item)
+        found.append(MultiTransform(spec.name, spec.label, spec.inputs, spec.outputs, custom_function(item),
+                                    spec.help, spec.category))
     return found

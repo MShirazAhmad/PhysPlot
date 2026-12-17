@@ -61,7 +61,7 @@ def test_single_module_with_value_and_preview():
 
 def test_problems_loops_and_save_load():
     p = Pipeline()
-    assert p.problems() == ["Add at least one module."]
+    assert p.problems() == ["Add at least one calculation, plot or export block."]
     a, b = p.add_module("log10"), p.add_module("log")
     p.connect(a, 0, b, 0)
     with pytest.raises(ValueError, match="loop"):
@@ -111,3 +111,129 @@ def test_hiding_in_between_columns_deletes_them_and_replays():
     fresh.run_workflow(list(pp.workflow))
     assert list(fresh.dataset.dataframe.columns) == list(frame.columns)
     assert np.allclose(fresh.dataset.dataframe[added[0]], frame[added[0]])
+
+
+def test_save_a_pipeline_as_a_transformation_and_grow_it(tmp_path, monkeypatch):
+    from physplot.core import pipeline as pl
+    from physplot.core.multi_transforms import get_multi_transform
+
+    monkeypatch.setattr(pl, "custom_dir", lambda: tmp_path)
+    p, div = _density()
+    module = pl.save_custom(p, "Density", "mass over diameter times thickness")
+    assert module == "my:density" and [i["name"] for i in pl.list_custom()] == ["Density"]
+    spec = find_spec(module)
+    assert spec.inputs == ("m", "d", "t") and spec.category == "My transformations" and spec.multi
+    # use the saved block like any module, on other columns, and replay the recorded step
+    pp = PhysPlot()
+    pp.load(pd.DataFrame({"mass": [1.25, 2.5], "dia": [10.0, 20.0], "thick": [2.0, 4.0]}),
+            loader="dataframe", dataset_name="d")
+    pp.transform_many(["mass", "dia", "thick"], module, ["rho"])
+    assert np.allclose(pp.dataset.dataframe["rho"], [1.25 / 20, 2.5 / 80])
+    fresh = PhysPlot()
+    fresh.load(pp.dataset.dataframe[["mass", "dia", "thick"]].copy(), loader="dataframe", dataset_name="d")
+    fresh.run_workflow(list(pp.workflow))
+    assert np.allclose(fresh.dataset.dataframe["rho"], pp.dataset.dataframe["rho"])
+    # growth: a new pipeline that contains the saved block, saved again
+    q = Pipeline()
+    a, b, c = q.add_column("mass"), q.add_column("dia"), q.add_column("thick")
+    block = q.add_module(module)
+    for port, src in enumerate((a, b, c)):
+        q.connect(src, 0, block, port)
+    ten = q.add_module("multiply")
+    q.nodes[ten]["value"] = 10.0
+    q.connect(block, 0, ten, 0)
+    assert q.expression(ten, 0).startswith("multiply(my:density(mass, dia, thick)")
+    pl.save_custom(q, "Density times ten")
+    assert get_multi_transform("my:density_times_ten").function(np.array([1.25]), np.array([10.0]), np.array([2.0]))[0][0] \
+        == pytest.approx(1.25 / 20 * 10)
+    with pytest.raises(ValueError, match="itself"):
+        pl.save_custom(q, "Density")  # q contains my:density; saving it under that name would make it contain itself
+    pl.delete_custom("density_times_ten")
+    assert [i["name"] for i in pl.list_custom()] == ["Density"]
+
+
+def test_number_blocks_feed_modules_like_the_block_diagram():
+    """(r + trop) ^ pow  x  4/3 x pi : numbers as blocks, power and product as modules."""
+    p = Pipeline()
+    r, trop = p.add_column("m"), p.add_column("d")
+    num, den, pw = p.add_constant(4, "num"), p.add_constant(3, "den"), p.add_constant(2, "pow")
+    add, power = p.add_module("sum_columns"), p.add_module("power_columns")
+    div, prod = p.add_module("ratio_columns"), p.add_module("product_columns")
+    p.connect(r, 0, add, 0)
+    p.connect(trop, 0, add, 1)
+    p.connect(add, 0, power, 0)
+    p.connect(pw, 0, power, 1)
+    p.connect(num, 0, div, 0)
+    p.connect(den, 0, div, 1)
+    p.connect(div, 0, prod, 0)
+    p.connect(power, 0, prod, 1)
+    assert p.expression(prod, 0) == "product_columns(ratio_columns(num, den), power_columns(sum_columns(m, d), pow))"
+    values, error = p.preview(_pp().dataset.dataframe)
+    assert not error and np.allclose(values[(prod, 0)], 4 / 3 * (np.array([11.25, 22.5])) ** 2)
+    pp = _pp()
+    added = p.run(pp, keep_intermediate=False)
+    assert len(added) == 1 and np.allclose(pp.dataset.dataframe[added[0]], 4 / 3 * np.array([11.25, 22.5]) ** 2)
+    assert list(pp.dataset.dataframe.columns) == ["m", "d", "t", added[0]]  # numbers and in-between columns removed
+    fresh = _pp()
+    fresh.run_workflow(list(pp.workflow))
+    assert np.allclose(fresh.dataset.dataframe[added[0]], pp.dataset.dataframe[added[0]])
+    q = Pipeline()
+    c = q.add_constant(1, "k")
+    with pytest.raises(ValueError, match="start of the pipeline"):
+        q.connect(p.add_column("m"), 0, c, 0) if False else q.connect(q.add_column("m"), 0, c, 0)
+
+
+def test_import_plot_and_export_blocks(tmp_path):
+    p = Pipeline()
+    src = tmp_path / "in.csv"
+    pd.DataFrame({"m": [1.0, 2.0], "d": [10.0, 20.0], "t": [2.0, 4.0]}).to_csv(src, index=False)
+    imp = p.add_import(str(src))
+    m, d = p.add_column("m"), p.add_column("d")
+    ratio = p.add_module("ratio_columns")
+    out = p.add_export(str(tmp_path / "out" / "result.csv"))
+    plot = p.add_plot("scatter_line")
+    assert any("needs a wire" in x for x in p.problems())
+    p.connect(m, 0, ratio, 0)
+    p.connect(d, 0, ratio, 1)
+    p.connect(d, 0, plot, 0)
+    p.connect(ratio, 0, plot, 1)
+    assert p.problems() == [] and p.import_path() == str(src)
+    assert p.results() == [(ratio, 0)]  # a result that only feeds the plot is still a final result
+    with pytest.raises(ValueError, match="no output"):
+        p.connect(plot, 0, ratio, 0)
+    pp = PhysPlot()
+    pp.load(str(src))
+    names = p.output_names(pp.dataset.dataframe.columns)
+    added = p.run(pp)
+    assert p.plots(names) == [("scatter_line", "d", added[-1])]
+    written = p.export_to(pp.dataset.dataframe)
+    assert written == [str(tmp_path / "out" / "result.csv")] and list(pd.read_csv(written[0]).columns) == ["m", "d", "t", added[-1]]
+    # a pipeline of only import -> export needs no calculation and no plot
+    q = Pipeline()
+    q.add_import(str(src))
+    q.add_export(str(tmp_path / "copy.csv"))
+    assert q.problems() == []
+    assert Pipeline.from_json(p.to_json()).import_path() == str(src)
+
+
+def test_functions_print_as_formulas():
+    from physplot.core.formulas import render
+
+    p = Pipeline()
+    m, d = p.add_column("m"), p.add_column("d")
+    num, den, pw = p.add_constant(4, "num"), p.add_constant(3, "den"), p.add_constant(2, "pow")
+    add, power = p.add_module("sum_columns"), p.add_module("power_columns")
+    div, prod = p.add_module("ratio_columns"), p.add_module("product_columns")
+    for src, dst, port in ((m, add, 0), (d, add, 1), (add, power, 0), (pw, power, 1), (num, div, 0), (den, div, 1),
+                           (div, prod, 0), (power, prod, 1)):
+        p.connect(src, 0, dst, port)
+    assert p.formulas_text() == ["result = (4 ÷ 3) × (m + d)^2"]
+    assert p.formulas_text(latex=True) == [r"result = (\frac{4}{3}) \cdot (m + d)^{2}"]
+    assert render("log10", [("V", True)])[0] == "log₁₀(V)"
+    assert render("multiply", [("V", True)], {"factor": 3})[0] == "V × 3"
+    assert render("polar_to_xy", [("r", True), ("a", True)], port=1)[0] == "r sin(a)"
+    assert render("x^2", [("m + d", False)], label="x^2")[0] == "(m + d)²"
+    pp = _pp()
+    pp.transform_many(["m", "d"], "ratio_columns", ["q"])
+    pp.transform("t", "log10", output="lt")
+    assert pp.dataset.column_metadata["q"]["formula"] == "m ÷ d" and pp.dataset.column_metadata["lt"]["formula"] == "log₁₀(t)"

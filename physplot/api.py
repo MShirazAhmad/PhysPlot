@@ -37,6 +37,23 @@ MODULE_COMPATIBILITY = "v1"
 MODULE_STATUS = "stable"
 
 
+def _printed_formula(function_name: str, sources: list[str], params: dict, port: int, spec=None) -> str | None:
+    """The function as maths (``Mass ÷ Diameter``) for a derived column's metadata; ``None`` if it cannot be printed."""
+    try:
+        from .core.formulas import render
+
+        label = spec.label if spec is not None else None
+        if label is None:
+            from .core.transformations import find_plugin_transform
+
+            entry = find_plugin_transform(function_name) if function_name not in ("log", "log10") else None
+            label = entry["display_name"] if entry else function_name
+        outputs = tuple(spec.outputs) if spec is not None else ()
+        return render(function_name, [(c, True) for c in sources], params, label, port, False, outputs)[0]
+    except Exception:
+        return None
+
+
 class PhysPlot:
     """Package-first backend facade for loading, transforming, fitting, and exporting data."""
 
@@ -104,7 +121,7 @@ class PhysPlot:
             "source_columns": [source_column],
             "source_column_numbers": [source_number],
             "transformation": {"function": function_name, "params": dict(params)},
-            "formula": None,
+            "formula": _printed_formula(function_name, [source_column], dict(params), 0),
         }
         self.dataset.add_column(output, values, metadata)
         output_number = self.dataset.get_column_number(output)
@@ -165,7 +182,8 @@ class PhysPlot:
                 "column_number": len(self.dataset.dataframe.columns) + 1, "unit": None,
                 "dtype": str(values.dtype), "suggested_role": "Ignore", "derived": True,
                 "source_columns": list(sources), "source_column_numbers": list(numbers),
-                "transformation": {"function": function_name, "params": {}}, "formula": None,
+                "transformation": {"function": function_name, "params": {}},
+                "formula": _printed_formula(function_name, list(sources), {}, len(added), spec),
             })
             self.dataset.column_metadata[name]["column_number"] = self.dataset.get_column_number(name)
             added.append(self.dataset.dataframe[name])
