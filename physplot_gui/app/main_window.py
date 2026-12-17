@@ -773,6 +773,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.work_split.splitterMoved.connect(lambda *_a: self._save_layout())
         self._pipeline_editor = None
         layout.addWidget(self.work_split, 1)
+        layout.addWidget(self._build_step_bar(), 0)
         layout.addWidget(self.mode_manager.stack, 0)
         self.mode_manager.stack.hide()
         self.status = PhysPlotStatusBar()
@@ -1956,6 +1957,37 @@ class MainWindow(QtWidgets.QMainWindow):
         if plot:
             sizes[self.top_split.indexOf(pane)] = plot
         self.top_split.setSizes(sizes)
+
+    def _build_step_bar(self) -> QtWidgets.QWidget:
+        """The three steps in order, as buttons under the table: 1 Import, 2 Transform, 3 Plot.
+        Each opens its own gallery-style screen beside the table (Import lists the loaders)."""
+        bar = QtWidgets.QFrame()
+        bar.setObjectName("stepBar")
+        row = QtWidgets.QHBoxLayout(bar)
+        row.setContentsMargins(8, 6, 8, 6)
+        row.setSpacing(8)
+
+        def step(text, tip, slot=None):
+            button = QtWidgets.QPushButton(text)
+            button.setToolTip(tip)
+            button.setMinimumHeight(40)
+            button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
+            if slot is not None:
+                button.clicked.connect(lambda _checked=False: slot())
+            return button
+
+        self.step_import = step("1   Import data  \u25be", "Open a file or folder, or pick a loader")
+        self.step_import.setMenu(self.data_menu)
+        self.step_transform = step("2   Transform  \u2192", "Open the gallery of calculations", self.show_transform_chooser)
+        self.step_plot = step("3   Plot  \u2192", "Open the gallery of plots", self.show_plot_chooser)
+        self.step_pipeline = step("Build a sequence", "Connect blocks into a pipeline", self.show_pipeline_builder)
+        self.step_guide = step("Start here (guided)", "Step-by-step help", self.show_start_here)
+        for index, button in enumerate((self.step_import, self.step_transform, self.step_plot)):
+            row.addWidget(button, 3)
+        row.addSpacing(16)
+        row.addWidget(self.step_pipeline, 2)
+        row.addWidget(self.step_guide, 2)
+        return bar
 
     def _set_panels_wanted(self, on: bool) -> None:
         """The three working panels stay hidden unless View > Show the bottom panels asks for them;
