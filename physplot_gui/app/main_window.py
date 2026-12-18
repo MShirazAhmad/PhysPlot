@@ -2192,11 +2192,14 @@ class MainWindow(QtWidgets.QMainWindow):
         settings = self._layout_settings()
         total = sum(self.top_split.sizes()) or self.width()
         pane = getattr(self, "plot_pane", None)
-        side = int(settings.value("layout/side_width", 0) or 0) or 470 if self.side_stack.isVisible() else 0
+        side = int(settings.value("layout/side_width", 0) or 0) or 360 if self.side_stack.isVisible() else 0
         plot = 0
         if pane is not None and pane.isVisible():
             # Unless the user dragged the divider, the table is as wide as its filled columns and the plot gets the rest.
-            plot = int(settings.value("layout/plot_width", 0) or 0) or max(320, total - side - self._table_fit_width())
+            saved = int(settings.value("layout/plot_width", 0) or 0)
+            plot = saved or max(260, total - side - self._table_fit_width())
+            if not saved:  # the filled columns keep their room; the plot gives way down to 260 px
+                side = min(side, max(0, total - 260 - plot)) if total - side - plot < 260 else side
         room = max(0, total - 260)  # the table keeps at least 260 px
         if side + plot > room:
             scale = room / max(1, side + plot)
@@ -3829,6 +3832,20 @@ class MainWindow(QtWidgets.QMainWindow):
         :param title: The tab title; callers pass ``"<plotter id>: <plot type>"``.
         """
         figure._physplot_state = self.state  # edits later find their step in the table that drew it
+        try:
+            # axis labels and ticks stay inside the picture, also when the plot area is narrow
+            def _tighten(_event=None, fig=figure):
+                try:
+                    fig.tight_layout()
+                except Exception:
+                    pass
+
+            _tighten()
+            if getattr(figure.canvas, "mpl_connect", None) and not getattr(figure, "_physplot_tight", False):
+                figure._physplot_tight = True
+                figure.canvas.mpl_connect("resize_event", _tighten)
+        except Exception:
+            pass
         editor = self._open_figure_editor(figure)
         if editor is None:  # replaced in tests
             return
