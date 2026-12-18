@@ -383,6 +383,14 @@ QStatusBar, QStatusBar QLabel { background: transparent; color: #64748b; font-si
 QMenuBar { background: #ffffff; border-bottom: 1px solid #e1e6ee; }
 QMenuBar::item { padding: 4px 10px; border-radius: 6px; }
 QMenuBar::item:selected { background: #eef3fb; }
+
+QListView::indicator, QTableView::indicator, QTreeView::indicator {
+    width: 16px; height: 16px; border: 1.5px solid #8a9ab0; border-radius: 4px; background: #ffffff;
+}
+QListView::indicator:hover, QTableView::indicator:hover, QTreeView::indicator:hover { border-color: #0b65d8; }
+QListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicator:checked {
+    background: #0b65d8; border-color: #0b65d8;
+}
 """
 
 BLUE = "#0b65d8"

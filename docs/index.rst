@@ -41,6 +41,9 @@ Main Features
 - Replayable protocol sequences: every import, transformation (including plugin
   functions such as ``XRD: Baseline Remove``), role change, and plot is recorded
   and can be replayed, exported as Python, and run over whole folders.
+- The redesigned window (test branch): a three-step sidebar with galleries, tabs for several
+  tables, one Export window, and Steps and repeat with Blocks / Code editing; see
+  :doc:`new_ui/index`.
 - Simple Mode panels for importing data, transforming columns, and generating plots.
 - Advanced Mode tabs for building and editing the protocol (**Build Protocol**)
   and running it across folders (**Run Sequence**).
@@ -83,6 +86,7 @@ Project links
 
    installation
    getting_started
+   new_ui/index
    ui/videos
    ui/sequence_walkthrough
    ui/index
