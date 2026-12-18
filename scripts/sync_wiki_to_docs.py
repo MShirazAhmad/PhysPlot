@@ -4,7 +4,7 @@ The GitHub wiki pages in ``wiki/`` are the source. After editing one of them, ru
 
     python scripts/sync_wiki_to_docs.py
 
-This rewrites ``docs/ui/*.md`` and ``docs/extensions/ai_assistant.md`` (MyST Markdown for
+This rewrites ``docs/_retired/ui/*.md (retired 2026-12-18)`` and ``docs/extensions/ai_assistant.md`` (MyST Markdown for
 Read the Docs):
 
 - links between mirrored wiki pages become links between the docs pages;

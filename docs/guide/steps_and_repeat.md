@@ -3,7 +3,7 @@
 Everything you do (open a file, apply a transformation, draw a plot) is recorded as a **step**. The
 steps can be shown, changed and run again. Press **Steps and repeat** under **Advanced** in the sidebar.
 
-![Steps so far](../_static/new_ui/13_steps_and_repeat.png)
+![Steps so far](../_static/guide/13_steps_and_repeat.png)
 
 ## Categories
 
@@ -15,7 +15,7 @@ steps can be shown, changed and run again. Press **Steps and repeat** under **Ad
   step; **right-click** it to run again or delete it.
 * **Code**: *Edit the steps (blocks or code)*.
 
-![Repeat](../_static/new_ui/14_repeat.png)
+![Repeat](../_static/guide/14_repeat.png)
 
 Tiles that cannot work yet (nothing recorded, nothing to undo) are greyed out, and their hint says why.
 
@@ -23,7 +23,7 @@ Tiles that cannot work yet (nothing recorded, nothing to undo) are greyed out, a
 
 One window, with a switch at the top.
 
-![Blocks mode](../_static/new_ui/15_edit_steps_blocks.png)
+![Blocks mode](../_static/guide/15_edit_steps_blocks.png)
 
 **Blocks** shows each step as a line, with the column or file it works on. Choose one and press:
 
@@ -39,7 +39,7 @@ One window, with a switch at the top.
 
 Every change runs the steps again from that point, so the table and the plot always match the list.
 
-![Code mode](../_static/new_ui/16_edit_steps_code.png)
+![Code mode](../_static/guide/16_edit_steps_code.png)
 
 **Code** shows the same steps written as Python. Change the text and press **Use this code** to replace
 the steps. Switching back to **Blocks** applies your edits first; if the code cannot be read, you get a
@@ -47,7 +47,7 @@ plain message, the steps stay as they were and you stay in Code.
 
 ## Do the same on a folder
 
-![Folder run window](../_static/new_ui/18_folder_run.png)
+![Folder run window](../_static/guide/18_folder_run.png)
 
 1. Choose the folder with the files and a folder for the results. The list shows the files that match the
    file type of the first step; untick any you do not want.

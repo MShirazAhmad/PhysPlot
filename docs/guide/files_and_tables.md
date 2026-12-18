@@ -5,7 +5,7 @@
 Press **1 File**. The gallery groups its tiles under **Open**, **Text & sheets**, **Instrument files**,
 **Image analysis**, **Other formats** and **Export**.
 
-![The File gallery](../_static/new_ui/02_file_gallery.png)
+![The File gallery](../_static/guide/02_file_gallery.png)
 
 * **Open** tiles: *Open a data file* (PhysPlot picks the right loader from the file), *Open into a new
   table*, *Open a whole folder*, and *Tables from an Excel file* (each sheet becomes its own table).
@@ -15,13 +15,13 @@ Press **1 File**. The gallery groups its tiles under **Open**, **Text & sheets**
 * The first open file fills the table, sets roles from the file's own column names where it can, and
   records the step so it can be repeated later.
 
-![A table and its plot](../_static/new_ui/03_table_and_plot.png)
+![A table and its plot](../_static/guide/03_table_and_plot.png)
 
 ## Several tables
 
 Like a spreadsheet, you can keep several tables open. The tabs are under the table:
 
-![Table tabs](../_static/new_ui/10_tables.png)
+![Table tabs](../_static/guide/10_tables.png)
 
 * **+** adds an empty table. **Double-click** a tab to rename it.
 * Right-click a tab to duplicate, export or delete that table.
@@ -32,7 +32,7 @@ Like a spreadsheet, you can keep several tables open. The tabs are under the tab
 **File ▸ Export…** (Ctrl+E), or the *Export* tiles in the File gallery, opens one window with five
 plain choices:
 
-![The Export window](../_static/new_ui/11_export_window.png)
+![The Export window](../_static/guide/11_export_window.png)
 
 | Choice | Result |
 |---|---|
@@ -46,7 +46,7 @@ A choice that cannot work yet is greyed out and says why.
 
 ### Saving the plot as a picture
 
-![Plot export dialog](../_static/new_ui/12_export_plot_dialog.png)
+![Plot export dialog](../_static/guide/12_export_plot_dialog.png)
 
 Choose the format (PNG, PDF, SVG, EPS and more), the **width and height in inches** and, for picture
 formats, the resolution (DPI). DPI is disabled for PDF, SVG and EPS because they are not made of

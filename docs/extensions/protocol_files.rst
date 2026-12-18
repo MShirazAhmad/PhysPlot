@@ -11,8 +11,7 @@ part of one, for reuse:
 - a **pipeline** (``config/pipelines/*.json``) is a list of column transformations.
 
 All three can be written for you by an AI assistant: see the "Let an AI Assistant
-Write It" sections below. :doc:`../user_guide/protocol_sequences` and the
-:doc:`../ui/sequence_walkthrough` show how to record and run protocols in the window.
+Write It" sections below. :doc:`../guide/steps_and_repeat` shows how to record and run protocols in the window.
 
 .. contents:: On this page
    :local:

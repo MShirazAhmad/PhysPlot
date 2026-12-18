@@ -103,7 +103,7 @@ want:
 | --- | --- | --- | --- | --- |
 | [`main`](https://github.com/MShirazAhmad/PhysPlot/tree/main) | **Stable** | Tested releases. Changes arrive here only after they have been used on `indevelopment`. | Everyday use, teaching, lab work. | [main](https://physplot.readthedocs.io/en/main/) |
 | [`indevelopment`](https://github.com/MShirazAhmad/PhysPlot/tree/indevelopment) | **Development** | The next release. New work is finished and reviewed here; it is the repository's default branch and builds the default documentation. | Trying new features before a release; contributors. | [latest](https://physplot.readthedocs.io/en/latest/) (default) |
-| [`test`](https://github.com/MShirazAhmad/PhysPlot/tree/test) | **Test** | Where new work happens first (the new table-first UI, Steps and repeat). Unfinished edges are possible. A Windows test installer is built from it (pre-release `test-latest`). | The maintainer and early testers. | [docs/new_ui](docs/new_ui/index.md) |
+| [`test`](https://github.com/MShirazAhmad/PhysPlot/tree/test) | **Test** | Where new work happens first (the new table-first UI, Steps and repeat). Unfinished edges are possible. A Windows test installer is built from it (pre-release `test-latest`). | The maintainer and early testers. | [docs/guide](docs/guide/index.md) |
 
 Changes flow `test` → `indevelopment` → `main`.
 
@@ -293,19 +293,19 @@ The graphical interface follows a table-first workflow.
 The window has a left sidebar with three steps (**1 File**, **2 Transform**, **3 Plot**) and an always-visible
 **Advanced: Steps and repeat** group. Each opens a gallery of tiles beside the table; the plot sits on the right.
 
-![The table and plot](docs/_static/new_ui/03_table_and_plot.png)
+![The table and plot](docs/_static/guide/03_table_and_plot.png)
 
 1. **File**: import a file, export a table or a figure.
 2. **Transform**: pick a mathematical transformation, or build, edit and save your own.
 3. **Plot**: pick a plot type from the gallery; the plot updates live.
 
-![Plot gallery](docs/_static/new_ui/09_plot_gallery.png)
+![Plot gallery](docs/_static/guide/09_plot_gallery.png)
 
 ### Steps and repeat
 
 Every action is recorded as a step. Steps and repeat lets you re-run, change, save and reuse them.
 
-![Steps and repeat](docs/_static/new_ui/13_steps_and_repeat.png)
+![Steps and repeat](docs/_static/guide/13_steps_and_repeat.png)
 
 - **Run all steps again**, or run again from any one step (click a numbered tile).
 - **Edit the steps** in one window with a **Blocks / Code** switch: change a step's settings, move, delete,
@@ -315,10 +315,10 @@ Every action is recorded as a step. Steps and repeat lets you re-run, change, sa
   then **Run**. A failing file does not stop the rest, **Stop** ends the run, and a `run_summary.csv` lists every
   file's result.
 
-![Edit steps, Blocks mode](docs/_static/new_ui/15_edit_steps_blocks.png)
-![Folder run window](docs/_static/new_ui/18_folder_run.png)
+![Edit steps, Blocks mode](docs/_static/guide/15_edit_steps_blocks.png)
+![Folder run window](docs/_static/guide/18_folder_run.png)
 
-Full guide with all screenshots: [docs/new_ui/steps_and_repeat.md](docs/new_ui/steps_and_repeat.md).
+Full guide with all screenshots: [docs/guide/steps_and_repeat.md](docs/guide/steps_and_repeat.md).
 
 ---
 

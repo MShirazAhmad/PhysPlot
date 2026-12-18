@@ -11,7 +11,7 @@ spreadsheet-first PyQt6 graphical interface. It supports importing,
 transforming, plotting, fitting, templating figure appearance, exporting
 datasets, and replaying saved protocol sequences in headless workflows.
 
-Install on macOS with one command (details in :doc:`installation`):
+Install with one command (it asks Stable, Development or Test; details in :doc:`guide/install_and_update`):
 
 .. code-block:: bash
 
@@ -21,10 +21,11 @@ Video tutorials
 ---------------
 
 Short live recordings, one per feature, are on YouTube in two playlists:
-`PhysPlot Basics <https://www.youtube.com/playlist?list=PLPkYnHekjU24>`_ (Simple Mode)
+`PhysPlot Basics <https://www.youtube.com/playlist?list=PLPkYnHekjU24>`_
 and `PhysPlot Advanced <https://www.youtube.com/playlist?list=PLelbbYnCXEdU>`_
-(protocols, bulk runs, writing file loaders and plotter modules). Every video is
-listed in :doc:`ui/videos`.
+(protocols, bulk runs, writing file loaders and plotter modules). The videos were recorded on the
+earlier layout (a Simple / Advanced switcher); the steps are the same, only where the buttons are has
+changed, as described in :doc:`guide/index`.
 
 .. youtube:: PLPkYnHekjU24
    :playlist:
@@ -41,12 +42,9 @@ Main Features
 - Replayable protocol sequences: every import, transformation (including plugin
   functions such as ``XRD: Baseline Remove``), role change, and plot is recorded
   and can be replayed, exported as Python, and run over whole folders.
-- The redesigned window (test branch): a three-step sidebar with galleries, tabs for several
-  tables, one Export window, and Steps and repeat with Blocks / Code editing; see
-  :doc:`new_ui/index`.
-- Simple Mode panels for importing data, transforming columns, and generating plots.
-- Advanced Mode tabs for building and editing the protocol (**Build Protocol**)
-  and running it across folders (**Run Sequence**).
+- One window for everybody: a three-step sidebar (File, Transform, Plot) with galleries, tabs for
+  several tables, one Export window, and **Steps and repeat** with Blocks / Code editing, undo, turning
+  steps off, and check-first folder runs; see :doc:`guide/index`.
 - Figure Editor-based editing for Basic Plotter output.
 - Reusable figure templates saved from **Figure Editor > PhysPlot > Save as Template**
   and selected from **Plot > Figure Template**.
@@ -82,22 +80,10 @@ Project links
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents
+   :caption: Manual
 
+   guide/index
    installation
-   getting_started
-   new_ui/index
-   ui/videos
-   ui/sequence_walkthrough
-   ui/index
-   user_guide/data_entry
-   user_guide/data_import
-   user_guide/data_manipulation
-   user_guide/protocol_sequences
-   user_guide/plot_generation
-   user_guide/curve_fitting
-   user_guide/plot_customization
-   user_guide/data_export
 
 .. toctree::
    :maxdepth: 1

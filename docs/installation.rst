@@ -13,6 +13,13 @@ dependency stack has reliable wheels on macOS and Windows. PhysPlot is not yet p
 PyPI; install it with the one-command installers below (macOS or Windows), the
 Windows setup program, or from source.
 
+Choosing a version
+------------------
+
+Both one-command installers ask which version you want: **1 Stable** (``main``, the default),
+**2 Development** (``indevelopment``) or **3 Test** (``test``). You can switch later inside PhysPlot with
+**Help ▸ Update Channel**. See :doc:`guide/install_and_update` for the details and screenshots.
+
 macOS: one command
 ------------------
 

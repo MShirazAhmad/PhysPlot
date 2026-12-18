@@ -11,7 +11,7 @@ Three kinds of files change how PhysPlot's figures look:
   Figure Editor.
 
 All three can be written for you by an AI assistant: see the "Let an AI Assistant Write
-It" sections below and :doc:`ai_assistant`. :doc:`../user_guide/plot_customization`
+It" sections below and :doc:`ai_assistant`. :doc:`../guide/plot`
 shows how to style a plot by hand.
 
 .. contents:: On this page

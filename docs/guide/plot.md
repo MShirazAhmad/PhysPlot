@@ -2,13 +2,13 @@
 
 Press **3 Plot** to open the **Plot Gallery**.
 
-![The Plot Gallery](../_static/new_ui/09_plot_gallery.png)
+![The Plot Gallery](../_static/guide/09_plot_gallery.png)
 
 Categories run from basic (line, scatter, bar) through statistics, fits and instrument plots. The first
 category, *Suggested for your data*, offers the plots that fit the roles you gave your columns. Click a
 tile to draw that plot from the selected table.
 
-![Scatter plot of a table](../_static/new_ui/03_table_and_plot.png)
+![Scatter plot of a table](../_static/guide/03_table_and_plot.png)
 
 ## The plot buttons
 
@@ -35,7 +35,7 @@ setting. The axis labels and tick numbers stay inside the picture however narrow
 
 Open `test_data/XRD/schema1.5_scan.XRDML` with the Panalytical XRDML tile, then draw a line plot:
 
-![An XRD scan](../_static/new_ui/17_xrd_example.png)
+![An XRD scan](../_static/guide/17_xrd_example.png)
 
 The XRD category in **2 Transform** then removes the baseline, removes noise, fits peaks and
 calculates the lattice parameter, each as a recorded step.

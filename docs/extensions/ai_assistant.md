@@ -193,7 +193,7 @@ known-good sequence.
   with **Protocol → Import Sequence.py** and **Apply This Sequence**, then on the folder
   with **Run Sequence**.
 
-More: [Sequence Walkthrough](../ui/sequence_walkthrough.md) and
+More: [Steps and repeat](../guide/steps_and_repeat.md) and
 [Sequences, Protocol Modules and Pipelines](https://physplot.readthedocs.io/en/latest/extensions/protocol_files.html).
 
 ## Protocol modules
@@ -343,7 +343,7 @@ More: [Curve Fitting](https://physplot.readthedocs.io/en/latest/extensions/curve
   [issue on GitHub](https://github.com/MShirazAhmad/PhysPlot/issues).
 
 See also: [Extending PhysPlot](index.rst) for writing modules by hand, and the
-[Video Tutorials](../ui/videos.md) for a loader and a plotter module written live.
+[Video Tutorials](../index.rst) for a loader and a plotter module written live.
 
 [g-importers]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/data_importers/AI_GUIDE.md
 [g-transformations]: https://github.com/MShirazAhmad/PhysPlot/blob/indevelopment/config/transformations/AI_GUIDE.md

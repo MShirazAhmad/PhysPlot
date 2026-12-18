@@ -1,6 +1,6 @@
 # The window at a glance
 
-![PhysPlot at start-up](../_static/new_ui/01_start.png)
+![PhysPlot at start-up](../_static/guide/01_start.png)
 
 The window has four areas.
 

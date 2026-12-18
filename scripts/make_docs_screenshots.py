@@ -1,4 +1,4 @@
-"""Take the screenshots used by docs/new_ui/ from the real window.
+"""Take the screenshots used by docs/guide/ from the real window.
 
     QT_QPA_PLATFORM=cocoa .venv/bin/python scripts/make_docs_screenshots.py
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-OUT = ROOT / "docs" / "_static" / "new_ui"
+OUT = ROOT / "docs" / "_static" / "guide"
 OUT.mkdir(parents=True, exist_ok=True)
 TD = ROOT / "test_data"
 

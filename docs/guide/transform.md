@@ -3,7 +3,7 @@
 A transformation turns columns into new columns. The original columns are never changed; results are
 added as new columns next to them and the step is recorded.
 
-![The Transformation Gallery](../_static/new_ui/04_transform_gallery.png)
+![The Transformation Gallery](../_static/guide/04_transform_gallery.png)
 
 ## Categories
 
@@ -20,9 +20,9 @@ exists, it is in the tile's hint.
 3. The **preview** shows the first rows of the result before anything is added.
 4. Press **Apply**. **← Gallery** goes back without applying.
 
-![Apply form](../_static/new_ui/05_transform_apply_form.png)
+![Apply form](../_static/guide/05_transform_apply_form.png)
 
-![After Apply](../_static/new_ui/06_transform_applied.png)
+![After Apply](../_static/guide/06_transform_applied.png)
 
 Some tiles take **two columns** (add two columns, divide one by the other, the slope of y against x,
 y ÷ area under y) and some give **two columns** (radius and angle to x and y). The form asks for each
@@ -32,7 +32,7 @@ input by name and names the outputs.
 
 **My transformations** holds the ones you build yourself. Under the tiles there are three buttons:
 
-![My transformations with Create, Edit and Delete](../_static/new_ui/07_my_transformations.png)
+![My transformations with Create, Edit and Delete](../_static/guide/07_my_transformations.png)
 
 * **＋ Create** (or the *Create a transformation* tile) opens the **Transformation Builder**.
 * **Edit** opens the selected transformation in its own window; its inputs and outputs stay as defined
@@ -44,7 +44,7 @@ Right-clicking one of your transformations offers the same Edit and Delete.
 
 ## The Transformation Builder
 
-![The Transformation Builder](../_static/new_ui/08_transformation_builder.png)
+![The Transformation Builder](../_static/guide/08_transformation_builder.png)
 
 A window of its own where blocks are joined into a calculation, like a diagram.
 
