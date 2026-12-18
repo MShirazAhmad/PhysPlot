@@ -9,21 +9,32 @@
 #if MyAppVersion == ""
   #define MyAppVersion "1.0.0"
 #endif
+; PHYSPLOT_CHANNEL=test builds a separate "PhysPlot Test" that installs next to the stable one.
+#define Channel GetEnv("PHYSPLOT_CHANNEL")
+#if Channel == "test"
+  #define MyAppId "{{2D5E1F7A-6C0B-4B58-9E43-5A1B7C0D8E26}"
+  #define MyAppDir "PhysPlot-test"
+  #define MySuffix "-test"
+#else
+  #define MyAppId "{{7B3A6BC4-A1F4-4E6A-A165-938A63975929}"
+  #define MyAppDir "PhysPlot"
+  #define MySuffix ""
+#endif
 #define BuildOutput "..\..\dist\PhysPlot"
 
 [Setup]
-AppId={{7B3A6BC4-A1F4-4E6A-A165-938A63975929}
-AppName={#MyAppName}
+AppId={#MyAppId}
+AppName={#MyAppName}{#MySuffix}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={autopf}\{#MyAppName}
-DefaultGroupName={#MyAppName}
+DefaultDirName={autopf}\{#MyAppDir}
+DefaultGroupName={#MyAppName}{#MySuffix}
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist\installer
-OutputBaseFilename=PhysPlot-{#MyAppVersion}-Windows-Setup
+OutputBaseFilename=PhysPlot-{#MyAppVersion}{#MySuffix}-Windows-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -31,7 +42,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 SetupLogging=yes
-UninstallDisplayName={#MyAppName}
+UninstallDisplayName={#MyAppName}{#MySuffix}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 SetupIconFile=..\icons\PhysPlot.ico
 
@@ -61,9 +72,9 @@ Name: "{userdocs}\PhysPlot\config\protocol_modules"
 Name: "{userdocs}\PhysPlot\test_data"
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{group}\{#MyAppName}{#MySuffix}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\Uninstall {#MyAppName}{#MySuffix}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}{#MySuffix}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

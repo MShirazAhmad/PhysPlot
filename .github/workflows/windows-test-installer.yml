@@ -1,0 +1,46 @@
+name: Windows test installer
+
+# Builds PhysPlot-<version>-test-Windows-Setup.exe from the test branch on a Windows runner.
+# Download it from the run's Artifacts, or from the "test-latest" pre-release.
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build the app and the setup program
+        env:
+          PHYSPLOT_CHANNEL: test
+        shell: pwsh
+        run: scripts\build_windows_installer.ps1
+      - name: Check the setup program exists
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\installer\*-test-Windows-Setup.exe
+          if (-not $setup) { throw "No test setup program was built" }
+          $setup | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhysPlot-test-Windows-Setup
+          path: dist/installer/*-test-Windows-Setup.exe
+      - name: Update the test-latest pre-release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-latest --yes --cleanup-tag 2>$null
+          gh release create test-latest dist/installer/*-test-Windows-Setup.exe --prerelease --target test `
+            --title "PhysPlot test build" --notes "Automatic build of the test branch ($env:GITHUB_SHA). For testing only."

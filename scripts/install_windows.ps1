@@ -12,6 +12,7 @@
 #   PHYSPLOT_REF      branch or tag to install (default: main, the stable branch)
 #   PHYSPLOT_HOME     install folder (default: %LOCALAPPDATA%\PhysPlot)
 #   PHYSPLOT_SOURCE   install from this local checkout instead of downloading
+#   PHYSPLOT_SHORTCUT Start menu shortcut name (default: PhysPlot)
 #   PHYSPLOT_RELAUNCH set to 1 to open PhysPlot when done (used by Help > Check for Updates)
 #
 # Works in Windows PowerShell 5.1 and PowerShell 7. Everything runs inside a
@@ -25,6 +26,7 @@
     $repo = 'MShirazAhmad/PhysPlot'
     $ref = if ($env:PHYSPLOT_REF) { $env:PHYSPLOT_REF } else { 'main' }
     $installDir = if ($env:PHYSPLOT_HOME) { $env:PHYSPLOT_HOME } else { Join-Path $env:LOCALAPPDATA 'PhysPlot' }
+    $shortcutName = if ($env:PHYSPLOT_SHORTCUT) { $env:PHYSPLOT_SHORTCUT } else { 'PhysPlot' }
     $venv = Join-Path $installDir 'venv'
     $venvPython = Join-Path $venv 'Scripts\python.exe'
     $venvPythonw = Join-Path $venv 'Scripts\pythonw.exe'
@@ -200,14 +202,14 @@
     # The install is complete here; a shortcut problem is only a warning.
     $shortcutPath = ''
     try {
-        $shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'PhysPlot.lnk'
+        $shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) "$shortcutName.lnk"
         Say "Creating the Start menu shortcut $shortcutPath"
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($shortcutPath)
         $shortcut.TargetPath = $venvPythonw
         $shortcut.Arguments = '-m physplot_gui'
         $shortcut.WorkingDirectory = [Environment]::GetFolderPath('MyDocuments')
-        $shortcut.Description = 'PhysPlot'
+        $shortcut.Description = $shortcutName
         $icon = Join-Path $source 'installer\icons\PhysPlot.ico'
         if (Test-Path $icon) { $shortcut.IconLocation = $icon }
         $shortcut.Save()

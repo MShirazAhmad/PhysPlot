@@ -64,6 +64,21 @@ dependencies into ``%LOCALAPPDATA%\PhysPlot`` (about 170 MB to download and
 again to update; an update only fetches what changed.
 Set ``$env:PHYSPLOT_REF`` first to install another branch or tag.
 
+Test branch (Windows)
+~~~~~~~~~~~~~~~~~~~~~
+
+To try the newest ``test`` branch next to the stable PhysPlot (own folder
+``%LOCALAPPDATA%\PhysPlot-test``, own **PhysPlot (test)** shortcut), run:
+
+.. code-block:: powershell
+
+   irm https://raw.githubusercontent.com/MShirazAhmad/PhysPlot/test/scripts/install_windows_test.ps1 | iex
+
+Run it again to update; remove it with ``uninstall_windows_test.ps1`` from the
+same address. A GitHub Actions run also builds a single-file setup program
+(``PhysPlot-<version>-test-Windows-Setup.exe``) on every push to ``test``; it
+is on the run's Artifacts and on the ``test-latest`` pre-release.
+
 To uninstall, close PhysPlot and run:
 
 .. code-block:: powershell

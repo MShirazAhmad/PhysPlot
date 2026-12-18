@@ -76,7 +76,8 @@ if (-not (Test-Path "dist\installer")) {
 
 & $iscc "installer\windows\PhysPlot.iss"
 
-$installer = Join-Path $repoRoot "dist\installer\PhysPlot-$version-Windows-Setup.exe"
+$suffix = if ($env:PHYSPLOT_CHANNEL -eq "test") { "-test" } else { "" }
+$installer = Join-Path $repoRoot "dist\installer\PhysPlot-$version$suffix-Windows-Setup.exe"
 if (-not (Test-Path $installer)) {
     throw "Expected installer was not created: $installer"
 }

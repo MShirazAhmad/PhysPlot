@@ -1,0 +1,13 @@
+# Install the TEST branch of PhysPlot next to the stable one (own folder, own Start menu entry).
+#
+#   irm https://raw.githubusercontent.com/MShirazAhmad/PhysPlot/test/scripts/install_windows_test.ps1 | iex
+#
+# Installs into %LOCALAPPDATA%\PhysPlot-test with a "PhysPlot (test)" shortcut, so the
+# stable PhysPlot stays as it is. Run the same command again to update to the newest test
+# build. Remove it with scripts/uninstall_windows_test.ps1 (same address, test branch).
+& {
+    $env:PHYSPLOT_REF = 'test'
+    $env:PHYSPLOT_HOME = Join-Path $env:LOCALAPPDATA 'PhysPlot-test'
+    $env:PHYSPLOT_SHORTCUT = 'PhysPlot (test)'
+    irm https://raw.githubusercontent.com/MShirazAhmad/PhysPlot/test/scripts/install_windows.ps1 | iex
+}

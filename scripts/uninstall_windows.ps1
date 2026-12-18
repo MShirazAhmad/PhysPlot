@@ -11,6 +11,7 @@
 #   PHYSPLOT_REMOVE_USER_FILES set to 1 to also delete Documents\PhysPlot (your modules)
 #   PHYSPLOT_REMOVE_PYTHON     set to 1 to also uninstall every Python 3 and the Python
 #                              Launcher (other programs that use Python stop working)
+#   PHYSPLOT_SHORTCUT          Start menu shortcut name (default: PhysPlot)
 #   PHYSPLOT_HOME              install folder (default: %LOCALAPPDATA%\PhysPlot)
 #
 # Works in Windows PowerShell 5.1 and PowerShell 7. Everything runs inside a script block
@@ -69,7 +70,8 @@
     Say 'Removing PhysPlot'
     Remove-IfPresent $installDir
     $programs = [Environment]::GetFolderPath('Programs')
-    Remove-IfPresent (Join-Path $programs 'PhysPlot.lnk')
+    $shortcutName = if ($env:PHYSPLOT_SHORTCUT) { $env:PHYSPLOT_SHORTCUT } else { 'PhysPlot' }
+    Remove-IfPresent (Join-Path $programs "$shortcutName.lnk")
 
     # The older setup program (Inno Setup) has its own uninstaller and Start menu folder.
     foreach ($app in @(Get-InstalledApp '^PhysPlot\b')) {
