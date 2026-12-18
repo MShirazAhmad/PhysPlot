@@ -511,8 +511,9 @@ class TransformChooser(GalleryBase):
         self.edit_button = QtWidgets.QPushButton("Edit")
         self.delete_button = QtWidgets.QPushButton("Delete")
         self.create_button.setToolTip("Build your own transformation from blocks (opens the Transformation Builder).")
-        self.edit_button.setToolTip("Change the selected one of My transformations.")
-        self.delete_button.setToolTip("Delete the selected one of My transformations.")
+        self.edit_button.setToolTip("Change the selected one of My transformations. Built-in tiles cannot be "
+                                    "edited: right-click one and choose “Build my own version from this…”.")
+        self.delete_button.setToolTip("Delete the selected one of My transformations (built-in tiles cannot be deleted).")
         self.create_button.clicked.connect(window.show_pipeline_builder)
         self.edit_button.clicked.connect(lambda: self._mine(window.edit_custom_transformation))
         self.delete_button.clicked.connect(lambda: self._mine(window.delete_custom_transformation))
@@ -575,7 +576,19 @@ class TransformChooser(GalleryBase):
         spec = tile.payload if tile is not None else None
         name = getattr(spec, "name", "")
         if not str(name).startswith("my:"):
-            super()._tile_menu(point)
+            if tile is None or tile.key == "new|custom":
+                super()._tile_menu(point)
+                return
+            menu = QtWidgets.QMenu(self)
+            note = menu.addAction("Built-in: cannot be edited")
+            note.setEnabled(False)
+            menu.addAction("Build my own version from this…").triggered.connect(
+                lambda _c=False: self._start_from(tile))
+            menu.addSeparator()
+            pinned = tile.key in self.favourites
+            menu.addAction("Remove from favourites" if pinned else "Add to favourites").triggered.connect(
+                lambda _c=False: self.toggle_favourite(tile.key))
+            menu.exec(self.grid.viewport().mapToGlobal(point))
             return
         slug = name[3:]
         menu = QtWidgets.QMenu(self)
@@ -588,6 +601,18 @@ class TransformChooser(GalleryBase):
         menu.addAction("Remove from favourites" if pinned else "Add to favourites").triggered.connect(
             lambda _c=False: self.toggle_favourite(tile.key))
         menu.exec(self.grid.viewport().mapToGlobal(point))
+
+    def _start_from(self, tile: Tile) -> None:
+        """Open the Transformation Builder with this built-in calculation already placed as a block."""
+        self.window_.show_pipeline_builder()
+        editor = self.window_._pipeline_editor
+        key = (tile.extra or {}).get("name") or (tile.extra or {}).get("function_name") or ""
+        try:
+            if editor is not None and any(e.get("key") == key and e.get("kind") == "module" for e in editor.entries):
+                editor.add_block("module", key)
+                editor.refresh()
+        except Exception:
+            pass  # the empty builder is still a fine starting point
 
     def tile_chosen(self, tile: Tile) -> None:
         """Swap this panel for the *Apply* form of ``tile`` (its *← Gallery* button comes back here)."""

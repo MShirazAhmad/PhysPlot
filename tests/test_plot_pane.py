@@ -256,3 +256,31 @@ def test_transform_gallery_shows_create_edit_delete(tmp_path, monkeypatch):
     assert pl.list_custom() == []
     chooser.create_button.click()
     assert win._pipeline_editor is not None and win._pipeline_editor.isVisible()
+
+
+def test_right_click_menus_in_the_transform_gallery(tmp_path, monkeypatch):
+    from physplot.core import pipeline as pl
+    from physplot.qt_compat import QtWidgets
+
+    monkeypatch.setattr(pl, "custom_dir", lambda: tmp_path)
+    p = pl.Pipeline()
+    m, d = p.add_column("m"), p.add_column("d")
+    div = p.add_module("ratio_columns")
+    p.connect(m, 0, div, 0)
+    p.connect(d, 0, div, 1)
+    pl.save_custom(p, "Ratio two")
+    win = _window()
+    win.rail.buttons["transform"].click()
+    chooser = win._transform_chooser
+    shown = []
+    monkeypatch.setattr(QtWidgets.QMenu, "exec", lambda self, *a, **k: shown.append([x.text() for x in self.actions()]))
+    names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
+    chooser.categories.setCurrentRow(names.index("My transformations"))
+    labels = [chooser.tile_for(chooser.grid.item(i)).label for i in range(chooser.grid.count())]
+    chooser._tile_menu(chooser.grid.visualItemRect(chooser.grid.item(labels.index("Ratio two"))).center())
+    assert shown[-1][0].startswith("Edit") and shown[-1][1].startswith("Delete")
+    chooser.categories.setCurrentRow(names.index("Arithmetic"))
+    chooser._tile_menu(chooser.grid.visualItemRect(chooser.grid.item(0)).center())
+    assert shown[-1][0].startswith("Built-in") and any("own version" in text for text in shown[-1])
+    chooser._start_from(chooser.tile_for(chooser.grid.item(0)))
+    assert win._pipeline_editor is not None and win._pipeline_editor.isVisible()
