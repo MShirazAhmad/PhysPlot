@@ -38,8 +38,8 @@ Reuse or Run in Bulk
 - Dynamic mathematical transformation modules
 - Modular plotting architecture
 - Figure templates
-- Reusable workflow protocols
-- Automated batch processing
+- Reusable workflow protocols (recipes) with undo, turn-off and a Blocks / Code editor
+- Automated batch processing of a folder, with a check-first run and a results summary
 - Headless command-line execution
 - Python API
 - 84 Matplotlib plot types in gallery categories, with column roles that follow the plot type
@@ -276,25 +276,35 @@ Additional project documentation:
 
 The graphical interface follows a table-first workflow.
 
-### Simple Mode
+The window has a left sidebar with three steps (**1 File**, **2 Transform**, **3 Plot**) and an always-visible
+**Advanced: Steps and repeat** group. Each opens a gallery of tiles beside the table; the plot sits on the right.
 
-1. Import Data
-2. Apply Mathematical Transformations
-3. Select Plot Module
-4. Apply Figure Template
-5. Generate Plot
-6. Edit Figure
-7. Export Figure
+![The table and plot](docs/_static/new_ui/03_table_and_plot.png)
 
-### Advanced Mode
+1. **File**: import a file, export a table or a figure.
+2. **Transform**: pick a mathematical transformation, or build, edit and save your own.
+3. **Plot**: pick a plot type from the gallery; the plot updates live.
 
-#### Build Protocol
+![Plot gallery](docs/_static/new_ui/09_plot_gallery.png)
 
-Create, edit, save, and reuse Python workflow protocols.
+### Steps and repeat
 
-#### Run Sequence
+Every action is recorded as a step. Steps and repeat lets you re-run, change, save and reuse them.
 
-Execute saved workflows on entire folders for automated batch processing.
+![Steps and repeat](docs/_static/new_ui/13_steps_and_repeat.png)
+
+- **Run all steps again**, or run again from any one step (click a numbered tile).
+- **Edit the steps** in one window with a **Blocks / Code** switch: change a step's settings, move, delete,
+  **turn a step off and on** without deleting it, and **undo** the last 20 changes.
+- **Save and open recipes**: keep a set of steps as a Python file and reuse it later.
+- **Do the same on a folder**: tick the files, **Check first** (writes nothing) to see which would fail and why,
+  then **Run**. A failing file does not stop the rest, **Stop** ends the run, and a `run_summary.csv` lists every
+  file's result.
+
+![Edit steps, Blocks mode](docs/_static/new_ui/15_edit_steps_blocks.png)
+![Folder run window](docs/_static/new_ui/18_folder_run.png)
+
+Full guide with all screenshots: [docs/new_ui/steps_and_repeat.md](docs/new_ui/steps_and_repeat.md).
 
 ---
 

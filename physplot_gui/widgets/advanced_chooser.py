@@ -81,7 +81,7 @@ def glyph_icon(kind: str, accent: str = "#0b65d8") -> QtGui.QIcon:
     return QtGui.QIcon(pixmap)
 
 
-def step_title(number: int, row: dict, limit: int = 26) -> str:
+def step_title(number: int, row: dict, limit: int = 24) -> str:
     """A short name for step ``number`` (1-based): what it does, and to which column. The rest is in the hint."""
     action = str(row.get("action") or "Step").strip()
     detail = str(row.get("details") or "").strip()
@@ -266,6 +266,8 @@ class CodeDialog(QtWidgets.QDialog):
 
 
 class AdvancedChooser(GalleryBase):
+    GRID_EXTRA = QtCore.QSize(52, 66)  # room for three lines of label under the icon
+
     def __init__(self, window, parent=None):
         super().__init__("Steps and repeat", "recipe", parent, window=window)
         self.search.setPlaceholderText("Search (run, folder, save, code…)")
