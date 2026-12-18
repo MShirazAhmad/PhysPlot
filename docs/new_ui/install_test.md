@@ -49,3 +49,11 @@ In PhysPlot, open **Help ▸ Update Channel** and choose **Test (test)**. **Help
 compares your copy with the newest commit on the `test` branch and offers to install it. On Windows the
 Test channel always uses the test installer, so it updates the `PhysPlot-test` folder and leaves a stable
 PhysPlot alone.
+
+
+## One command for every version
+
+The standard install command (macOS `install_macos.sh`, Windows `install_windows.ps1`) asks which version
+you want: **1 Stable (main, the default)**, **2 Development**, **3 Test**. Inside PhysPlot you can switch
+later with **Help ▸ Update Channel** and then **Help ▸ Check for Updates…**; the switch replaces the
+installed version in place, so there is only ever one PhysPlot to start.

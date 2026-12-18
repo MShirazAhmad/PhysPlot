@@ -923,12 +923,23 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def update_channel(self) -> str:
         """The branch PhysPlot updates from: the saved choice, else the installed branch."""
-        saved = QtCore.QSettings("PhysLab", "PhysPlot").value("updates/channel", "")
-        return saved if saved in updates.CHANNEL_LABELS else updates.installed_channel()
+        settings = QtCore.QSettings("PhysLab", "PhysPlot")
+        saved = settings.value("updates/channel", "")
+        if saved not in updates.CHANNEL_LABELS:
+            return updates.installed_channel()
+        # A choice made before the installer last ran (another copy, or a re-install of another
+        # version) no longer applies: the installed version wins until the user picks again.
+        chosen_at = float(settings.value("updates/channel_set", 0) or 0)
+        installed_at = updates.install_time()
+        if installed_at is not None and installed_at > chosen_at and updates.installed_channel() != saved:
+            return updates.installed_channel()
+        return saved
 
     def set_update_channel(self, channel: str) -> None:
         """Follow ``channel`` (main, indevelopment or test) and check it now."""
-        QtCore.QSettings("PhysLab", "PhysPlot").setValue("updates/channel", channel)
+        settings = QtCore.QSettings("PhysLab", "PhysPlot")
+        settings.setValue("updates/channel", channel)
+        settings.setValue("updates/channel_set", time.time())
         self.status.set_message(f"Update channel: {updates.CHANNEL_LABELS[channel]} ({channel})")
         self.check_for_updates(manual=True)
 

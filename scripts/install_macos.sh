@@ -8,7 +8,8 @@
 # Uninstall: curl -fsSL https://raw.githubusercontent.com/MShirazAhmad/PhysPlot/main/scripts/uninstall_macos.sh | bash
 #
 # Optional environment variables:
-#   PHYSPLOT_REF      branch or tag to install (default: main, the stable branch)
+#   PHYSPLOT_REF      branch or tag to install; without it the installer asks:
+#                     1 Stable (main, the default), 2 Development (indevelopment), 3 Test (test)
 #   PHYSPLOT_HOME     install folder (default: ~/.physplot)
 #   PHYSPLOT_APP_DIR  where to put PhysPlot.app (default: ~/Applications)
 #   PHYSPLOT_SOURCE   install from this local checkout instead of downloading
@@ -17,8 +18,30 @@
 set -euo pipefail
 
 REPO="MShirazAhmad/PhysPlot"
-REF="${PHYSPLOT_REF:-main}"
 INSTALL_DIR="${PHYSPLOT_HOME:-$HOME/.physplot}"
+REF="${PHYSPLOT_REF:-}"
+if [[ -z "$REF" ]]; then
+    # Ask which version. The default (Enter) is the installed one, or Stable on a first install.
+    REF="main"
+    if [[ -f "$INSTALL_DIR/install.json" ]]; then
+        previous="$(sed -n 's/.*"ref"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$INSTALL_DIR/install.json" | head -n 1)"
+        case "$previous" in main|indevelopment|test) REF="$previous" ;; esac
+    fi
+    case "$REF" in main) default=1 ;; indevelopment) default=2 ;; *) default=3 ;; esac
+    if [[ -r /dev/tty ]]; then
+        printf '\nWhich PhysPlot version do you want?\n  1  Stable        tested releases (main)\n  2  Development   the next release, updated often (indevelopment)\n  3  Test          new work still being tried (test)\n  You can switch later in PhysPlot: Help > Update Channel.\n' >/dev/tty
+        printf 'Choose 1, 2 or 3 [%s]: ' "$default" >/dev/tty
+        read -r answer </dev/tty || answer=""
+        answer="$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+        case "$answer" in
+            "") ;;
+            1|main|stable) REF="main" ;;
+            2|dev|development|indevelopment) REF="indevelopment" ;;
+            3|test) REF="test" ;;
+            *) printf 'Error: unknown choice "%s". Run the command again and choose 1, 2 or 3.\n' "$answer" >&2; exit 1 ;;
+        esac
+    fi
+fi
 APP_DIR="${PHYSPLOT_APP_DIR:-$HOME/Applications}"
 LOCAL_SOURCE="${PHYSPLOT_SOURCE:-}"
 VENV="$INSTALL_DIR/venv"

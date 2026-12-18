@@ -9,7 +9,8 @@
 # Uninstall: irm https://raw.githubusercontent.com/MShirazAhmad/PhysPlot/main/scripts/uninstall_windows.ps1 | iex
 #
 # Optional environment variables:
-#   PHYSPLOT_REF      branch or tag to install (default: main, the stable branch)
+#   PHYSPLOT_REF      branch or tag to install; without it the installer asks:
+#                     1 Stable (main, the default), 2 Development (indevelopment), 3 Test (test)
 #   PHYSPLOT_HOME     install folder (default: %LOCALAPPDATA%\PhysPlot)
 #   PHYSPLOT_SOURCE   install from this local checkout instead of downloading
 #   PHYSPLOT_SHORTCUT Start menu shortcut name (default: PhysPlot)
@@ -24,7 +25,37 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $repo = 'MShirazAhmad/PhysPlot'
-    $ref = if ($env:PHYSPLOT_REF) { $env:PHYSPLOT_REF } else { 'main' }
+    $ref = $env:PHYSPLOT_REF
+    if (-not $ref) {
+        # Ask which version. The default (Enter) is the installed one, or Stable on a first install.
+        $ref = 'main'
+        $homeDir = if ($env:PHYSPLOT_HOME) { $env:PHYSPLOT_HOME } else { Join-Path $env:LOCALAPPDATA 'PhysPlot' }
+        $recordPath = Join-Path $homeDir 'install.json'
+        if (Test-Path $recordPath) {
+            try {
+                $previous = (Get-Content $recordPath -Raw | ConvertFrom-Json).ref
+                if ($previous -in 'main', 'indevelopment', 'test') { $ref = $previous }
+            } catch { }
+        }
+        $names = @{ 'main' = '1'; 'indevelopment' = '2'; 'test' = '3' }
+        $default = $names[$ref]
+        Write-Host ''
+        Write-Host 'Which PhysPlot version do you want?'
+        Write-Host '  1  Stable        tested releases (main)'
+        Write-Host '  2  Development   the next release, updated often (indevelopment)'
+        Write-Host '  3  Test          new work still being tried (test)'
+        Write-Host '  You can switch later in PhysPlot: Help > Update Channel.'
+        try {
+            $answer = (Read-Host "Choose 1, 2 or 3 [$default]").Trim().ToLower()
+        } catch { $answer = '' }  # no console to ask: keep the default
+        switch -Regex ($answer) {
+            '^(1|main|stable)$' { $ref = 'main' }
+            '^(2|dev|development|indevelopment)$' { $ref = 'indevelopment' }
+            '^(3|test)$' { $ref = 'test' }
+            '^$' { }
+            default { throw "Unknown choice '$answer'. Run the command again and choose 1, 2 or 3." }
+        }
+    }
     $installDir = if ($env:PHYSPLOT_HOME) { $env:PHYSPLOT_HOME } else { Join-Path $env:LOCALAPPDATA 'PhysPlot' }
     $shortcutName = if ($env:PHYSPLOT_SHORTCUT) { $env:PHYSPLOT_SHORTCUT } else { 'PhysPlot' }
     $venv = Join-Path $installDir 'venv'

@@ -127,6 +127,19 @@ out the branch with `git clone -b <branch> https://github.com/MShirazAhmad/PhysP
 
 # Installation
 
+One command per system, and it **asks which version you want**:
+
+| Choice | Version | Branch |
+| --- | --- | --- |
+| **1** (default, just press Enter) | Stable: tested releases | `main` |
+| **2** | Development: the next release, updated often | `indevelopment` |
+| **3** | Test: new work still being tried | `test` |
+
+You can switch version at any time, after installing, inside PhysPlot: **Help ▸ Update Channel**
+(Stable, Development or Test), then **Help ▸ Check for Updates…** to install the newest one.
+Running the install command again also asks again (Enter keeps the version you have).
+To skip the question, set `PHYSPLOT_REF` to `main`, `indevelopment` or `test` first.
+
 ## Option 1 — macOS: one command (Recommended on Mac)
 
 Open **Terminal** and paste:

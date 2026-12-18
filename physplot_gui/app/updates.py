@@ -4,7 +4,7 @@ PhysPlot follows one of three branches, its *update channel*:
 
 * ``main``: **Stable**, tested releases (recommended);
 * ``indevelopment``: **Development**, the next release, updated often;
-* ``test``: **Test**, new work that is still being tried (on Windows it installs next to the stable PhysPlot).
+* ``test``: **Test**, new work that is still being tried (switching to it replaces what is installed, in place).
 
 An ``install.json`` that names a branch no longer offered (the retired ``bleedingedge``) is
 treated as ``main``.
@@ -93,6 +93,15 @@ def source_checkout_commit() -> str | None:
         return None
 
 
+def install_time() -> float | None:
+    """When the installer last ran (``installed_at`` in ``install.json``, local time), as epoch seconds."""
+    record = install_record() or {}
+    try:
+        return time.mktime(time.strptime(str(record.get("installed_at", ""))[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (ValueError, OverflowError):
+        return None
+
+
 def built_channel() -> str | None:
     """The channel a packaged Windows build was made for (``channel.txt`` beside ``PhysPlot.exe``), or ``None``."""
     if not getattr(sys, "frozen", False):
@@ -172,9 +181,10 @@ def installer_command(channel: str, platform: str | None = None) -> list[str]:
     platform = platform or sys.platform
     raw = f"https://raw.githubusercontent.com/{REPO}/{channel}/scripts"
     if platform == "win32":
-        # The test channel has its own script: own folder and shortcut, so stable PhysPlot stays.
-        name = "install_windows_test.ps1" if channel == "test" else "install_windows.ps1"
-        script = f"$env:PHYSPLOT_REF='{channel}'; $env:PHYSPLOT_RELAUNCH='1'; irm {raw}/{name} | iex"
+        script = (
+            f"$env:PHYSPLOT_REF='{channel}'; $env:PHYSPLOT_RELAUNCH='1'; "
+            f"irm {raw}/install_windows.ps1 | iex"
+        )
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-NoExit", "-Command", script]
     command = (
         f"export PHYSPLOT_REF={shlex.quote(channel)} PHYSPLOT_RELAUNCH=1; "

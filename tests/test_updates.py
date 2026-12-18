@@ -123,8 +123,7 @@ def test_test_channel(tmp_path, monkeypatch):
     assert not updates.check_for_update(fetch=_fake_latest("abc1234def")).available
     assert updates.check_for_update(fetch=_fake_latest("fff9999aaa")).available
     win = updates.installer_command("test", platform="win32")[-1]
-    assert "PHYSPLOT_REF='test'" in win and "PhysPlot/test/scripts/install_windows_test.ps1" in win
-    assert "install_windows.ps1" not in win
+    assert "PHYSPLOT_REF='test'" in win and "PhysPlot/test/scripts/install_windows.ps1" in win  # same installer, in place
     mac = updates.installer_command("test", platform="darwin")[-1]
     assert "PHYSPLOT_REF=test" in mac and "PhysPlot/test/scripts/install_macos.sh" in mac
     # the other channels still use the normal Windows script
@@ -141,3 +140,28 @@ def test_packaged_test_build_follows_the_test_channel(tmp_path, monkeypatch):
     assert updates.built_channel() == "test" and updates.installed_channel() == "test"
     (tmp_path / "channel.txt").write_text("nonsense")
     assert updates.installed_channel() == "main"
+
+
+def test_a_channel_chosen_before_the_install_does_not_override_it(tmp_path, monkeypatch):
+    import time
+
+    pytest.importorskip("PyQt6")
+    from physplot.qt_compat import QtCore, QtWidgets
+    from physplot_gui.app.main_window import MainWindow
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    stored = {}
+    monkeypatch.setattr(QtCore.QSettings, "value", lambda self, key, default=None: stored.get(key, default))
+    monkeypatch.setattr(QtCore.QSettings, "setValue", lambda self, key, value: stored.__setitem__(key, value))
+    monkeypatch.setattr(updates, "install_dir", lambda: tmp_path)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 3600))
+    (tmp_path / "install.json").write_text(json.dumps({"ref": "test", "commit": "abc1234def", "installed_at": stamp}))
+    window = MainWindow()
+    stored["updates/channel"] = "indevelopment"          # chosen in another copy ...
+    stored["updates/channel_set"] = time.time() - 86400   # ... a day ago, before this install
+    assert window.update_channel() == "test"
+    monkeypatch.setattr(window, "check_for_updates", lambda manual=True: None)
+    window.set_update_channel("indevelopment")              # chosen now: wins
+    assert window.update_channel() == "indevelopment"
+    window.close()
+    app.processEvents()
