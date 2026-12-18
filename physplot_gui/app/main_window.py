@@ -326,6 +326,7 @@ after an error.
 
 from __future__ import annotations
 
+import copy
 import functools
 import json
 import os
@@ -4138,6 +4139,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if path:
             try:
                 steps = self.state.pp.load_workflow(path)
+                self._push_steps_undo()
                 self.state.pp.workflow = list(steps)
                 self.state.timeline = self._sequence_rows_from_steps(steps)
                 self.state.workflow_file = Path(path)
@@ -4354,8 +4356,43 @@ class MainWindow(QtWidgets.QMainWindow):
         duration = sum(result.duration_s for result in row_results)
         return STATUS_OK, f"Completed in {duration * 1000:.0f} ms"
 
+    # -- Undo for changes to the recorded steps ----------------------------
+    #
+    # Every change that rewrites the step list (delete, move, edit, switch off/on, code, clear,
+    # open a recipe) first saves a copy of the steps and their rows; Undo puts the copy back and
+    # runs the steps again. Twenty changes are kept.
+
+    _UNDO_LIMIT = 20
+
+    def _push_steps_undo(self) -> None:
+        stack = self.__dict__.setdefault("_steps_undo", [])
+        stack.append((copy.deepcopy(list(self.state.pp.workflow)), copy.deepcopy(list(self.state.timeline)), id(self.state)))
+        del stack[: -self._UNDO_LIMIT]
+
+    def can_undo_steps(self) -> bool:
+        return any(entry[2] == id(self.state) for entry in self.__dict__.get("_steps_undo", []))
+
+    def undo_steps(self) -> bool:
+        """Put the steps back as they were before the last change; returns False when there is nothing to undo."""
+        stack = self.__dict__.get("_steps_undo", [])
+        while stack and stack[-1][2] != id(self.state):
+            stack.pop()  # belongs to another table
+        if not stack:
+            self.status.set_message("Nothing to undo")
+            return False
+        workflow, timeline, _ = stack.pop()
+        self.state.pp.workflow[:] = workflow
+        self.state.timeline[:] = timeline
+        if workflow:
+            self._run_current_sequence("Change undone")
+        else:
+            self.status.set_message("Change undone")
+            self._refresh_all()
+        return True
+
     def apply_sequence_code(self, source: str) -> None:
         steps = load_workflow_source(source, name="physplot_sequence_editor")
+        self._push_steps_undo()
         self.state.pp.workflow = list(steps)
         self.state.timeline = self._sequence_rows_from_steps(steps)
         self.status.set_message("Sequence code applied")
@@ -4372,6 +4409,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.state.pp.workflow_script()
 
     def clear_recording(self) -> None:
+        self._push_steps_undo()
         self.state.timeline.clear()
         self.state.pp.workflow.clear()
         self._refresh_all()
@@ -4504,6 +4542,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if len(values) != len(steps):
             raise ValueError(f"Row {row_index + 1} has {len(steps)} step(s) but {len(values)} value set(s) were given.")
         validated = [step.validate(**fields) for step, fields in zip(steps, values)]
+        self._push_steps_undo()
         for step, fields in zip(steps, validated):
             step.update(**fields)
         pairs[row_index] = (self._relabel_row(row, steps), steps)
@@ -4516,6 +4555,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if row_index is None or not pairs[row_index][1]:
             return None
         steps = pairs[row_index][1]
+        self._push_steps_undo()
         for step in steps:
             step.enabled = bool(enabled)
         self._commit_timeline(pairs)
@@ -4544,6 +4584,7 @@ class MainWindow(QtWidgets.QMainWindow):
         target = None if row_index is None else row_index + delta
         if target is None or not 0 <= target < len(pairs):
             return None
+        self._push_steps_undo()
         pairs[row_index], pairs[target] = pairs[target], pairs[row_index]
         self._commit_timeline(pairs)
         self._select_timeline_row(target)
@@ -4595,6 +4636,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def delete_timeline_step(self, index: int) -> None:
         if 0 <= index < len(self.state.timeline):
+            self._push_steps_undo()
             row = self.state.timeline.pop(index)
             removed = sorted(self._row_workflow_indices(row), reverse=True)
             for workflow_index in removed:

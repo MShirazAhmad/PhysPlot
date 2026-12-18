@@ -81,6 +81,27 @@ def glyph_icon(kind: str, accent: str = "#0b65d8") -> QtGui.QIcon:
     return QtGui.QIcon(pixmap)
 
 
+def step_title(number: int, row: dict, limit: int = 26) -> str:
+    """A short name for step ``number`` (1-based): what it does, and to which column. The rest is in the hint."""
+    action = str(row.get("action") or "Step").strip()
+    detail = str(row.get("details") or "").strip()
+    target = str(row.get("target") or "").strip()
+    short = detail if detail and detail.lower() != action.lower() and len(detail) <= 24 else action
+    if action == "File Loader":
+        text = "Open file"
+    elif action == "Generate Plot":
+        text = detail.replace("Create ", "", 1) if detail and len(detail) <= 30 else action
+    elif "->" in target:
+        text = f"{short} {target.split('->')[0].strip()}"
+    elif target and target not in ("Table", "Plotter Module") and target.lower() != short.lower():
+        text = f"{short} {target}"
+    else:
+        text = short
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    return f"{number}. {text}"
+
+
 class CodeDialog(QtWidgets.QDialog):
     """The recorded steps, as blocks (edit, move, delete) or as Python code; one switch flips between them."""
 
@@ -120,11 +141,18 @@ class CodeDialog(QtWidgets.QDialog):
         self.up_button = QtWidgets.QPushButton("Move up")
         self.down_button = QtWidgets.QPushButton("Move down")
         self.delete_button = QtWidgets.QPushButton("Delete")
+        self.toggle_button = QtWidgets.QPushButton("Turn off")
+        self.undo_button = QtWidgets.QPushButton("Undo")
+        self.toggle_button.setToolTip("Skip this step when the steps run, without deleting it. Turn it on again any time.")
+        self.undo_button.setToolTip("Put the steps back as they were before the last change.")
         self.edit_button.clicked.connect(self._edit)
         self.up_button.clicked.connect(lambda: self._move(-1))
         self.down_button.clicked.connect(lambda: self._move(1))
         self.delete_button.clicked.connect(self._delete)
-        for button in (self.edit_button, self.up_button, self.down_button, self.delete_button):
+        self.toggle_button.clicked.connect(self._toggle)
+        self.undo_button.clicked.connect(self._undo)
+        for button in (self.edit_button, self.up_button, self.down_button, self.toggle_button, self.delete_button,
+                       self.undo_button):
             side.addWidget(button)
         side.addStretch(1)
         row.addLayout(side)
@@ -171,7 +199,17 @@ class CodeDialog(QtWidgets.QDialog):
         self.block_list.clear()
         for number, row in enumerate(self.window_.state.timeline):
             detail = row.get("details") or ""
-            self.block_list.addItem(f"{number + 1}.  {row.get('action', '')}" + (f"  -  {detail}" if detail else ""))
+            off = self.window_.timeline_row_enabled(row) is False
+            target = row.get("target") or ""
+            item = QtWidgets.QListWidgetItem(f"{number + 1}.  {row.get('action', '')}" + (f"  -  {detail}" if detail else "")
+                                             + (f"   [{target}]" if target and target not in ("Table", "Plotter Module") else "")
+                                             + ("   (turned off)" if off else ""))
+            if off:
+                item.setForeground(QtGui.QColor("#8a94a6"))
+                font = item.font()
+                font.setStrikeOut(True)
+                item.setFont(font)
+            self.block_list.addItem(item)
         if self.block_list.count():
             self.block_list.setCurrentRow(min(select, self.block_list.count() - 1))
         self._enable()
@@ -181,6 +219,10 @@ class CodeDialog(QtWidgets.QDialog):
         has = 0 <= n < count
         self.edit_button.setEnabled(has)
         self.delete_button.setEnabled(has)
+        enabled = self.window_.timeline_row_enabled(self.window_.state.timeline[n]) if has else None
+        self.toggle_button.setEnabled(enabled is not None)
+        self.toggle_button.setText("Turn on" if enabled is False else "Turn off")
+        self.undo_button.setEnabled(self.window_.can_undo_steps())
         self.up_button.setEnabled(has and self.window_.can_move_timeline_row(n, -1))
         self.down_button.setEnabled(has and self.window_.can_move_timeline_row(n, 1))
 
@@ -195,6 +237,17 @@ class CodeDialog(QtWidgets.QDialog):
         if n >= 0:
             self.window_.move_timeline_row(n, delta)
             self.fill_blocks(n + delta)
+
+    def _toggle(self) -> None:
+        n = self.block_list.currentRow()
+        if n >= 0:
+            row = self.window_.state.timeline[n]
+            self.window_.set_timeline_row_enabled(n, self.window_.timeline_row_enabled(row) is False)
+            self.fill_blocks(n)
+
+    def _undo(self) -> None:
+        if self.window_.undo_steps():
+            self.fill_blocks(self.block_list.currentRow())
 
     def _delete(self) -> None:
         n = self.block_list.currentRow()
@@ -229,17 +282,22 @@ class AdvancedChooser(GalleryBase):
              win.save_workflow),
             ("open", "Open a recipe", "Recipes", "open", "Load saved steps; they replace the ones recorded now.",
              win.open_workflow),
+            ("undo", "Undo the last change", "Recipes", "clear", "Put the steps back as they were before the last change "
+             "(delete, move, edit, turn off, code or forget).", win.undo_steps),
             ("clear", "Forget all steps", "Recipes", "clear", "Clear the recorded steps (the table stays as it is).",
              win.clear_recording),
             ("code", "Edit the steps (blocks or code)", "Code", "code",
              "Change, move or delete steps as blocks, or switch to the steps written as Python.",
              lambda: CodeDialog(win).exec()),
         ]
-        tiles = [Tile(f"adv|{key}", label, category, glyph_icon(icon), tip, payload=run)
+        tiles = [Tile(f"adv|{key}", label, category, glyph_icon(icon), tip,
+                      enabled=(win.can_undo_steps() if key == "undo" else bool(win.state.pp.workflow) if key in ("run", "folder", "save", "clear") else True),
+                      reason=("nothing to undo yet" if key == "undo" else "there are no recorded steps yet"),
+                      payload=run)
                  for key, label, category, icon, tip, run in actions]
         for number, row in enumerate(win.state.timeline):
             detail = row.get("details") or ""
-            tiles.append(Tile(f"step|{number}", f"{number + 1}. {row.get('action', '')}", "Steps so far",
+            tiles.append(Tile(f"step|{number}", step_title(number + 1, row), "Steps so far",
                               glyph_icon(str(number + 1), "#0b8a5f"),
                               (detail + "\n\n" if detail else "") + (row.get("code") or "")
                               + "\n\nClick to run again from this step. Right-click to delete it.",
@@ -247,13 +305,11 @@ class AdvancedChooser(GalleryBase):
         self.set_tiles(tiles, pinned=ORDER)
 
     def _same_on_folder(self) -> None:
-        win = self.window_
-        source = QtWidgets.QFileDialog.getExistingDirectory(win, "Folder with the files to process")
-        if not source:
-            return
-        target = QtWidgets.QFileDialog.getExistingDirectory(win, "Folder where the results go (one folder per file)")
-        if target:
-            win.run_bulk_workflow({"input_folder": source, "output_folder": target, "workflow_file": ""})
+        from physplot_gui.widgets.folder_run import FolderRunDialog
+
+        dialog = FolderRunDialog(self.window_)
+        self._folder_dialog = dialog
+        dialog.show()
 
     def _tile_menu(self, point) -> None:
         item = self.grid.itemAt(point)

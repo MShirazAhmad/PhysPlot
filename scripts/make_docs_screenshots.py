@@ -134,6 +134,21 @@ c = w._plot_chooser
 shot("09_plot_gallery")
 close_panel()
 
+# Folder run window with one bad file
+from physplot_gui.widgets.folder_run import FolderRunDialog  # noqa: E402
+
+folder = Path(tempfile.mkdtemp())
+for name in ("sample_a", "sample_b"):
+    (folder / f"{name}.csv").write_text("Time,Voltage,Error,Group\n1,2,0.1,A\n2,4,0.2,A\n3,6,0.2,B\n")
+(folder / "wrong_columns.csv").write_text("x,y\n1,2\n")
+fr = FolderRunDialog(w)
+fr.show()
+fr.set_folders(folder, folder / "results")
+fr.run(dry=True)
+settle()
+shot("18_folder_run", fr)
+fr.close()
+
 # 8. Two tables
 w.new_sheet()
 w.load_file(str(TD / "XRD" / "schema1.5_scan.XRDML"))
@@ -162,6 +177,7 @@ if fig is not None:
     ef.close()
 
 # 10. Steps and repeat
+w.set_timeline_row_enabled(1, False)  # shown as turned off in the Blocks window
 c = rail("recipe")
 category(c, "Steps so far")
 shot("13_steps_and_repeat")
@@ -173,12 +189,15 @@ from physplot_gui.widgets.advanced_chooser import CodeDialog  # noqa: E402
 
 cd = CodeDialog(w)
 cd.show()
+cd.block_list.setCurrentRow(1)
+cd._enable()
 settle()
 shot("15_edit_steps_blocks", cd)
 cd.set_mode("code")
 settle()
 shot("16_edit_steps_code", cd)
 cd.close()
+w.set_timeline_row_enabled(1, True)
 
 # 11. XRD example
 w.load_file(str(TD / "XRD" / "schema1.5_scan.XRDML"))

@@ -72,6 +72,8 @@ class StepEditorDialog(QtWidgets.QDialog):
             if spec.get("help"):
                 widget.setToolTip(spec["help"])
             label = field_label(name, spec)
+            if label.lower() == "params":
+                label = "Settings"
             if not spec.get("optional") and spec.get("type") != "bool":
                 label = f"{label} *"
             form.addRow(label, widget)
@@ -112,10 +114,84 @@ class StepEditorDialog(QtWidgets.QDialog):
             row.addWidget(browse)
             container.line_edit = edit
             return container, edit.text
+        if kind == "literal" and spec.get("python_type") is dict and isinstance(value, dict) and value \
+                and all(isinstance(k, str) and isinstance(v, (bool, int, float, str)) for k, v in value.items()):
+            return self._settings_form(value)
         widget = QtWidgets.QLineEdit(format_field(spec))
         if kind == "literal":
             widget.setPlaceholderText("{}" if spec.get("python_type") is dict else "[]")
         return widget, widget.text
+
+    @staticmethod
+    def _settings_form(values: dict):
+        """One labelled box per setting (a number box for numbers) instead of the text ``{'factor': 2.0}``.
+
+        ``setText`` still accepts the text form: a dict rebuilds the boxes from it, anything else is kept
+        as typed so that validation can report it.
+        """
+        import ast
+
+        container = QtWidgets.QWidget()
+        form = QtWidgets.QFormLayout(container)
+        form.setContentsMargins(0, 0, 0, 0)
+        editors: dict = {}
+        state = {"raw": None}
+
+        def simple(data) -> bool:
+            return isinstance(data, dict) and bool(data) and all(
+                isinstance(k, str) and isinstance(v, (bool, int, float, str)) for k, v in data.items())
+
+        def build(data: dict) -> None:
+            while form.rowCount():
+                form.removeRow(0)
+            editors.clear()
+            for key, value in data.items():
+                if isinstance(value, bool):
+                    editor = QtWidgets.QCheckBox()
+                    editor.setChecked(value)
+                elif isinstance(value, int):
+                    editor = QtWidgets.QSpinBox()
+                    editor.setRange(-2_000_000_000, 2_000_000_000)
+                    editor.setValue(value)
+                elif isinstance(value, float):
+                    editor = QtWidgets.QDoubleSpinBox()
+                    editor.setDecimals(9)
+                    editor.setRange(-1e15, 1e15)
+                    editor.setValue(value)
+                else:
+                    editor = QtWidgets.QLineEdit(value)
+                editors[key] = editor
+                form.addRow(key.replace("_", " ").capitalize(), editor)
+
+        def read() -> str:
+            if state["raw"] is not None:
+                return state["raw"]
+            out = {}
+            for key, editor in editors.items():
+                if isinstance(editor, QtWidgets.QCheckBox):
+                    out[key] = editor.isChecked()
+                elif isinstance(editor, QtWidgets.QLineEdit):
+                    out[key] = editor.text()
+                else:
+                    out[key] = editor.value()
+            return repr(out)
+
+        def set_text(text: str) -> None:
+            try:
+                data = ast.literal_eval(text)
+            except (ValueError, SyntaxError):
+                data = None
+            if simple(data):
+                state["raw"] = None
+                build(data)
+            else:
+                state["raw"] = text
+
+        build(values)
+        container.setting_editors = editors
+        container.setText = set_text
+        container.text = read
+        return container, read
 
     def _link_column_numbers(self, specs: dict, widgets: dict) -> None:
         """Keep a column's number-fallback field in step with the chosen column."""

@@ -397,3 +397,12 @@ QListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicato
 BLUE = "#0b65d8"
 GREEN = "#1fb34f"
 RED = "#e21d2b"
+
+
+from pathlib import Path as _Path
+
+# A white tick on the blue box of checked list rows (the box itself is drawn by the rules above).
+APP_STYLESHEET += (
+    "\nQListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicator:checked {"
+    f" image: url({(_Path(__file__).parent / 'check.svg').as_posix()}); }}\n"
+)
