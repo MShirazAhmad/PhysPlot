@@ -55,6 +55,11 @@ if (-not (Test-Path $appExe)) {
     throw "Expected PyInstaller output was not created: $appExe"
 }
 
+# Tell the app which update channel it was built for (read by physplot_gui.app.updates).
+if ($env:PHYSPLOT_CHANNEL -eq "test") {
+    [System.IO.File]::WriteAllText((Join-Path $repoRoot "dist\PhysPlot\channel.txt"), "test", (New-Object System.Text.UTF8Encoding($false)))
+}
+
 $version = (& $venvPython -c "import importlib.metadata; print(importlib.metadata.version('python-physplot'))").Trim()
 $env:PHYSPLOT_VERSION = $version
 

@@ -129,3 +129,15 @@ def test_test_channel(tmp_path, monkeypatch):
     assert "PHYSPLOT_REF=test" in mac and "PhysPlot/test/scripts/install_macos.sh" in mac
     # the other channels still use the normal Windows script
     assert "indevelopment/scripts/install_windows.ps1" in updates.installer_command("indevelopment", platform="win32")[-1]
+
+
+def test_packaged_test_build_follows_the_test_channel(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "install_dir", lambda: tmp_path / "none")  # no install.json
+    exe = tmp_path / "PhysPlot.exe"
+    monkeypatch.setattr(updates.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(updates.sys, "executable", str(exe))
+    assert updates.installed_channel() == "main"  # no channel.txt: stable
+    (tmp_path / "channel.txt").write_text("test")
+    assert updates.built_channel() == "test" and updates.installed_channel() == "test"
+    (tmp_path / "channel.txt").write_text("nonsense")
+    assert updates.installed_channel() == "main"

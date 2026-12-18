@@ -93,11 +93,27 @@ def source_checkout_commit() -> str | None:
         return None
 
 
+def built_channel() -> str | None:
+    """The channel a packaged Windows build was made for (``channel.txt`` beside ``PhysPlot.exe``), or ``None``."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        ref = (Path(sys.executable).parent / "channel.txt").read_text(encoding="utf-8-sig").strip()
+    except OSError:
+        return None
+    return ref if ref in CHANNEL_LABELS else None
+
+
 def installed_channel() -> str:
-    """The branch PhysPlot was installed from (``main`` when unknown)."""
+    """The branch PhysPlot was installed from (``main`` when unknown).
+
+    Order: the installer's ``install.json``, then the channel a packaged build was made for.
+    """
     record = install_record() or {}
     ref = record.get("ref")
-    return ref if ref in CHANNEL_LABELS else DEFAULT_CHANNEL
+    if ref in CHANNEL_LABELS:
+        return ref
+    return built_channel() or DEFAULT_CHANNEL
 
 
 def latest_commit(channel: str, timeout: float = 10.0) -> dict:
