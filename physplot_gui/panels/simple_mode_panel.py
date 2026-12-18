@@ -500,7 +500,7 @@ class SimpleModePanel(QtWidgets.QWidget):
         :returns: The base-class result; the event is never consumed here.
         """
         # Panels ask for a new layout once styled and when their contents change.
-        if watched is self._content and event.type() == QtCore.QEvent.Type.LayoutRequest:
+        if watched is getattr(self, "_content", None) and event.type() == QtCore.QEvent.Type.LayoutRequest:
             QtCore.QTimer.singleShot(0, self._refit)
         return super().eventFilter(watched, event)
 

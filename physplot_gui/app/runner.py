@@ -91,6 +91,9 @@ def _install_exception_hook() -> None:
         text = "".join(traceback.format_exception(exc_type, exc, tb))
         if sys.stderr is not None:  # None under pythonw.exe on Windows
             sys.stderr.write(text)
+        app = QtWidgets.QApplication.instance()
+        if app is not None and app.platformName() in ("offscreen", "minimal"):
+            return  # headless (tests): a box nobody can click would hang forever
         if showing:  # an error repeating while its box is open: print only, no box pile-up
             return
         showing.append(True)
