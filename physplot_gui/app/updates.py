@@ -1,9 +1,10 @@
 """Check GitHub for PhysPlot updates and install them with the one-command installer.
 
-PhysPlot follows one of two branches, its *update channel*:
+PhysPlot follows one of three branches, its *update channel*:
 
 * ``main``: **Stable**, tested releases (recommended);
-* ``indevelopment``: **Development**, the next release, updated often.
+* ``indevelopment``: **Development**, the next release, updated often;
+* ``test``: **Test**, new work that is still being tried (on Windows it installs next to the stable PhysPlot).
 
 An ``install.json`` that names a branch no longer offered (the retired ``bleedingedge``) is
 treated as ``main``.
@@ -37,6 +38,7 @@ REPO = "MShirazAhmad/PhysPlot"
 CHANNELS = [
     ("main", "Stable", "Tested releases (recommended)."),
     ("indevelopment", "Development", "The next release; updated often."),
+    ("test", "Test", "New work still being tried; may have rough edges."),
 ]
 CHANNEL_LABELS = {ref: label for ref, label, _ in CHANNELS}
 DEFAULT_CHANNEL = "main"
@@ -154,10 +156,9 @@ def installer_command(channel: str, platform: str | None = None) -> list[str]:
     platform = platform or sys.platform
     raw = f"https://raw.githubusercontent.com/{REPO}/{channel}/scripts"
     if platform == "win32":
-        script = (
-            f"$env:PHYSPLOT_REF='{channel}'; $env:PHYSPLOT_RELAUNCH='1'; "
-            f"irm {raw}/install_windows.ps1 | iex"
-        )
+        # The test channel has its own script: own folder and shortcut, so stable PhysPlot stays.
+        name = "install_windows_test.ps1" if channel == "test" else "install_windows.ps1"
+        script = f"$env:PHYSPLOT_REF='{channel}'; $env:PHYSPLOT_RELAUNCH='1'; irm {raw}/{name} | iex"
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-NoExit", "-Command", script]
     command = (
         f"export PHYSPLOT_REF={shlex.quote(channel)} PHYSPLOT_RELAUNCH=1; "

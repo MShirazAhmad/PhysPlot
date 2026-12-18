@@ -42,3 +42,10 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 Use **Help ▸ Report Issues or Bugs**, and say which build you ran (the About dialog shows it). The
 walk-through scripts `tests/ui_walkthrough.py` and `tests/ui_walkthrough_menus.py` drive every feature
 of the window and are the quickest way to check a change.
+
+## Updating
+
+In PhysPlot, open **Help ▸ Update Channel** and choose **Test (test)**. **Help ▸ Check for Updates…** then
+compares your copy with the newest commit on the `test` branch and offers to install it. On Windows the
+Test channel always uses the test installer, so it updates the `PhysPlot-test` folder and leaves a stable
+PhysPlot alone.

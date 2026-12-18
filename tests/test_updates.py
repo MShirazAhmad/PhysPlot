@@ -13,8 +13,8 @@ def _fake_latest(sha):
 
 
 def test_channels_are_the_three_branches():
-    assert [ref for ref, _, _ in updates.CHANNELS] == ["main", "indevelopment"]
-    assert updates.CHANNEL_LABELS["main"] == "Stable"
+    assert [ref for ref, _, _ in updates.CHANNELS] == ["main", "indevelopment", "test"]
+    assert updates.CHANNEL_LABELS["main"] == "Stable" and updates.CHANNEL_LABELS["test"] == "Test"
 
 
 def test_update_detection_from_install_record(tmp_path, monkeypatch):
@@ -92,6 +92,10 @@ def test_help_menu_update_flow(tmp_path, monkeypatch):
     monkeypatch.setattr(window, "check_for_updates", lambda manual=True: None)
     window.set_update_channel("indevelopment")
     assert window.update_channel() == "indevelopment"
+    window.set_update_channel("test")
+    assert window.update_channel() == "test"
+    menu = next(a for a in window.help_menu.actions() if a.text() == "Update Channel").menu()
+    assert [a.text() for a in menu.actions()] == ["Stable (main)", "Development (indevelopment)", "Test (test)"]
     window.close()
     app.processEvents()
 
@@ -110,3 +114,18 @@ def test_retired_bleedingedge_install_falls_back_to_stable(tmp_path, monkeypatch
 
     assert updates.installed_channel() == "main"
     assert updates.check_for_update(fetch=_fake_latest("abc1234def")).available  # a different branch: offer it
+
+
+def test_test_channel(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "install_dir", lambda: tmp_path)
+    (tmp_path / "install.json").write_text(json.dumps({"ref": "test", "commit": "abc1234def"}))
+    assert updates.installed_channel() == "test"
+    assert not updates.check_for_update(fetch=_fake_latest("abc1234def")).available
+    assert updates.check_for_update(fetch=_fake_latest("fff9999aaa")).available
+    win = updates.installer_command("test", platform="win32")[-1]
+    assert "PHYSPLOT_REF='test'" in win and "PhysPlot/test/scripts/install_windows_test.ps1" in win
+    assert "install_windows.ps1" not in win
+    mac = updates.installer_command("test", platform="darwin")[-1]
+    assert "PHYSPLOT_REF=test" in mac and "PhysPlot/test/scripts/install_macos.sh" in mac
+    # the other channels still use the normal Windows script
+    assert "indevelopment/scripts/install_windows.ps1" in updates.installer_command("indevelopment", platform="win32")[-1]
