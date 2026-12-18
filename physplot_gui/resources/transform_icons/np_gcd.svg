@@ -1,7 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
 <rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
-<text x="48" y="23" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#94a3b8" text-anchor="middle">12 , 18</text>
-<line x1="48" y1="28.5" x2="48" y2="34.9" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
-<path d="M48 38.5 L45.8 34.9 L50.2 34.9 Z" fill="#94a3b8" stroke="#94a3b8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="48" y="55" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#0b65d8" text-anchor="middle">6</text>
+<rect x="14" y="9" width="22" height="11" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="36" y="9" width="22" height="11" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="58" y="9" width="22" height="11" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="14" y="25" width="22" height="11" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="36" y="25" width="22" height="11" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<line x1="36" y1="20" x2="36" y2="25" stroke="#0b65d8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="1.6 1.6"/>
+<rect x="14" y="44" width="22" height="11" rx="1" fill="#dbe9fb" stroke="#0b65d8" stroke-width="1.8"/>
+<line x1="14" y1="42" x2="14" y2="57" stroke="#0b65d8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="1.6 1.6"/>
+<line x1="36" y1="36" x2="36" y2="44" stroke="#0b65d8" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="1.6 1.6"/>
 </svg>

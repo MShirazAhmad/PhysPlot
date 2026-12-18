@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" width="96" height="64">
 <rect x="1.5" y="1.5" width="93" height="61" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1"/>
-<text x="48" y="23" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#94a3b8" text-anchor="middle">0.5 × 2⁴</text>
-<line x1="48" y1="28.5" x2="48" y2="34.9" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
-<path d="M48 38.5 L45.8 34.9 L50.2 34.9 Z" fill="#94a3b8" stroke="#94a3b8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="48" y="55" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#0b65d8" text-anchor="middle">8</text>
+<rect x="10" y="10" width="38" height="20" rx="2.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="29" y="24" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#94a3b8" text-anchor="middle" font-style="italic">m</text>
+<rect x="10" y="34" width="38" height="20" rx="2.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="26" y="48.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#94a3b8" text-anchor="middle">2</text>
+<text x="34.5" y="42.5" font-family="Arial, Helvetica, sans-serif" font-size="8" font-weight="bold" fill="#94a3b8" text-anchor="middle" font-style="italic">e</text>
+<line x1="52" y1="20" x2="58.6" y2="26.6" stroke="#0b65d8" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M61 29 L57.3 27.9 L59.9 25.3 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="52" y1="44" x2="58.6" y2="37.4" stroke="#0b65d8" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M61 35 L59.9 38.7 L57.3 36.1 Z" fill="#0b65d8" stroke="#0b65d8" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="64" y="22" width="24" height="20" rx="2.5" fill="#f4f8fe" stroke="#0b65d8" stroke-width="1.4"/>
+<line x1="68" y1="32" x2="84" y2="32" stroke="#0b65d8" stroke-width="3.0" stroke-linecap="round"/>
 </svg>

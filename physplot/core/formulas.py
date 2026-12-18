@@ -30,6 +30,7 @@ TEMPLATES = {
     "polar_to_xy": (["{0} cos({1})", "{0} sin({1})"], [r"{0}\cos({1})", r"{0}\sin({1})"], False, set()),
     "xy_to_polar": (["√({0}² + {1}²)", "atan2({1}, {0})"], [r"\sqrt{{{0}^2 + {1}^2}}", r"\operatorname{{atan2}}({1},{0})"],
                     True, {0, 1}),
+    "normalize_area": (["{0} ÷ ∫{0} d{1}"], [r"\frac{{{0}}}{{\int {0}\, d{1}}}"], False, {0}),
     "normalize_max": (["{0} ÷ max|{0}|"], [r"\frac{{{0}}}{{\max|{0}|}}"], False, {0}),
     "multiply": (["{0} × {k}"], [r"{0} \cdot {k}"], False, set()),
     "divide": (["{0} ÷ {k}"], [r"\frac{{{0}}}{{{k}}}"], False, {0}),

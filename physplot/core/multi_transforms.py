@@ -70,6 +70,12 @@ def _integral(y, x):
     return (np.concatenate([[0.0], np.cumsum(steps)]),)
 
 
+def _normalize_area(y, x):
+    area = np.trapezoid(y, x) if hasattr(np, "trapezoid") else np.trapz(y, x)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return (y / abs(area),)
+
+
 def _polar_to_xy(radius, angle_deg):
     angle = np.deg2rad(angle_deg)
     return radius * np.cos(angle), radius * np.sin(angle)
@@ -96,6 +102,9 @@ MULTI_TRANSFORMS = {
                        "The slope of y against x at every point.", "Calculus"),
         MultiTransform("integral", "∫ y dx", ("y column", "x column"), ("Integral of y",), _integral,
                        "The running area under y against x (trapezoid rule).", "Calculus"),
+        MultiTransform("normalize_area", "y ÷ area under y", ("y column", "x column"), ("y with unit area",),
+                       _normalize_area, "Scale y so the area under it, against x, equals 1 (compare curves by shape).",
+                       "Scaling & cleaning"),
         MultiTransform("polar_to_xy", "r, θ → x, y", ("Radius (r)", "Angle (degrees)"), ("x", "y"), _polar_to_xy,
                        "Turn a radius and an angle in degrees into x and y.", "Coordinates"),
         MultiTransform("xy_to_polar", "x, y → r, θ", ("x column", "y column"), ("Radius (r)", "Angle (degrees)"),
