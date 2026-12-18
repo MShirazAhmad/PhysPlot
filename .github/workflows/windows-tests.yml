@@ -9,6 +9,7 @@ on:
 jobs:
   tests:
     runs-on: windows-latest
+    timeout-minutes: 40
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONIOENCODING: utf-8
@@ -19,8 +20,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install PhysPlot and pytest
-        run: python -m pip install -e . "pytest>=9.1"
+        run: python -m pip install -e . "pytest>=9.1" pytest-timeout
       - name: Tests (all except the slow all-modules sweep)
-        run: python -m pytest -q -p no:cacheprovider -W ignore tests --deselect tests/test_all_modules_new_ui.py
+        run: python -m pytest -v --timeout=120 --timeout-method=thread -p no:cacheprovider -W ignore tests --deselect tests/test_all_modules_new_ui.py
       - name: All-modules sweep
-        run: python -m pytest -q -p no:cacheprovider -W ignore tests/test_all_modules_new_ui.py
+        run: python -m pytest -v --timeout=300 --timeout-method=thread -p no:cacheprovider -W ignore tests/test_all_modules_new_ui.py
