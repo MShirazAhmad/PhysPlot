@@ -82,25 +82,125 @@ def glyph_icon(kind: str, accent: str = "#0b65d8") -> QtGui.QIcon:
 
 
 class CodeDialog(QtWidgets.QDialog):
-    """The recorded steps as Python, for people who want to read or change them."""
+    """The recorded steps, as blocks (edit, move, delete) or as Python code; one switch flips between them."""
 
-    def __init__(self, window):
+    def __init__(self, window, mode: str = "blocks"):
         super().__init__(window)
         self.window_ = window
-        self.setWindowTitle("The steps as code")
-        self.resize(640, 520)
+        self.setWindowTitle("Edit the steps")
+        self.resize(660, 540)
         layout = QtWidgets.QVBoxLayout(self)
-        note = QtWidgets.QLabel("This is the same list of steps, written as Python. Change it and press "
-                                "<b>Use this code</b> to replace the steps.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        self.editor = QtWidgets.QPlainTextEdit(window.sequence_code_text())
-        layout.addWidget(self.editor, 1)
+        switch = QtWidgets.QHBoxLayout()
+        self.blocks_button = QtWidgets.QPushButton("Blocks")
+        self.code_button = QtWidgets.QPushButton("Code")
+        for button in (self.blocks_button, self.code_button):
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.setMinimumHeight(30)
+            button.setStyleSheet("QPushButton:checked{background:#0b5fd9;color:white;border-color:#0b5fd9;font-weight:600;}")
+            switch.addWidget(button)
+        switch.addStretch(1)
+        layout.addLayout(switch)
+        self.blocks_button.setToolTip("See each step as a block: change its settings, move it or delete it.")
+        self.code_button.setToolTip("The same steps written as Python, for people who want to type changes.")
+        self.note = QtWidgets.QLabel()
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.stack = QtWidgets.QStackedWidget()
+        layout.addWidget(self.stack, 1)
+
+        blocks = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(blocks)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.block_list = QtWidgets.QListWidget()
+        self.block_list.itemDoubleClicked.connect(lambda _item: self._edit())
+        row.addWidget(self.block_list, 1)
+        side = QtWidgets.QVBoxLayout()
+        self.edit_button = QtWidgets.QPushButton("Change settings…")
+        self.up_button = QtWidgets.QPushButton("Move up")
+        self.down_button = QtWidgets.QPushButton("Move down")
+        self.delete_button = QtWidgets.QPushButton("Delete")
+        self.edit_button.clicked.connect(self._edit)
+        self.up_button.clicked.connect(lambda: self._move(-1))
+        self.down_button.clicked.connect(lambda: self._move(1))
+        self.delete_button.clicked.connect(self._delete)
+        for button in (self.edit_button, self.up_button, self.down_button, self.delete_button):
+            side.addWidget(button)
+        side.addStretch(1)
+        row.addLayout(side)
+        self.stack.addWidget(blocks)
+
+        self.editor = QtWidgets.QPlainTextEdit()
+        self.stack.addWidget(self.editor)
+
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
-        use = buttons.addButton("Use this code", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole)
-        use.clicked.connect(self._use)
+        self.use_button = buttons.addButton("Use this code", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole)
+        self.use_button.clicked.connect(self._use)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+        self.blocks_button.clicked.connect(lambda: self.set_mode("blocks"))
+        self.code_button.clicked.connect(lambda: self.set_mode("code"))
+        self.block_list.currentRowChanged.connect(lambda _row: self._enable())
+        self._mode = None
+        self.set_mode(mode)
+
+    def set_mode(self, mode: str) -> None:
+        if self._mode == "code" and mode == "blocks" and self.editor.document().isModified():
+            try:
+                self.window_.apply_sequence_code(self.editor.toPlainText())
+            except Exception as exc:
+                self.window_._error("These steps could not be read", exc)
+                self.code_button.setChecked(True)
+                return
+        self._mode = mode
+        (self.code_button if mode == "code" else self.blocks_button).setChecked(True)
+        if mode == "code":
+            self.editor.setPlainText(self.window_.sequence_code_text())
+            self.editor.document().setModified(False)
+            self.stack.setCurrentWidget(self.editor)
+            self.note.setText("The same steps, written as Python. Change it and press <b>Use this code</b> to replace the steps.")
+        else:
+            self.fill_blocks()
+            self.stack.setCurrentIndex(0)
+            self.note.setText("Each block is one step. Double-click a block to change its settings; "
+                              "moving or deleting a block runs the steps again.")
+        self.use_button.setVisible(mode == "code")
+
+    def fill_blocks(self, select: int = 0) -> None:
+        self.block_list.clear()
+        for number, row in enumerate(self.window_.state.timeline):
+            detail = row.get("details") or ""
+            self.block_list.addItem(f"{number + 1}.  {row.get('action', '')}" + (f"  -  {detail}" if detail else ""))
+        if self.block_list.count():
+            self.block_list.setCurrentRow(min(select, self.block_list.count() - 1))
+        self._enable()
+
+    def _enable(self) -> None:
+        n, count = self.block_list.currentRow(), self.block_list.count()
+        has = 0 <= n < count
+        self.edit_button.setEnabled(has)
+        self.delete_button.setEnabled(has)
+        self.up_button.setEnabled(has and self.window_.can_move_timeline_row(n, -1))
+        self.down_button.setEnabled(has and self.window_.can_move_timeline_row(n, 1))
+
+    def _edit(self) -> None:
+        n = self.block_list.currentRow()
+        if n >= 0:
+            self.window_.edit_timeline_step(n)
+            self.fill_blocks(n)
+
+    def _move(self, delta: int) -> None:
+        n = self.block_list.currentRow()
+        if n >= 0:
+            self.window_.move_timeline_row(n, delta)
+            self.fill_blocks(n + delta)
+
+    def _delete(self) -> None:
+        n = self.block_list.currentRow()
+        if n >= 0:
+            self.window_.delete_timeline_step(n)
+            self.fill_blocks(n)
 
     def _use(self) -> None:
         try:
@@ -108,6 +208,7 @@ class CodeDialog(QtWidgets.QDialog):
         except Exception as exc:
             self.window_._error("These steps could not be read", exc)
             return
+        self.editor.document().setModified(False)
         self.accept()
 
 
@@ -130,7 +231,8 @@ class AdvancedChooser(GalleryBase):
              win.open_workflow),
             ("clear", "Forget all steps", "Recipes", "clear", "Clear the recorded steps (the table stays as it is).",
              win.clear_recording),
-            ("code", "Read or edit the code", "Code", "code", "The steps as Python, for people who want to change them.",
+            ("code", "Edit the steps (blocks or code)", "Code", "code",
+             "Change, move or delete steps as blocks, or switch to the steps written as Python.",
              lambda: CodeDialog(win).exec()),
         ]
         tiles = [Tile(f"adv|{key}", label, category, glyph_icon(icon), tip, payload=run)
