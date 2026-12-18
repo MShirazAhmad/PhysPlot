@@ -224,3 +224,35 @@ def test_advanced_group_is_always_in_the_sidebar():
     assert not win.mode_switcher.isVisible()
     rail.buttons["recipe"].click()
     assert win.side_panel() is win._recipe_panel
+
+
+def test_transform_gallery_shows_create_edit_delete(tmp_path, monkeypatch):
+    from physplot.core import pipeline as pl
+    from physplot.qt_compat import QtWidgets
+
+    monkeypatch.setattr(pl, "custom_dir", lambda: tmp_path)
+    p = pl.Pipeline()
+    m, d = p.add_column("m"), p.add_column("d")
+    div = p.add_module("ratio_columns")
+    p.connect(m, 0, div, 0)
+    p.connect(d, 0, div, 1)
+    pl.save_custom(p, "Ratio two")
+    win = _window()
+    win.rail.buttons["transform"].click()
+    chooser = win._transform_chooser
+    assert chooser.create_button.text().endswith("Create")
+    assert not chooser.edit_button.isEnabled() and not chooser.delete_button.isEnabled()
+    names = [chooser.categories.item(i).text() for i in range(chooser.categories.count())]
+    chooser.categories.setCurrentRow(names.index("My transformations"))
+    labels = [chooser.tile_for(chooser.grid.item(i)).label for i in range(chooser.grid.count())]
+    assert "Create a transformation" in labels and any("Ratio" in label for label in labels)
+    chooser.grid.setCurrentRow(next(i for i, label in enumerate(labels) if "Ratio" in label))
+    assert chooser.edit_button.isEnabled() and chooser.delete_button.isEnabled()
+    chooser.edit_button.click()
+    assert win._edit_windows[-1].isWindow()
+    win._edit_windows[-1].close()
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec", lambda self: QtWidgets.QMessageBox.StandardButton.Yes)
+    chooser.delete_button.click()
+    assert pl.list_custom() == []
+    chooser.create_button.click()
+    assert win._pipeline_editor is not None and win._pipeline_editor.isVisible()

@@ -506,7 +506,39 @@ class TransformChooser(GalleryBase):
     def __init__(self, window, parent=None):
         super().__init__("Transformation Gallery", "transform", parent, window=window)
         self.panel = window._simple_panel()
+        row = QtWidgets.QHBoxLayout()
+        self.create_button = QtWidgets.QPushButton("＋ Create")
+        self.edit_button = QtWidgets.QPushButton("Edit")
+        self.delete_button = QtWidgets.QPushButton("Delete")
+        self.create_button.setToolTip("Build your own transformation from blocks (opens the Transformation Builder).")
+        self.edit_button.setToolTip("Change the selected one of My transformations.")
+        self.delete_button.setToolTip("Delete the selected one of My transformations.")
+        self.create_button.clicked.connect(window.show_pipeline_builder)
+        self.edit_button.clicked.connect(lambda: self._mine(window.edit_custom_transformation))
+        self.delete_button.clicked.connect(lambda: self._mine(window.delete_custom_transformation))
+        for button in (self.create_button, self.edit_button, self.delete_button):
+            row.addWidget(button)
+        row.addStretch(1)
+        self.body.insertLayout(self.body.indexOf(self.hint), row)
+        self.grid.currentItemChanged.connect(lambda *_a: self._enable_mine())
         self.build()
+        self._enable_mine()
+
+    def _selected_slug(self) -> str | None:
+        item = self.grid.currentItem()
+        tile = self.tile_for(item) if item is not None else None
+        name = str(getattr(getattr(tile, "payload", None), "name", ""))
+        return name[3:] if name.startswith("my:") else None
+
+    def _enable_mine(self) -> None:
+        on = self._selected_slug() is not None
+        self.edit_button.setEnabled(on)
+        self.delete_button.setEnabled(on)
+
+    def _mine(self, action) -> None:
+        slug = self._selected_slug()
+        if slug:
+            action(slug)
 
     def build(self) -> None:
         frame = self.window_.state.dataframe
@@ -531,7 +563,11 @@ class TransformChooser(GalleryBase):
                               extra={"kind": "single", "index": index, "function_name": key, "name": name,
                                      "entry": entry if isinstance(entry, dict) else {"function_name": key}}))
         tiles += [multi_tile(spec, numbers) for spec in all_multi_transforms()]
-        self.set_tiles(without_twins(tiles), pinned=CATEGORY_ORDER)
+        tiles = without_twins(tiles)
+        tiles.append(Tile("new|custom", "Create a transformation", "My transformations", tile_icon("＋"),
+                          "Build your own transformation from blocks. It is saved here under My transformations.",
+                          payload=None, extra={"kind": "new"}))
+        self.set_tiles(tiles, pinned=CATEGORY_ORDER)
 
     def _tile_menu(self, point) -> None:
         item = self.grid.itemAt(point)
@@ -555,6 +591,9 @@ class TransformChooser(GalleryBase):
 
     def tile_chosen(self, tile: Tile) -> None:
         """Swap this panel for the *Apply* form of ``tile`` (its *← Gallery* button comes back here)."""
+        if (tile.extra or {}).get("kind") == "new":
+            self.window_.show_pipeline_builder()
+            return
         dialog = ApplyDialog(self.window_, tile, back=self, on_applied=lambda: self.record_use(tile.key))
         self._apply_dialog = dialog
         if hasattr(self.window_, "show_side_panel"):
