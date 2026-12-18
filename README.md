@@ -96,15 +96,16 @@ modules.
 
 # Branches
 
-PhysPlot is developed on two branches. Pick the one that matches how much change you
+PhysPlot is developed on three branches. Pick the one that matches how much change you
 want:
 
 | Branch | Channel | Purpose | Who it is for | Documentation |
 | --- | --- | --- | --- | --- |
 | [`main`](https://github.com/MShirazAhmad/PhysPlot/tree/main) | **Stable** | Tested releases. Changes arrive here only after they have been used on `indevelopment`. | Everyday use, teaching, lab work. | [main](https://physplot.readthedocs.io/en/main/) |
 | [`indevelopment`](https://github.com/MShirazAhmad/PhysPlot/tree/indevelopment) | **Development** | The next release. New work is finished and reviewed here; it is the repository's default branch and builds the default documentation. | Trying new features before a release; contributors. | [latest](https://physplot.readthedocs.io/en/latest/) (default) |
+| [`test`](https://github.com/MShirazAhmad/PhysPlot/tree/test) | **Test** | Where new work happens first (the new table-first UI, Steps and repeat). Unfinished edges are possible. A Windows test installer is built from it (pre-release `test-latest`). | The maintainer and early testers. | [docs/new_ui](docs/new_ui/index.md) |
 
-Changes flow `indevelopment` → `main`.
+Changes flow `test` → `indevelopment` → `main`.
 
 **Install a particular branch.** The one-command installers below install `main`
 (Stable). For another branch, set `PHYSPLOT_REF`, for example on macOS:
@@ -119,7 +120,7 @@ and on Windows (PowerShell):
 $env:PHYSPLOT_REF='indevelopment'; irm https://raw.githubusercontent.com/MShirazAhmad/PhysPlot/main/scripts/install_windows.ps1 | iex
 ```
 
-`indevelopment` is the Development branch. From source, check
+`indevelopment` is the Development branch and `test` the Test branch. From source, check
 out the branch with `git clone -b <branch> https://github.com/MShirazAhmad/PhysPlot.git`.
 
 ---
