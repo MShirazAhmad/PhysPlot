@@ -222,7 +222,25 @@ def _plugin_entry(path: Path, raise_errors: bool = False) -> dict | None:
     return {"name": path.stem, "display_name": str(display_name), "path": path, "module": module}
 
 
+_PLUGIN_MODULES: dict = {}  # path -> ((mtime_ns, size), module): a plugin is run again only when its file changes
+
+
 def _load_plugin_module(path: Path):
+    try:
+        stat = path.stat()
+        stamp = (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        stamp = None
+    cached = _PLUGIN_MODULES.get(str(path))
+    if stamp is not None and cached is not None and cached[0] == stamp:
+        return cached[1]
+    module = _run_plugin_module(path)
+    if stamp is not None:
+        _PLUGIN_MODULES[str(path)] = (stamp, module)
+    return module
+
+
+def _run_plugin_module(path: Path):
     spec = importlib.util.spec_from_file_location(f"physplot_config_transformations.{path.stem}", path)
     if spec is None or spec.loader is None:
         raise ImportError(f"Could not load transformation plugin from {path}.")

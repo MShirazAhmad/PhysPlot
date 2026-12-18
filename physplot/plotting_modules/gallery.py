@@ -510,9 +510,14 @@ def draw(figure, dataset, plot_type: str):
         elif plot_type == "hinton":
             ax.set_facecolor("gray")
             biggest = np.nanmax(np.abs(gz)) or 1.0
-            for (row, col), value in np.ndenumerate(np.nan_to_num(gz)):
-                size = np.sqrt(abs(value) / biggest)
-                ax.add_patch(plt_rectangle((col - size / 2, row - size / 2), size, size, "white" if value > 0 else "black"))
+            from matplotlib.collections import PolyCollection
+
+            squares, colours = [], []
+            for (row, col), value in np.ndenumerate(np.nan_to_num(gz)):  # one collection, not one patch per cell
+                half = np.sqrt(abs(value) / biggest) / 2
+                squares.append([(col - half, row - half), (col + half, row - half), (col + half, row + half), (col - half, row + half)])
+                colours.append("white" if value > 0 else "black")
+            ax.add_collection(PolyCollection(squares, facecolors=colours, edgecolors="none"))
             ax.set_xlim(-1, gz.shape[1])
             ax.set_ylim(-1, gz.shape[0])
             ax.set_aspect("equal")

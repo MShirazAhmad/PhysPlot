@@ -157,6 +157,7 @@ from __future__ import annotations
 
 import re
 
+import numpy as np
 import pandas as pd
 from physplot.qt_compat import QtCore, QtGui, QtWidgets
 
@@ -164,6 +165,32 @@ from physplot.core.metadata import parse_column_label
 
 from .column_role_header import ROLE_OPTIONS
 from .unit_header import UnitHeaderView
+
+
+class RowNumberHeader(QtWidgets.QHeaderView):
+    """Row header that numbers the data rows 1, 2, ... and leaves the role row blank.
+
+    The numbers are painted from the row index, so a table of 100 000 rows needs no
+    100 000 header items (setting those took seconds on every redraw).
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(QtCore.Qt.Orientation.Vertical, parent)
+
+    def paintSection(self, painter, rect, logical_index):  # noqa: N802 (Qt name)
+        if not rect.isValid():
+            return
+        option = QtWidgets.QStyleOptionHeader()
+        self.initStyleOption(option)
+        option.rect = rect
+        option.section = logical_index
+        option.orientation = QtCore.Qt.Orientation.Vertical
+        option.text = "" if logical_index == 0 else str(logical_index)
+        option.textAlignment = QtCore.Qt.AlignmentFlag.AlignCenter
+        selection = self.selectionModel()
+        if selection is not None and selection.isRowSelected(logical_index, QtCore.QModelIndex()):
+            option.state |= QtWidgets.QStyle.StateFlag.State_Sunken
+        self.style().drawControl(QtWidgets.QStyle.ControlElement.CE_Header, option, painter, self)
 
 
 class CentralTable(QtWidgets.QWidget):
@@ -224,12 +251,14 @@ class CentralTable(QtWidgets.QWidget):
         self._loading = False
         self._column_names: list[str] = []
         self._roles: dict[str, str] = {}
+        self._text_cache = None  # the grid's text as filled by set_dataframe, until any cell changes
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.table = QtWidgets.QTableWidget(self.MIN_DATA_ROWS + 1, self.MIN_DATA_COLUMNS)
         # Two-row header: column name, and under it the unit (written with Greek letters,
         # powers and indices). Double-clicking the units row sets the unit.
         self.table.setHorizontalHeader(UnitHeaderView(self.table))
+        self.table.setVerticalHeader(RowNumberHeader(self.table))
         self.table.horizontalHeader().unit_double_clicked.connect(self.set_column_unit)
         self.table.setAlternatingRowColors(True)
         self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
@@ -258,6 +287,10 @@ class CentralTable(QtWidgets.QWidget):
         self.table.verticalScrollBar().valueChanged.connect(self._maybe_extend_rows)
         self.table.horizontalScrollBar().valueChanged.connect(self._maybe_extend_columns)
         layout.addWidget(self.table)
+        model = self.table.model()
+        for signal in (model.dataChanged, model.rowsInserted, model.rowsRemoved, model.columnsInserted,
+                       model.columnsRemoved, model.modelReset, model.layoutChanged):
+            signal.connect(self._forget_text)
         self.set_blank(17, 19)
 
     def set_blank(self, rows: int, columns: int) -> None:
@@ -273,6 +306,11 @@ class CentralTable(QtWidgets.QWidget):
         """
         data = pd.DataFrame("", index=range(rows), columns=[f"Column {i}" for i in range(1, columns + 1)])
         self.set_dataframe(data, {})
+
+    def _forget_text(self, *_args) -> None:
+        """Any change to the grid makes the remembered text out of date."""
+        if not getattr(self, "_filling", False):
+            self._text_cache = None
 
     def set_dataframe(self, df: pd.DataFrame, roles: dict[str, str] | None = None) -> None:
         """Replace the whole sheet with ``df`` and show ``roles`` in the dropdowns.
@@ -314,12 +352,26 @@ class CentralTable(QtWidgets.QWidget):
             self.table.setRowHeight(0, 34)
             for column_index, column_name in enumerate(self._column_names):
                 self._install_role_combo(column_index, roles.get(column_name, "Ignore"))
-            for row_index in range(data_rows):
-                for column_index, column_name in enumerate(self._column_names):
-                    value = "" if row_index >= len(df.index) or column_index >= len(df.columns) else df.iloc[row_index, column_index]
-                    item = QtWidgets.QTableWidgetItem("" if pd.isna(value) else str(value))
-                    item.setTextAlignment(QtCore.Qt.AlignCenter)
-                    self.table.setItem(row_index + 1, column_index, item)
+            # Only cells that hold data get an item (an empty cell reads as ""); new items made by
+            # typing are centred in :meth:`_on_cell_changed`. Text is made once per column.
+            texts = [
+                df.iloc[:, column].astype(object).where(df.iloc[:, column].notna(), "").astype(str).tolist()
+                for column in range(len(df.columns))
+            ]
+            blocked = self.table.blockSignals(True)
+            self.table.setUpdatesEnabled(False)
+            self._filling = True
+            try:
+                for column_index, column_texts in enumerate(texts):
+                    for row_index, text in enumerate(column_texts):
+                        item = QtWidgets.QTableWidgetItem(text)
+                        item.setTextAlignment(QtCore.Qt.AlignCenter)
+                        self.table.setItem(row_index + 1, column_index, item)
+            finally:
+                self._filling = False
+                self.table.setUpdatesEnabled(True)
+                self.table.blockSignals(blocked)
+            self._text_cache = (data_rows, data_columns, texts)
             self._fit_columns_to_headers()  # now the values are there, long numbers get room
             self.table.setCurrentCell(1, 0)
         finally:
@@ -374,14 +426,24 @@ class CentralTable(QtWidgets.QWidget):
             ``False`` the full grid, including all padding rows and columns, is returned.
         :returns: A new DataFrame; the table is not modified.
         """
-        data = []
-        for row in range(1, self.table.rowCount()):
-            values = []
-            for column in range(self.table.columnCount()):
-                item = self.table.item(row, column)
-                values.append(item.text() if item else "")
-            data.append(values)
-        df = pd.DataFrame(data, columns=self._column_names)
+        cache = self._text_cache
+        if cache is not None and cache[0] == self.table.rowCount() - 1 and cache[1] == self.table.columnCount():
+            rows, columns, texts = cache
+            blank = [""] * rows
+            df = pd.DataFrame(
+                {index: (texts[index] + [""] * (rows - len(texts[index])) if index < len(texts) else blank)
+                 for index in range(columns)}
+            )
+            df.columns = self._column_names
+        else:
+            data = []
+            for row in range(1, self.table.rowCount()):
+                values = []
+                for column in range(self.table.columnCount()):
+                    item = self.table.item(row, column)
+                    values.append(item.text() if item else "")
+                data.append(values)
+            df = pd.DataFrame(data, columns=self._column_names)
         if trim_empty:
             df = self._trim_empty_extent(df)
         for column in df.columns:
@@ -456,6 +518,11 @@ class CentralTable(QtWidgets.QWidget):
         :param column: 0-based table column of the cell.
         """
         if not self._loading and row > 0:
+            typed = self.table.item(row, column)
+            if typed is not None and typed.textAlignment() != int(QtCore.Qt.AlignCenter):
+                blocked = self.table.blockSignals(True)
+                typed.setTextAlignment(QtCore.Qt.AlignCenter)
+                self.table.blockSignals(blocked)
             if row >= self.table.rowCount() - 2:
                 self._append_rows(50)
             if column >= self.table.columnCount() - 2:
@@ -480,11 +547,12 @@ class CentralTable(QtWidgets.QWidget):
         :returns: A copy of the leading block of ``df``.
         """
         values = df.fillna("").astype(str)
-        nonempty_rows = values.apply(lambda row: row.str.strip().ne("").any(), axis=1)
-        nonempty_cols = values.apply(lambda column: column.str.strip().ne("").any(), axis=0)
+        filled = values.apply(lambda column: column.str.strip().ne(""), axis=0).to_numpy()
+        nonempty_rows = filled.any(axis=1) if filled.size else filled.any(axis=1)
+        nonempty_cols = filled.any(axis=0)
         role_cols = [index for index, name in enumerate(df.columns) if self._roles.get(name, "Ignore") != "Ignore"]
-        row_positions = [index for index, has_data in enumerate(nonempty_rows.to_numpy()) if has_data]
-        col_positions = [index for index, has_data in enumerate(nonempty_cols.to_numpy()) if has_data]
+        row_positions = np.flatnonzero(nonempty_rows).tolist()
+        col_positions = np.flatnonzero(nonempty_cols).tolist()
         last_row = max(row_positions) + 1 if row_positions else self.DEFAULT_EXPORT_ROWS
         last_col = max(col_positions) + 1 if col_positions else self.DEFAULT_EXPORT_COLUMNS
         if role_cols:
@@ -583,7 +651,6 @@ class CentralTable(QtWidgets.QWidget):
             [self._display_column_header(index, name) for index, name in enumerate(self._column_names)]
         )
         self._refresh_units()
-        self.table.setVerticalHeaderLabels([""] + [str(index) for index in range(1, self.table.rowCount())])
         self._fit_columns_to_headers()
 
     def _fit_columns_to_headers(self, columns=None) -> None:
