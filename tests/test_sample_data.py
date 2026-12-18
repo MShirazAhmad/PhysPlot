@@ -55,7 +55,12 @@ def test_sample_columns(name):
     ),
 )
 def test_every_sample_has_numeric_data(name):
-    frame = _load_sample(name).dataframe
+    try:
+        frame = _load_sample(name).dataframe
+    except ValueError as exc:
+        if "No loader for" in str(exc) or "loader plugin" in str(exc):
+            pytest.skip(f"needs a personal loader plugin that is not installed here: {exc}")
+        raise
 
     numeric = [column for column in frame.columns if frame[column].dtype.kind in "if"]
     assert len(frame) >= 2 and len(numeric) >= 2

@@ -82,7 +82,8 @@ def test_registered_transforms_win_and_unknown_names_fail(user_dir):
     assert "log" not in {entry["name"] for entry in discover_plugin_transforms()}
     with pytest.raises(ValueError, match="Unknown transformation 'not_a_plugin'") as error:
         get_transform("not_a_plugin")
-    assert str(folder) in str(error.value)
+    shown = str(error.value).replace("~", "").replace("\\", "/")
+    assert Path(str(folder)).as_posix().split("AppData")[-1] in shown  # the message may abbreviate the home folder
     assert "Restore the plugin file" in str(error.value)
 
 

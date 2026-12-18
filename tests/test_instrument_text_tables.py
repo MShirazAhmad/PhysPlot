@@ -123,11 +123,12 @@ def test_phi_xps_spectrum_stored_as_rows_is_transposed(tmp_path):
 
 def test_quoted_eds_quant_table(tmp_path):
     path = tmp_path / "Spot 1.csv"
-    path.write_text(
-        '\ufeff"eZAF Smart Quant Results",""\r\n"kV","20"\r\n"",""\r\n'
-        '"Element","Weight %","Atomic %","Error %"\r\n'
-        '"C  K","7.74","45.51","12.49"\r\n"Nb L","13.26","10.08","9.13"\r\n"Mo L","12.51","9.21","9.72"\r\n',
-        encoding="utf-8",
+    path.write_bytes(  # bytes: text mode would turn \r\n into \r\r\n on Windows
+        (
+            '\ufeff"eZAF Smart Quant Results",""\r\n"kV","20"\r\n"",""\r\n'
+            '"Element","Weight %","Atomic %","Error %"\r\n'
+            '"C  K","7.74","45.51","12.49"\r\n"Nb L","13.26","10.08","9.13"\r\n"Mo L","12.51","9.21","9.72"\r\n'
+        ).encode("utf-8")
     )
 
     frame = load(path).dataframe
