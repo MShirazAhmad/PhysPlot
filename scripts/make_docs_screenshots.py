@@ -19,6 +19,9 @@ OUT.mkdir(parents=True, exist_ok=True)
 TD = ROOT / "test_data"
 
 from physplot.core import pipeline as pl  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+import isolated_settings  # noqa: E402,F401
+
 from physplot.qt_compat import QtWidgets  # noqa: E402
 
 custom = Path(tempfile.mkdtemp())

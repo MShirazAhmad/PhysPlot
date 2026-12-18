@@ -1,6 +1,8 @@
 import os, sys, tempfile
 ROOT=os.path.expanduser("~/Documents/GitHub/PhysPlot"); sys.path.insert(0,ROOT)
 from pathlib import Path
+sys.path.insert(0, os.path.join(ROOT, "tests")); import isolated_settings  # noqa
+
 from physplot.qt_compat import QtWidgets
 from physplot_gui.app.main_window import MainWindow
 app=QtWidgets.QApplication(sys.argv); TMP=Path(tempfile.mkdtemp())

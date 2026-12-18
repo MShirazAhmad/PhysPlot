@@ -387,6 +387,7 @@ QMenuBar::item:selected { background: #eef3fb; }
 QListView::indicator, QTableView::indicator, QTreeView::indicator {
     width: 16px; height: 16px; border: 1.5px solid #8a9ab0; border-radius: 4px; background: #ffffff;
 }
+QListWidget::item { padding: 3px 4px; }
 QListView::indicator:hover, QTableView::indicator:hover, QTreeView::indicator:hover { border-color: #0b65d8; }
 QListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicator:checked {
     background: #0b65d8; border-color: #0b65d8;

@@ -320,6 +320,7 @@ class CentralTable(QtWidgets.QWidget):
                     item = QtWidgets.QTableWidgetItem("" if pd.isna(value) else str(value))
                     item.setTextAlignment(QtCore.Qt.AlignCenter)
                     self.table.setItem(row_index + 1, column_index, item)
+            self._fit_columns_to_headers()  # now the values are there, long numbers get room
             self.table.setCurrentCell(1, 0)
         finally:
             self._loading = False
@@ -599,6 +600,11 @@ class CentralTable(QtWidgets.QWidget):
         header.ensurePolished()
         for column in range(self.table.columnCount()) if columns is None else columns:
             needed = header.sectionSizeHint(column)
+            metrics = self.table.fontMetrics()
+            for row in range(1, min(self.table.rowCount(), 40)):  # long numbers must not end in "..."
+                item = self.table.item(row, column)
+                if item is not None and item.text():
+                    needed = max(needed, min(metrics.horizontalAdvance(item.text()) + 24, 190))
             if needed > self.table.columnWidth(column):
                 self.table.setColumnWidth(column, needed)
 

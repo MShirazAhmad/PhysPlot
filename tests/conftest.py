@@ -5,10 +5,4 @@ folder, so a test can never change the settings of the PhysPlot installed on thi
 user's own settings never change a test.
 """
 
-import tempfile
-
-from PyQt6.QtCore import QSettings
-
-_FOLDER = tempfile.mkdtemp(prefix="physplot_test_settings_")
-QSettings.setDefaultFormat(QSettings.Format.IniFormat)
-QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, _FOLDER)
+import isolated_settings  # noqa: F401  (must come before anything from physplot_gui)
