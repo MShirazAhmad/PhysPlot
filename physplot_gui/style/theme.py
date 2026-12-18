@@ -122,7 +122,14 @@ QComboBox#RoleCombo {
 }
 QCheckBox {
     background: transparent;
+    spacing: 6px;
 }
+QCheckBox::indicator {
+    width: 16px; height: 16px; border: 1.5px solid #8a9ab0; border-radius: 4px; background: #ffffff;
+}
+QCheckBox::indicator:hover { border-color: #0b65d8; }
+QCheckBox::indicator:checked { background: #0b65d8; border-color: #0b65d8; }
+QCheckBox::indicator:disabled { background: #eef1f5; border-color: #cbd5e1; }
 QTableWidget {
     background: #ffffff;
     alternate-background-color: #fcfcfc;
@@ -403,6 +410,7 @@ from pathlib import Path as _Path
 
 # A white tick on the blue box of checked list rows (the box itself is drawn by the rules above).
 APP_STYLESHEET += (
-    "\nQListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicator:checked {"
+    "\nQListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicator:checked,"
+    " QCheckBox::indicator:checked {"
     f" image: url({(_Path(__file__).parent / 'check.svg').as_posix()}); }}\n"
 )
