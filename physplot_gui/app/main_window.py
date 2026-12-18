@@ -851,8 +851,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._populate_protocol_modules_menu()
 
         self.view_menu = view_menu = menu_bar.addMenu("View")
-        self._add_menu_action(view_menu, "Simple Mode", lambda: self.mode_manager.set_mode("Simple"), "Ctrl+1")
-        self._add_menu_action(view_menu, "Advanced Mode", lambda: self.mode_manager.set_mode("Advanced"), "Ctrl+2")
 
         from physplot_gui.widgets import accessibility
 

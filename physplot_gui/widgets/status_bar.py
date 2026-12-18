@@ -142,7 +142,7 @@ class PhysPlotStatusBar(QtWidgets.QFrame):
         simple = state.mode == "Simple"
         self.ready_dot.setVisible(not simple)
         self.workflow.setVisible(not simple)
-        self.mode.setVisible(not simple)
+        self.mode.setVisible(False)  # the app has one mode; nothing to announce
         self.rows.setText(f"Rows: {state.row_count}")
         self.columns.setText(f"Columns: {state.column_count}")
         self.file.setText(f"File: {Path(state.current_file).name if state.current_file else '-'}")
